@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { firstAllowedPage, hasPageAccess } from "@/lib/nav-pages";
+import { firstAllowedPage, hasPageAccess, STAFF_ONLY_PAGES } from "@/lib/nav-pages";
 import NotFound from "@/app/not-found";
 import ChangePasswordForm from "@/components/auth/ChangePasswordForm";
 
@@ -79,6 +79,11 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   // authUser.access updates live (auth-context's realtime subscription),
   // this also kicks in the moment an admin revokes access to the page an
   // employee is currently sitting on.
+  // Atlantis-only pages don't exist for anyone else - a customer's
+  // administrator included - and answer 404 like any page not held.
+  const staffOnly = STAFF_ONLY_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  if (staffOnly && !(authUser.isStaffAdmin && authUser.account?.isHome)) return <NotFound />;
+
   if (!hasPageAccess(pathname, authUser.access)) {
     // Mid-redirect to a page they hold: a spinner, not a 404 that flashes
     // up for a moment and then vanishes.

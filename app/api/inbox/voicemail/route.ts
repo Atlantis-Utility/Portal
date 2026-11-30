@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     } catch (err) {
       if (!(err instanceof ApiAuthError) || err.status !== 403) throw err;
       const actor = await requireEmployee();
-      if (!user || (await extensionFor(actor.email)) !== user) throw err;
+      if (!user || (await extensionFor(actor.accountId, actor.email)) !== user) throw err;
     }
     if (!isConfigured()) return NextResponse.json({ error: "RingLogix isn't configured" }, { status: 503 });
     if (!user || !id) return NextResponse.json({ error: "Which voicemail?" }, { status: 400 });

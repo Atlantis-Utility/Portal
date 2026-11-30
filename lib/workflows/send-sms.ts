@@ -1,6 +1,6 @@
 import "server-only";
 import { getErrorMessage } from "@/lib/utils";
-import { getMessageSessions, getMessages, sendMessage, ourDomain, RingLogixError } from "@/lib/ringlogix";
+import { getMessageSessions, getMessages, sendMessage, RingLogixError } from "@/lib/ringlogix";
 import {
   digitsOf, extensionOf, normalizeMessage, remoteNumbersOf,
   type RawMessage, type RawMessageSession,
@@ -73,9 +73,9 @@ export interface SendResult {
 
 export async function executeSendSms(
   action: SendSmsAction,
-  opts: { live: boolean; byName: string; byEmail: string; budget: number },
+  opts: { accountId: string; domain: string; live: boolean; byName: string; byEmail: string; budget: number },
 ): Promise<SendResult> {
-  const domain = ourDomain();
+  const domain = opts.domain;
   const sessions = ((await readWithRetry(() => getMessageSessions(domain, "*"))) ?? []) as RawMessageSession[];
 
   // ── Work out what to send, from the mailbox as it is now ──
@@ -190,6 +190,7 @@ export async function executeSendSms(
         fromNumber: s.fromNumber,
       })) as { id?: string; session_id?: string } | null;
       await recordSender({
+        accountId: opts.accountId,
         messageId: created?.id ?? "",
         sessionId: created?.session_id ?? s.sessionId,
         name: `${opts.byName} (scheduled)`,

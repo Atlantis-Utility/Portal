@@ -16,6 +16,7 @@ import { createServiceRoleClient } from "@/lib/supabase/server";
 const TABLE = "message_senders";
 
 export async function recordSender(opts: {
+  accountId: string;
   messageId: string;
   sessionId: string;
   name: string;
@@ -24,12 +25,13 @@ export async function recordSender(opts: {
   if (!opts.messageId) return;
   try {
     await createServiceRoleClient().from(TABLE).upsert({
+      account_id: opts.accountId,
       message_id: opts.messageId,
       session_id: opts.sessionId,
       sent_by_name: opts.name,
       sent_by_email: opts.email,
       sent_at: new Date().toISOString(),
-    });
+    }, { onConflict: "account_id,message_id" });
   } catch {
     // The text has already gone. Losing the byline is a smaller problem
     // than failing a send that succeeded, so this never throws.
@@ -37,12 +39,13 @@ export async function recordSender(opts: {
 }
 
 /** message id -> the person who sent it, for one conversation. */
-export async function sendersForSession(sessionId: string): Promise<Record<string, string>> {
+export async function sendersForSession(accountId: string, sessionId: string): Promise<Record<string, string>> {
   if (!sessionId) return {};
   try {
     const { data, error } = await createServiceRoleClient()
       .from(TABLE)
       .select("message_id, sent_by_name")
+      .eq("account_id", accountId)
       .eq("session_id", sessionId);
     if (error || !data) return {};
     const out: Record<string, string> = {};

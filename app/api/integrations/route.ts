@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await requirePageAccess(PAGE);
-    return NextResponse.json({ integrations: await listIntegrations() });
+    const actor = await requirePageAccess(PAGE);
+    return NextResponse.json({ integrations: await listIntegrations(actor.accountId) });
   } catch (err) {
     return refuse(err);
   }
@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
     const hook = provider.id === "webhook_in" ? newHookToken() : null;
 
     const row = await insertIntegration({
+      accountId: actor.accountId,
       provider: provider.id,
       name: String(body.name ?? "").trim().slice(0, 80) || provider.label,
       config,

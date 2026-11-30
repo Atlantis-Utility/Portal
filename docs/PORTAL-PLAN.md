@@ -66,7 +66,13 @@ Workflows and integrations per account; inbound triggers and templates
 ## Status
 
 - [x] Phase 0: routes take the domain from the server; staff-only RLS applied and verified with a non-employee login (2026-11-23)
-- [ ] Phase 1
+- [~] Phase 1 (built 2026-11-30, waiting on the migration): accounts and
+  staff_view_as tables, account_id on every per-customer table with RLS
+  (supabase/migration-accounts.sql, then -finish.sql after deploy),
+  lib/tenancy.ts currentCaller() for every route, the phone / calls /
+  scheduled texts / Google sync / integrations on the account's domain, the
+  staff Accounts page and switcher, Google sign-in. Verified against an
+  in-memory Postgres (30 isolation checks); not yet against the live app.
 - [ ] Phase 2
 - [ ] Phase 3
 - [ ] Phase 4

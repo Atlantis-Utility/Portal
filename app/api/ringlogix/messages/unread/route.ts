@@ -25,7 +25,7 @@ export async function GET() {
     if (!isConfigured()) return NextResponse.json({ unread: 0 });
     const domain = await tenantDomain();
     const rows = ((await getMessageSessions(domain, "*")) ?? []) as RawMessageSession[];
-    const rules = await loadRules();
+    const rules = await loadRules(viewer.accountId);
     const unread = dedupeConversations(
       rows.map(normalizeSession).filter((c) => c.sessionId && (c.lastMessage || c.hasMedia)),
     ).filter((c) => c.unread && allows(rules.get(c.sessionId), viewer)).length;

@@ -25,14 +25,18 @@ export interface SignInStatus {
 
 export async function GET() {
   try {
-    await requirePageAccess("/employees");
+    const actor = await requirePageAccess("/employees");
+    // Only the account's own people: whether anyone else has signed in is
+    // none of a customer's business.
+    const { data: team } = await createServiceRoleClient().from("employees").select("email").eq("account_id", actor.accountId);
+    const mine = new Set((team ?? []).map((e) => String(e.email ?? "").toLowerCase()).filter(Boolean));
     const admin = createServiceRoleClient().auth.admin;
     const users: Record<string, SignInStatus> = {};
     for (let page = 1; page <= 20; page++) {
       const { data, error } = await admin.listUsers({ page, perPage: 1000 });
       if (error) throw error;
       for (const u of data.users) {
-        if (!u.email) continue;
+        if (!u.email || !mine.has(u.email.toLowerCase())) continue;
         users[u.email.toLowerCase()] = {
           invitedAt: u.invited_at ?? null,
           lastSignInAt: u.last_sign_in_at ?? null,

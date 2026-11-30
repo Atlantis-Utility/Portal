@@ -9,10 +9,15 @@ import type {
  *
  * The tables have RLS on and no policies, so this module is the only way
  * in. Callers are API routes that have already checked who is asking.
+ *
+ * Every read and write names the account: a workflow belongs to one
+ * customer, sends from that customer's phone system, and is invisible to
+ * every other account - an id from somewhere else simply isn't found.
  */
 
 interface WorkflowRow {
   id: string;
+  account_id: string;
   name: string;
   status: WorkflowStatus;
   trigger_type: "schedule";
@@ -43,6 +48,7 @@ interface RunRow {
 
 export const fromRow = (r: WorkflowRow): Workflow => ({
   id: r.id,
+  accountId: r.account_id,
   name: r.name,
   status: r.status,
   triggerType: r.trigger_type,
@@ -72,11 +78,12 @@ const runFromRow = (r: RunRow): WorkflowRun => ({
 
 const db = () => createServiceRoleClient();
 
-/** Every workflow, newest first, each with its most recent run. */
-export async function listWorkflows(): Promise<Workflow[]> {
+/** The account's workflows, newest first, each with its most recent run. */
+export async function listWorkflows(accountId: string): Promise<Workflow[]> {
   const { data, error } = await db()
     .from("workflows")
     .select("*")
+    .eq("account_id", accountId)
     .order("created_at", { ascending: false })
     .limit(500);
   if (error) throw error;
@@ -87,6 +94,7 @@ export async function listWorkflows(): Promise<Workflow[]> {
   const { data: runs } = await db()
     .from("workflow_runs")
     .select("*")
+    .eq("account_id", accountId)
     .in("workflow_id", flows.map((f) => f.id))
     .order("started_at", { ascending: false })
     .limit(1000);
@@ -97,13 +105,14 @@ export async function listWorkflows(): Promise<Workflow[]> {
   return flows.map((f) => ({ ...f, lastRun: latest.get(f.id) ?? null }));
 }
 
-export async function getWorkflow(id: string): Promise<Workflow | null> {
-  const { data, error } = await db().from("workflows").select("*").eq("id", id).maybeSingle();
+export async function getWorkflow(accountId: string, id: string): Promise<Workflow | null> {
+  const { data, error } = await db().from("workflows").select("*").eq("account_id", accountId).eq("id", id).maybeSingle();
   if (error) throw error;
   return data ? fromRow(data as WorkflowRow) : null;
 }
 
 export async function createWorkflow(input: {
+  accountId: string;
   name: string;
   trigger: ScheduleTrigger;
   action: SendSmsAction;
@@ -114,6 +123,7 @@ export async function createWorkflow(input: {
   const { data, error } = await db()
     .from("workflows")
     .insert({
+      account_id: input.accountId,
       name: input.name,
       status: "active",
       trigger_type: "schedule",
@@ -131,6 +141,7 @@ export async function createWorkflow(input: {
 }
 
 export async function updateWorkflow(
+  accountId: string,
   id: string,
   patch: Partial<{
     name: string;
@@ -146,20 +157,21 @@ export async function updateWorkflow(
   if (patch.trigger !== undefined) row.trigger = patch.trigger;
   if (patch.action !== undefined) row.action = patch.action;
   if (patch.nextRunAt !== undefined) row.next_run_at = patch.nextRunAt;
-  const { data, error } = await db().from("workflows").update(row).eq("id", id).select("*").maybeSingle();
+  const { data, error } = await db().from("workflows").update(row).eq("account_id", accountId).eq("id", id).select("*").maybeSingle();
   if (error) throw error;
   return data ? fromRow(data as WorkflowRow) : null;
 }
 
-export async function deleteWorkflow(id: string): Promise<void> {
-  const { error } = await db().from("workflows").delete().eq("id", id);
+export async function deleteWorkflow(accountId: string, id: string): Promise<void> {
+  const { error } = await db().from("workflows").delete().eq("account_id", accountId).eq("id", id);
   if (error) throw error;
 }
 
-export async function listRuns(workflowId: string, limit = 50): Promise<WorkflowRun[]> {
+export async function listRuns(accountId: string, workflowId: string, limit = 50): Promise<WorkflowRun[]> {
   const { data, error } = await db()
     .from("workflow_runs")
     .select("*")
+    .eq("account_id", accountId)
     .eq("workflow_id", workflowId)
     .order("started_at", { ascending: false })
     .limit(limit);
@@ -179,8 +191,9 @@ export async function claimDue(limit: number, leaseSeconds: number): Promise<Wor
   return ((data ?? []) as WorkflowRow[]).map(fromRow);
 }
 
-export async function recordRun(run: Omit<WorkflowRun, "id" | "startedAt">): Promise<void> {
+export async function recordRun(accountId: string, run: Omit<WorkflowRun, "id" | "startedAt">): Promise<void> {
   const { error } = await db().from("workflow_runs").insert({
+    account_id: accountId,
     workflow_id: run.workflowId,
     scheduled_for: run.scheduledFor,
     outcome: run.outcome,
@@ -212,11 +225,12 @@ export async function finishRun(
   if (error) throw error;
 }
 
-/** Live texts sent since midnight Pacific, across every workflow. */
-export async function liveSentSince(sinceIso: string): Promise<number> {
+/** Live texts the account's workflows have sent since midnight Pacific. */
+export async function liveSentSince(accountId: string, sinceIso: string): Promise<number> {
   const { data, error } = await db()
     .from("workflow_runs")
     .select("sent_count")
+    .eq("account_id", accountId)
     .eq("live", true)
     .gte("started_at", sinceIso);
   if (error) throw error;

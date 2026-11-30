@@ -16,11 +16,11 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: NextRequest, { params }: Ctx) {
   try {
-    await requirePageAccess(PAGE);
+    const actor = await requirePageAccess(PAGE);
     const { id } = await params;
-    const row = await getIntegration(id);
+    const row = await getIntegration(actor.accountId, id);
     if (!row) return NextResponse.json({ error: "That integration no longer exists." }, { status: 404 });
-    return NextResponse.json({ integration: toView(row), events: await listEvents(id) });
+    return NextResponse.json({ integration: toView(row), events: await listEvents(actor.accountId, id) });
   } catch (err) {
     return refuse(err);
   }
@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   try {
     const actor = await requirePageAccess(PAGE);
     const { id } = await params;
-    const row = await getIntegration(id);
+    const row = await getIntegration(actor.accountId, id);
     if (!row) return NextResponse.json({ error: "That integration no longer exists." }, { status: 404 });
     const provider = providerById(row.provider);
     const body = (await req.json().catch(() => ({}))) as { do?: string; name?: string; values?: Record<string, unknown> };
@@ -48,7 +48,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       case "update": {
         if (!provider) return NextResponse.json({ error: "Unknown integration." }, { status: 400 });
         const { config, secret } = splitValues(provider, body.values ?? {}, { config: row.config, secret: secretOf(row) });
-        const updated = await patchIntegration(id, {
+        const updated = await patchIntegration(actor.accountId, id, {
           name: String(body.name ?? row.name).trim().slice(0, 80) || provider.label,
           config,
           secret: sealSecret(secret),
@@ -57,7 +57,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       }
       case "enable":
       case "disable": {
-        const updated = await patchIntegration(id, { enabled: body.do === "enable" });
+        const updated = await patchIntegration(actor.accountId, id, { enabled: body.do === "enable" });
         return NextResponse.json({ integration: updated && toView(updated) });
       }
       case "test":
@@ -75,7 +75,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       case "new_hook_url": {
         if (row.provider !== "webhook_in") return NextResponse.json({ error: "Only an incoming webhook has a URL." }, { status: 400 });
         const hook = newHookToken();
-        await patchIntegration(id, { hook_token_hash: hook.hash });
+        await patchIntegration(actor.accountId, id, { hook_token_hash: hook.hash });
         return NextResponse.json({ hookUrl: `${appOrigin(req)}/api/hooks/${hook.token}` });
       }
       default:
@@ -91,7 +91,7 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
   try {
     const actor = await requirePageAccess(PAGE);
     const { id } = await params;
-    await deleteIntegration(id);
+    await deleteIntegration(actor.accountId, id);
     console.log(`[integrations] ${actor.email} removed ${id}`);
     return NextResponse.json({ ok: true });
   } catch (err) {

@@ -8,7 +8,7 @@ import { getLogs, type ActivityLogEntry } from "@/lib/activity-log";
 import { getAvatarColor, getInitials, formatDate, formatPhone } from "@/lib/utils";
 import { ArrowLeft, Mail, Phone, Pencil, Check } from "lucide-react";
 import type { Employee, EmployeeStatus } from "@/lib/mock-data";
-import { NAV_PAGES } from "@/lib/nav-pages";
+import { NAV_PAGES as EVERY_PAGE } from "@/lib/nav-pages";
 import { defaultPageOptions, PAGE_OPTIONS } from "@/lib/page-options";
 import { adminDashboardWidgets, availableWidgets, defaultDashboardWidgets, isGrantOnly } from "@/lib/dashboard-widgets";
 import EditEmployeeDrawer from "@/components/employees/EditEmployeeDrawer";
@@ -259,7 +259,7 @@ export default function EmployeeProfilePage() {
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-sm font-semibold text-[#0a0a0a]">Page Access</p>
-                <p className="text-xs text-[#999] mt-0.5">{access.length} of {NAV_PAGES.length} pages granted</p>
+                <p className="text-xs text-[#999] mt-0.5">{access.length} of {EVERY_PAGE.filter((p) => !p.staffOnly).length} pages granted</p>
               </div>
               <button
                 onClick={() => setEditOpen(true)}
@@ -272,7 +272,7 @@ export default function EmployeeProfilePage() {
               <p className="text-xs text-[#999]">No pages granted yet.</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
-                {NAV_PAGES.filter((p) => access.includes(p.href)).map((page) => (
+                {EVERY_PAGE.filter((p) => access.includes(p.href)).map((page) => (
                   <span
                     key={page.href}
                     className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-[#f0f7ff] text-[#0070f3]"
@@ -292,7 +292,7 @@ export default function EmployeeProfilePage() {
                     className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-[#fffbeb] text-[#b45309]"
                   >
                     <Check className="w-3 h-3 shrink-0" />
-                    {NAV_PAGES.find((p) => p.href === o.page)?.label ?? o.page}: {o.label}
+                    {EVERY_PAGE.find((p) => p.href === o.page)?.label ?? o.page}: {o.label}
                   </span>
                 ))}
               </div>

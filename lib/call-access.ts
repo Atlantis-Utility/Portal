@@ -13,7 +13,7 @@ export async function requireCallAccess(extensions: string[]): Promise<EmployeeA
   } catch (err) {
     if (!(err instanceof ApiAuthError) || err.status !== 403) throw err;
     const actor = await requireEmployee();
-    const mine = await extensionFor(actor.email);
+    const mine = await extensionFor(actor.accountId, actor.email);
     if (mine && extensions.includes(mine)) return actor;
     throw err;
   }

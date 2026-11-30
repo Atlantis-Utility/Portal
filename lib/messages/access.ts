@@ -1,6 +1,6 @@
 import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase/server";
-import { requireEmployee, ApiAuthError } from "@/lib/api-auth";
+import { requirePageAccess, ApiAuthError } from "@/lib/api-auth";
 import { hasPageAccess } from "@/lib/nav-pages";
 
 /**
@@ -23,23 +23,28 @@ export interface AccessRule {
 export interface Viewer {
   email: string;
   name: string;
+  /** An Administrator of this account. */
   isAdmin: boolean;
+  /** The account the rules are read from. */
+  accountId: string;
 }
 
 const db = () => createServiceRoleClient();
 
-/** The signed-in employee, and whether they're an administrator. */
+/**
+ * The signed-in person, whether they're an administrator, and their
+ * account. Holding Messages is part of it: every caller is a Messages
+ * route, and the mailbox is the whole shared inbox.
+ */
 export async function currentViewer(): Promise<Viewer> {
-  const actor = await requireEmployee();
-  const { data } = await db().from("employees").select("data").eq("id", actor.employeeId).maybeSingle();
-  const role = (data?.data as { accessRole?: string } | undefined)?.accessRole;
-  return { email: actor.email.toLowerCase(), name: actor.name, isAdmin: role === "Administrator" };
+  const actor = await requirePageAccess("/messages");
+  return { email: actor.email.toLowerCase(), name: actor.name, isAdmin: actor.isAdmin, accountId: actor.accountId };
 }
 
-/** Every restriction, by session id. Empty when the table doesn't exist yet. */
-export async function loadRules(): Promise<Map<string, AccessRule>> {
+/** Every restriction on the account, by session id. Empty when the table doesn't exist yet. */
+export async function loadRules(accountId: string): Promise<Map<string, AccessRule>> {
   const rules = new Map<string, AccessRule>();
-  const { data, error } = await db().from("conversation_access").select("session_id, mode, allowed");
+  const { data, error } = await db().from("conversation_access").select("session_id, mode, allowed").eq("account_id", accountId);
   if (error) return rules;
   for (const r of (data ?? []) as Array<{ session_id: string; mode: AccessRule["mode"]; allowed: string[] }>) {
     rules.set(r.session_id, { mode: r.mode, allowed: (r.allowed ?? []).map((e) => e.toLowerCase()) });
@@ -63,6 +68,7 @@ export async function requireConversation(sessionId: string): Promise<Viewer> {
   const { data, error } = await db()
     .from("conversation_access")
     .select("mode, allowed")
+    .eq("account_id", viewer.accountId)
     .eq("session_id", sessionId)
     .maybeSingle();
   if (error || !data) return viewer;
@@ -72,31 +78,32 @@ export async function requireConversation(sessionId: string): Promise<Viewer> {
   return viewer;
 }
 
-export async function getRule(sessionId: string): Promise<AccessRule> {
-  const { data } = await db().from("conversation_access").select("mode, allowed").eq("session_id", sessionId).maybeSingle();
+export async function getRule(accountId: string, sessionId: string): Promise<AccessRule> {
+  const { data } = await db().from("conversation_access").select("mode, allowed").eq("account_id", accountId).eq("session_id", sessionId).maybeSingle();
   return data ? { mode: data.mode, allowed: data.allowed ?? [] } : { mode: "everyone", allowed: [] };
 }
 
-export async function setRule(sessionId: string, rule: AccessRule, by: string): Promise<void> {
+export async function setRule(accountId: string, sessionId: string, rule: AccessRule, by: string): Promise<void> {
   if (rule.mode === "everyone") {
     // The default needs no row.
-    const { error } = await db().from("conversation_access").delete().eq("session_id", sessionId);
+    const { error } = await db().from("conversation_access").delete().eq("account_id", accountId).eq("session_id", sessionId);
     if (error) throw error;
     return;
   }
   const { error } = await db().from("conversation_access").upsert({
+    account_id: accountId,
     session_id: sessionId,
     mode: "restricted",
     allowed: [...new Set(rule.allowed.map((e) => e.trim().toLowerCase()).filter(Boolean))],
     updated_by: by,
     updated_at: new Date().toISOString(),
-  });
+  }, { onConflict: "account_id,session_id" });
   if (error) throw error;
 }
 
-/** People who could be given a conversation: everyone who holds Messages. */
-export async function messagesUsers(): Promise<Array<{ email: string; name: string; isAdmin: boolean }>> {
-  const { data } = await db().from("employees").select("name, email, data");
+/** People on the account who could be given a conversation: everyone who holds Messages. */
+export async function messagesUsers(accountId: string): Promise<Array<{ email: string; name: string; isAdmin: boolean }>> {
+  const { data } = await db().from("employees").select("name, email, data").eq("account_id", accountId);
   return ((data ?? []) as Array<{ name: string; email: string; data: { accessRole?: string; access?: string[] } }>)
     .filter((e) => e.email)
     .map((e) => {

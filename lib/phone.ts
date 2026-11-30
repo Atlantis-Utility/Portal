@@ -1,6 +1,6 @@
 import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase/server";
-import { coreApi, createDevice, getDevice, getSubscribers, ourDomain } from "@/lib/ringlogix";
+import { coreApi, createDevice, getDevice, getSubscribers } from "@/lib/ringlogix";
 
 /**
  * The portal phone, server side: who calls as which extension, and the SIP
@@ -25,8 +25,9 @@ export const portalDevice = (extension: string) => `${extension}pt`;
 
 const db = () => createServiceRoleClient();
 
-export async function extensionFor(email: string): Promise<string | null> {
-  const { data, error } = await db().from("phone_extensions").select("extension").eq("email", email.toLowerCase()).maybeSingle();
+/** The extension a person calls as, on the given account (null on any other). */
+export async function extensionFor(accountId: string, email: string): Promise<string | null> {
+  const { data, error } = await db().from("phone_extensions").select("extension").eq("account_id", accountId).eq("email", email.toLowerCase()).maybeSingle();
   if (error) throw error;
   return (data?.extension as string | undefined) ?? null;
 }
@@ -39,10 +40,10 @@ export interface ExtensionChoice {
   assignedTo: string | null;
 }
 
-export async function extensionChoices(): Promise<ExtensionChoice[]> {
+export async function extensionChoices(accountId: string, domain: string): Promise<ExtensionChoice[]> {
   const [subs, { data: rows }] = await Promise.all([
-    getSubscribers(ourDomain()) as Promise<Array<{ user?: string; first_name?: string; last_name?: string; email?: string }>>,
-    db().from("phone_extensions").select("email, extension"),
+    getSubscribers(domain) as Promise<Array<{ user?: string; first_name?: string; last_name?: string; email?: string }>>,
+    db().from("phone_extensions").select("email, extension").eq("account_id", accountId),
   ]);
   const owner = new Map((rows ?? []).map((r) => [String(r.extension), String(r.email)]));
   return (subs ?? [])
@@ -57,16 +58,18 @@ export async function extensionChoices(): Promise<ExtensionChoice[]> {
 }
 
 /** Sets (or, with null, clears) someone's extension. Admin routes only. */
-export async function setExtension(email: string, extension: string | null, by: string): Promise<void> {
+export async function setExtension(accountId: string, email: string, extension: string | null, by: string): Promise<void> {
   const key = email.toLowerCase();
   if (!extension) {
-    const { error } = await db().from("phone_extensions").delete().eq("email", key);
+    const { error } = await db().from("phone_extensions").delete().eq("account_id", accountId).eq("email", key);
     if (error) throw error;
     return;
   }
+  // email is the primary key (one person, one account), so the upsert can
+  // only ever touch this person's row; account_id is written with it.
   const { error } = await db()
     .from("phone_extensions")
-    .upsert({ email: key, extension, updated_by: by, updated_at: new Date().toISOString() }, { onConflict: "email" });
+    .upsert({ email: key, account_id: accountId, extension, updated_by: by, updated_at: new Date().toISOString() }, { onConflict: "email" });
   if (error) throw error;
 }
 
@@ -80,15 +83,16 @@ export interface PhoneLogin {
 }
 
 // The password doesn't change unless someone resets it in RingLogix, so a
-// page load needn't ask the PBX every time.
+// page load needn't ask the PBX every time. Keyed by domain AND extension:
+// every customer has an extension 100, and the value is a SIP password.
 const cache = new Map<string, { login: PhoneLogin; until: number }>();
 
 /** The portal device for this extension, created if it isn't there yet. */
-export async function phoneLogin(extension: string, displayName: string): Promise<PhoneLogin> {
-  const hit = cache.get(extension);
+export async function phoneLogin(domain: string, extension: string, displayName: string): Promise<PhoneLogin> {
+  const cacheKey = `${domain}:${extension}`;
+  const hit = cache.get(cacheKey);
   if (hit && hit.until > Date.now()) return { ...hit.login, displayName };
 
-  const domain = ourDomain();
   const device = portalDevice(extension);
   let found = await getDevice(domain, extension, device);
   if (!found) {
@@ -98,9 +102,9 @@ export async function phoneLogin(extension: string, displayName: string): Promis
   const password = found["device-sip-registration-password"] ?? "";
   if (!password) throw new Error(`RingLogix didn't return a password for ${device}.`);
   // So calls to the main line ring the portal too, not only the desk phone.
-  await joinRingGroups(extension).catch((e) => console.error(`[phone] couldn't add ${device} to the ring groups`, e));
+  await joinRingGroups(domain, extension).catch((e) => console.error(`[phone] couldn't add ${device} to the ring groups`, e));
   const login = { extension, device, domain, password, servers: phoneServers(), displayName };
-  cache.set(extension, { login, until: Date.now() + 10 * 60_000 });
+  cache.set(cacheKey, { login, until: Date.now() + 10 * 60_000 });
   return login;
 }
 
@@ -124,8 +128,7 @@ interface QueueAgent {
  * answer in is left alone, and nothing is ever removed: a device that
  * isn't registered (portal closed) simply isn't rung.
  */
-export async function joinRingGroups(extension: string): Promise<string[]> {
-  const domain = ourDomain();
+export async function joinRingGroups(domain: string, extension: string): Promise<string[]> {
   const d = encodeURIComponent(domain);
   const me = `sip:${portalDevice(extension)}@${domain}`;
   const { status, data } = await coreApi("GET", `/domains/${d}/callqueues`);
@@ -170,8 +173,7 @@ export interface ParkSpot {
  * to one parks it, dialing it picks the call back up, and after a while it
  * rings back whoever parked it.
  */
-export async function parkSpots(): Promise<ParkSpot[]> {
-  const domain = ourDomain();
+export async function parkSpots(domain: string): Promise<ParkSpot[]> {
   const { status, data } = await coreApi("GET", `/domains/${encodeURIComponent(domain)}/callqueues`);
   if (status !== 200 || !Array.isArray(data)) return [];
   const queues = (data as Array<{ callqueue?: string; description?: string; "active-queued-calls-total-current"?: number }>)

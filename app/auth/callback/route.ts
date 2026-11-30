@@ -50,8 +50,11 @@ export async function GET(request: NextRequest) {
       // session, not a fresh login, and the ensuing full-page redirect to
       // /api/outlook-calendar/connect would otherwise yank the employee away
       // from /vault before they can use the verification they just earned.
-      const providerRefreshToken = data.session?.provider_refresh_token;
-      if (!providerRefreshToken && !vaultVerify) {
+      // Only Microsoft's: a Google sign-in also hands back a provider
+      // token, and it is no use (and no business) as an Outlook token.
+      const signedInWith = data.session?.user?.app_metadata?.provider;
+      const providerRefreshToken = signedInWith === "azure" ? data.session?.provider_refresh_token : undefined;
+      if (!providerRefreshToken && !vaultVerify && signedInWith === "azure") {
         redirectUrl.searchParams.set("post_login", "1");
       }
 

@@ -144,6 +144,7 @@ export async function POST(req: NextRequest) {
     // message carries when read back, so the person who sent it can be
     // attached to that exact message rather than inferred later.
     await recordSender({
+        accountId: actor.accountId,
       messageId: created?.id ?? "",
       sessionId,
       name: actor.name || actor.email,

@@ -8,6 +8,12 @@ export interface NavPage {
    * every user who already does that job. It can still be ticked on its own.
    */
   impliedBy?: string;
+  /**
+   * Atlantis's own staff only (the customer list). Never shown or granted
+   * inside a customer's account, even to its administrators, who otherwise
+   * hold every page; the page's API checks requireStaffAdmin regardless.
+   */
+  staffOnly?: boolean;
 }
 
 // This list is the access-control surface, not just a nav menu: AuthGuard
@@ -42,12 +48,21 @@ export const NAV_PAGES: NavPage[] = [
   { href: "/tasks",      label: "Tasks",     section: "Work"      },
   { href: "/notes",      label: "Notes",     section: "Work"      },
 
+  { href: "/accounts",   label: "Accounts",  section: "Admin", staffOnly: true },
   { href: "/integrations", label: "Integrations", section: "Admin" },
   { href: "/logs",       label: "Logs",      section: "Admin"     },
   { href: "/settings",   label: "Settings",  section: "Admin"     },
 ];
 
 export const ALL_HREFS = NAV_PAGES.map((p) => p.href);
+
+/** Pages only Atlantis staff can ever hold. */
+export const STAFF_ONLY_PAGES = NAV_PAGES.filter((p) => p.staffOnly).map((p) => p.href);
+
+/** The pages that exist for an account: a customer's leaves out Atlantis-only ones. */
+export function pagesFor(isHomeAccount: boolean): NavPage[] {
+  return isHomeAccount ? NAV_PAGES : NAV_PAGES.filter((p) => !p.staffOnly);
+}
 
 /** A saved access list plus the pages it implies (see `impliedBy`). */
 export function expandAccess(access: string[]): string[];

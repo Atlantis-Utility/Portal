@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/server";
-import { requireAdmin, ApiAuthError } from "@/lib/api-auth";
+import { requireAdmin, requireTeammate, ApiAuthError } from "@/lib/api-auth";
+import { STAFF_ONLY_PAGES } from "@/lib/nav-pages";
 import { isPageOption } from "@/lib/page-options";
 
 export const runtime = "nodejs";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 // directly and granting themselves every page.
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    await requireAdmin();
+    const actor = await requireAdmin();
     const { id } = await params;
     const body = (await req.json()) as {
       access?: string[];
@@ -23,12 +24,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     };
 
     const supabase = createServiceRoleClient();
-    const { data: existing, error: fetchErr } = await supabase
-      .from("employees")
-      .select("data")
-      .eq("id", id)
-      .single();
-    if (fetchErr) throw fetchErr;
+    // Only a person on the administrator's own account; anyone else is a 404.
+    const existing = await requireTeammate(actor, { id });
+    if (body.accessRole !== undefined && !["Administrator", "Contributor"].includes(body.accessRole)) {
+      return NextResponse.json({ error: "Unknown access role" }, { status: 400 });
+    }
+    // Atlantis-only pages (Accounts) can't be granted inside a customer account.
+    if (body.access !== undefined && !actor.accountIsHome) {
+      body.access = body.access.filter((p) => !STAFF_ONLY_PAGES.includes(p));
+    }
 
     const merged = {
       ...(existing.data as Record<string, unknown>),
@@ -46,7 +50,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         : {}),
     };
 
-    const { error } = await supabase.from("employees").update({ data: merged }).eq("id", id);
+    const { error } = await supabase.from("employees").update({ data: merged }).eq("account_id", actor.accountId).eq("id", id);
     if (error) throw error;
 
     return NextResponse.json({ ok: true });

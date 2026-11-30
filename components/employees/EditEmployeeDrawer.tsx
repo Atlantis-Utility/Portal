@@ -8,7 +8,7 @@ import FormField, { inputClass } from "@/components/ui/FormField";
 import Select from "@/components/ui/Select";
 import { updateEmployee, updateEmployeeAccess, removeEmployee } from "@/lib/db/employees";
 import { logActivity } from "@/lib/activity-log";
-import { NAV_PAGES } from "@/lib/nav-pages";
+import { pagesFor } from "@/lib/nav-pages";
 import { defaultPageOptions, optionsForPage, PAGE_OPTIONS } from "@/lib/page-options";
 import { availableWidgets, defaultDashboardWidgets, isGrantOnly } from "@/lib/dashboard-widgets";
 import { Check, Lock, Mail } from "lucide-react";
@@ -26,12 +26,15 @@ interface Props {
   employee: Employee;
 }
 
-const PAGE_SECTIONS = Array.from(new Set(NAV_PAGES.map((p) => p.section)));
+// Grantable pages depend on the account: Atlantis-only ones (Accounts) never
+// exist in a customer's, so they are never offered there.
 
 export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
   const router = useRouter();
   const { authUser } = useAuth();
   const isAdmin = authUser?.isAdmin ?? false;
+  const NAV_PAGES = pagesFor(authUser?.account?.isHome ?? true);
+  const PAGE_SECTIONS = Array.from(new Set(NAV_PAGES.map((p) => p.section)));
   const [form, setForm] = useState({
     name:       employee.name,
     email:      employee.email,

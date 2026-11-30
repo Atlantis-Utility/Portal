@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireEmployee, ApiAuthError } from "@/lib/api-auth";
 import { readAllBooks } from "@/lib/contact-books";
-import { getSubscribers, ourDomain } from "@/lib/ringlogix";
+import { getSubscribers } from "@/lib/ringlogix";
 import { ringlogixFailure } from "@/lib/ringlogix-response";
 import type { DirectoryEntry } from "@/lib/phone/types";
 
@@ -17,8 +17,7 @@ const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 
 export async function GET() {
   try {
-    await requireEmployee();
-    const domain = ourDomain();
+    const { domain } = await requireEmployee();
     const [books, subscribers] = await Promise.all([
       readAllBooks(domain),
       getSubscribers(domain) as Promise<Array<{ user?: string; first_name?: string; last_name?: string }>>,

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/server";
-import { requireAdmin, ApiAuthError } from "@/lib/api-auth";
+import { requireAdmin, requireTeammate, ApiAuthError } from "@/lib/api-auth";
 import { authUserByEmail, passwordProblem } from "@/lib/passwords";
 
 export const runtime = "nodejs";
@@ -26,10 +26,11 @@ export async function POST(req: Request) {
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
     const db = createServiceRoleClient();
-    const { data: employee } = await db.from("employees").select("id, name").ilike("email", email).maybeSingle();
-    if (!employee) {
-      return NextResponse.json({ error: "That address isn't on the Users page. Add them there first." }, { status: 400 });
-    }
+    // Only someone on the administrator's own team: a customer's
+    // administrator can't touch anyone else's login, or Atlantis's.
+    await requireTeammate(actor, { email }).catch(() => {
+      throw new ApiAuthError("That address isn't on your Users page. Add them there first.", 400);
+    });
 
     const existing = await authUserByEmail(email);
     if (existing) {

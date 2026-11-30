@@ -1,5 +1,6 @@
 import { logActivity } from "./activity-log";
 import { hasPageAccess } from "./nav-pages";
+import { accountKey } from "./account-storage";
 
 export type NotifIcon = "user" | "project" | "network" | "phone" | "system" | "leave";
 
@@ -58,7 +59,7 @@ export function canSeeNotification(n: { prefId: string; href?: string }, access:
 
 function readAll(): AppNotification[] {
   if (typeof window === "undefined") return [];
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]"); }
+  try { return JSON.parse(localStorage.getItem(accountKey(STORAGE_KEY)) ?? "[]"); }
   catch { return []; }
 }
 
@@ -66,7 +67,7 @@ function writeAll(all: AppNotification[]) {
   // Same reasoning as activity-log's writeAll: a full localStorage quota here
   // must never bubble up into whatever caller just finished a real save.
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(all.slice(0, MAX_ENTRIES)));
+    localStorage.setItem(accountKey(STORAGE_KEY), JSON.stringify(all.slice(0, MAX_ENTRIES)));
   } catch (err) {
     console.error("[notifications] Failed to persist entry:", err);
   }

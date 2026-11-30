@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { requireAdmin, ApiAuthError } from "@/lib/api-auth";
-import { createServiceRoleClient } from "@/lib/supabase/server";
+import { requireAdmin, requireTeammate, ApiAuthError } from "@/lib/api-auth";
 import { extensionChoices, extensionFor, setExtension } from "@/lib/phone";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -25,10 +24,11 @@ function fail(err: unknown) {
 
 export async function GET(req: NextRequest) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const email = (req.nextUrl.searchParams.get("email") ?? "").trim().toLowerCase();
     if (!email) return NextResponse.json({ error: "Whose extension?" }, { status: 400 });
-    const [extension, choices] = await Promise.all([extensionFor(email), extensionChoices()]);
+    await requireTeammate(admin, { email });
+    const [extension, choices] = await Promise.all([extensionFor(admin.accountId, email), extensionChoices(admin.accountId, admin.domain)]);
     return NextResponse.json({
       extension,
       choices,
@@ -48,17 +48,17 @@ export async function PUT(req: NextRequest) {
     const extension = body.extension ? String(body.extension).trim() : null;
     if (!email) return NextResponse.json({ error: "Whose extension?" }, { status: 400 });
 
-    const { data: employee } = await createServiceRoleClient().from("employees").select("id").ilike("email", email).maybeSingle();
-    if (!employee) return NextResponse.json({ error: "That person isn't on the Users list." }, { status: 404 });
+    // Only someone on this account's team, and only this account's extensions.
+    await requireTeammate(admin, { email });
 
     if (extension) {
-      const choice = (await extensionChoices()).find((c) => c.user === extension);
+      const choice = (await extensionChoices(admin.accountId, admin.domain)).find((c) => c.user === extension);
       if (!choice) return NextResponse.json({ error: `There's no extension ${extension} on the phone system.` }, { status: 400 });
       if (choice.assignedTo && choice.assignedTo !== email) {
         return NextResponse.json({ error: `Extension ${extension} already belongs to ${choice.assignedTo}.` }, { status: 409 });
       }
     }
-    await setExtension(email, extension, admin.email);
+    await setExtension(admin.accountId, email, extension, admin.email);
     console.log(`[phone] ${admin.email} set ${email} -> ${extension ?? "(none)"}`);
     return NextResponse.json({ ok: true, extension });
   } catch (err) {

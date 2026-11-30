@@ -6,9 +6,31 @@ import { supabase } from "./supabase/client";
 import { MS_USER_SCOPES } from "./microsoft/scopes";
 import { adminDashboardWidgets, defaultDashboardWidgets } from "./dashboard-widgets";
 import { defaultPageOptions } from "./page-options";
+import { setStorageAccount } from "./account-storage";
+
+/** The account a session works in, as the server decided it (/api/me). */
+export interface AccountInfo {
+  id: string;
+  name: string;
+  domain: string;
+  isHome: boolean;
+  status: "active" | "suspended";
+}
 
 export interface AuthUser {
   user: User;
+  /**
+   * The account this session acts on: the person's own, or the customer an
+   * Atlantis administrator is viewing. Null until the server has answered
+   * (or before supabase/migration-accounts.sql has been run).
+   */
+  account: AccountInfo | null;
+  /** An Atlantis administrator: may open Accounts and view any customer. */
+  isStaffAdmin: boolean;
+  /** On Atlantis's own team (as opposed to a customer's). */
+  isStaff: boolean;
+  /** An Atlantis administrator currently looking at a customer's account. */
+  viewingAs: boolean;
   employeeId: string | null;
   isAdmin: boolean;
   displayName: string;
@@ -59,6 +81,7 @@ interface AuthContextValue {
   authError:             string | null;
   login:                 (email: string, password: string) => Promise<void>;
   loginWithMicrosoft:    () => Promise<void>;
+  loginWithGoogle:       () => Promise<void>;
   reverifyMicrosoftForVault: () => Promise<void>;
   logout:                () => Promise<void>;
   resetPassword:         (email: string) => Promise<void>;
@@ -103,7 +126,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!silent) setLoading(true);
 
       let employeeId: string | null = null;
-      let isAdmin = true;
+      // Never assumed: an administrator is someone whose employee record
+      // says so, and nothing else.
+      let isAdmin = false;
 
       // user_profiles and employees (matched by email) don't depend on each
       // other, so fire both in parallel instead of waiting on one to resolve
@@ -112,10 +137,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // "Yash.H@…" for an address stored as "yash.h@…"), with ILIKE's own
       // wildcards escaped so an underscore in an address stays literal.
       const emailPattern = (user.email ?? "").replace(/[\\%_]/g, (c) => `\\${c}`);
-      const [profileResult, employeeByEmailResult] = await Promise.allSettled([
+      const [profileResult, employeeByEmailResult, meResult] = await Promise.allSettled([
         supabase.from("user_profiles").select("employee_id, is_admin").eq("uid", user.id).maybeSingle(),
         supabase.from("employees").select("id, name, data").ilike("email", emailPattern).maybeSingle(),
+        // The account, decided on the server (lib/tenancy.ts).
+        fetch("/api/me", { cache: "no-store" }).then(async (r) => (r.ok ? await r.json() : null)),
       ]);
+      const me = meResult.status === "fulfilled"
+        ? (meResult.value as { account?: AccountInfo; isStaff?: boolean; isStaffAdmin?: boolean; viewingAs?: boolean } | null)
+        : null;
 
       const employeeByEmail =
         employeeByEmailResult.status === "fulfilled" ? employeeByEmailResult.value.data : null;
@@ -169,7 +199,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (profileResult.status === "fulfilled" && profileResult.value.data) {
         const profile = profileResult.value.data;
         employeeId = profile.employee_id ?? null;
-        isAdmin    = profile.is_admin    ?? !employeeId;
+        isAdmin    = employeeRole === "Administrator";
       } else if (profileResult.status === "fulfilled") {
         // First sign-in for somebody on the employee list. is_admin here is
         // what requireAdmin() trusts for the admin-only API routes, so it
@@ -188,24 +218,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           console.warn("[auth] profile insert failed:", err);
         }
       } else {
-        // Profile table unreachable — let the user in as admin with
-        // whatever we can derive from the Supabase Auth session.
+        // Profile table unreachable: carry on from the employee record,
+        // which is what decides everything anyway. Not an administrator
+        // unless that record says so.
         console.warn("[auth] profile fetch failed, proceeding with auth-only session:", profileResult.reason);
+        isAdmin = employeeRole === "Administrator";
       }
 
-      // Employees is the source of truth for a person's name/role. user_profiles.employee_id
-      // may not be linked (e.g. admin accounts created before an employee record existed),
-      // so the email-matched row above covers the common case. Only re-fetch when the
-      // profile explicitly links to a different employee record than the email match.
-      let employeeRow = employeeByEmail;
-      if (employeeId && employeeRow?.id !== employeeId) {
-        try {
-          const { data } = await supabase.from("employees").select("id, name, data").eq("id", employeeId).maybeSingle();
-          employeeRow = data ?? employeeRow;
-        } catch (err) {
-          console.warn("[auth] employee lookup by id failed:", err);
-        }
-      }
+      // The employee row matched by email is the person - identity is by
+      // email, never by user_profiles.employee_id, which its owner can write
+      // and so could point at somebody else's record.
+      const employeeRow = employeeByEmail;
 
       const employeeName = employeeRow?.name ?? null;
       const employeeExtra = employeeRow?.data as
@@ -219,6 +242,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.removeItem("current_user_id");
       }
       localStorage.setItem("current_user_name", displayName);
+      if (me?.account) setStorageAccount(me.account);
 
       // Permissions resolve off the employee row found by EITHER route.
       // user_profiles.employee_id is null in practice — the first-sign-in
@@ -232,13 +256,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // only applies to logins with no employee row at all (bootstrap admin) —
       // otherwise it would override every grant, since first sign-in sets it
       // true for everybody.
-      const unrestricted = employeeRow
-        ? employeeExtra?.accessRole === "Administrator"
-        : isAdmin;
+      const unrestricted = employeeExtra?.accessRole === "Administrator";
 
       setAuthError(null);
-      setAuthUser({
+      setAuthUser((prev) => ({
         user,
+        // A refresh whose /api/me call failed keeps what the session already knew.
+        account:            me ? (me.account ?? null) : (prev?.account ?? null),
+        isStaffAdmin:       me ? Boolean(me.isStaffAdmin) : Boolean(prev?.isStaffAdmin),
+        isStaff:            me ? Boolean(me.isStaff) : Boolean(prev?.isStaff),
+        viewingAs:          me ? Boolean(me.viewingAs) : Boolean(prev?.viewingAs),
         employeeId,
         isAdmin,
         displayName,
@@ -272,7 +299,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         dashboardWidgets:   unrestricted
           ? adminDashboardWidgets(employeeExtra?.dashboard)
           : (employeeExtra?.dashboard ?? defaultDashboardWidgets(employeeExtra?.access)),
-      });
+      }));
       setLoading(false);
     }
 
@@ -400,6 +427,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) throw error;
   }
 
+  // Google, for customers on Google Workspace. Only someone already on a
+  // team list gets an account out of it: the Before User Created hook
+  // (supabase/migration-employees-only-login.sql) refuses everyone else.
+  // Nothing but sign-in is asked for.
+  async function loginWithGoogle() {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (error) throw error;
+  }
+
   // Vault "set up your passkey" (first time) and "forgot passkey" both
   // require re-proving control of the employee's Microsoft account first —
   // neither can be gated by "knows the current passkey". This leaves the
@@ -420,6 +459,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function logout() {
     localStorage.removeItem("current_user_id");
     localStorage.removeItem("current_user_name");
+    // What this session cached for its account (inbox snapshots) mustn't be
+    // waiting for whoever signs in next on this browser.
+    try { sessionStorage.clear(); } catch { /* private mode */ }
     await supabase.auth.signOut();
   }
 
@@ -436,7 +478,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ authUser, loading, authError, login, loginWithMicrosoft, reverifyMicrosoftForVault, logout, resetPassword, updateDisplayName }}>
+    <AuthContext.Provider value={{ authUser, loading, authError, login, loginWithMicrosoft, loginWithGoogle, reverifyMicrosoftForVault, logout, resetPassword, updateDisplayName }}>
       {children}
     </AuthContext.Provider>
   );

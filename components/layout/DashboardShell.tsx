@@ -7,7 +7,8 @@ import Sidebar from "./Sidebar";
 import GlobalSearch from "./GlobalSearch";
 import { Menu, Bell, LogOut, User, ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { getUnreadCount } from "@/lib/notifications";
-import { expandAccess, hasPageAccess, NAV_PAGES } from "@/lib/nav-pages";
+import { ALL_HREFS, expandAccess, hasPageAccess, NAV_PAGES, STAFF_ONLY_PAGES } from "@/lib/nav-pages";
+import AccountSwitcher, { ViewingAsBanner } from "./AccountSwitcher";
 import { ACCENT, areaFor } from "@/lib/areas";
 import { useAuth } from "@/lib/auth-context";
 import { getInitials } from "@/lib/utils";
@@ -40,7 +41,13 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   // The dashboard is everyone's (lib/nav-pages.ts), so it belongs in the
   // sidebar whatever the grant list says: without this, somebody granted
   // only Leads stood on the dashboard with no link to it in the nav.
-  const allowedHrefs = authUser?.access ? [...new Set(["/", ...expandAccess(authUser.access)])] : undefined;
+  // Atlantis-only pages (Accounts) exist only for Atlantis administrators on
+  // Atlantis's own account; an administrator's "every page" never includes
+  // them anywhere else.
+  const staffPages = Boolean(authUser?.isStaffAdmin && authUser.account?.isHome);
+  const allowedHrefs = (authUser?.access ? [...new Set(["/", ...expandAccess(authUser.access)])] : ALL_HREFS)
+    .filter((h) => staffPages || !STAFF_ONLY_PAGES.includes(h));
+  const accountName = authUser?.account && !authUser.account.isHome ? authUser.account.name : "";
 
   // The bell used to go to the Logs feed unconditionally, which 404s for
   // anybody not granted Logs. The dashboard's own notification panel is the
@@ -133,6 +140,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         userInitials={initials}
         userSubtext={authUser?.employeeAccessRole || (authUser?.isAdmin ? "Administrator" : "Contributor")}
         unreadMessages={unreadMessages}
+        accountName={accountName}
       />
 
       <main
@@ -167,6 +175,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
           {/* Right: notifications and you, pinned to the edge. */}
           <div className="ml-auto flex items-center gap-1 shrink-0">
+            <AccountSwitcher />
             {bell}
             <span className="hidden sm:block w-px h-6 bg-line mx-2" aria-hidden />
             <div className="relative" ref={profileRef}>
@@ -217,6 +226,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           </div>
         </header>
 
+        <ViewingAsBanner />
+
         {/* Search gets its own row on phones, where the bar has no room. */}
         <div className="md:hidden relative z-10 px-3 py-2.5 border-b border-line bg-surface/70 backdrop-blur-xl">
           <GlobalSearch allowedHrefs={allowedHrefs} />
@@ -226,7 +237,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           <div className="w-full">
             {pageLabel && (
               <p className="text-xs text-fg-subtle mb-5">
-                Atlantis Portal <span className="mx-1 text-line-strong">/</span>{" "}
+                {accountName || "Atlantis Portal"} <span className="mx-1 text-line-strong">/</span>{" "}
                 <span className="text-fg-muted">{pageLabel}</span>
               </p>
             )}

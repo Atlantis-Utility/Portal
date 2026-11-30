@@ -6,10 +6,15 @@ import { decryptSecret, encryptSecret } from "./crypto";
 /**
  * Reads and writes integrations with the service key. The tables have RLS
  * on and no policies; API routes check the caller first.
+ *
+ * Every function names the account. An integration is one customer's: its
+ * contacts name only that customer's texts, and its webhooks hear only
+ * that customer's events. Another account's id is simply not found.
  */
 
 export interface IntegrationRow {
   id: string;
+  account_id: string;
   provider: ProviderId;
   name: string;
   enabled: boolean;
@@ -70,10 +75,11 @@ export function sealSecret(values: Record<string, string>): string | null {
   return Object.keys(kept).length ? encryptSecret(JSON.stringify(kept)) : null;
 }
 
-export async function listIntegrations(): Promise<IntegrationView[]> {
+export async function listIntegrations(accountId: string): Promise<IntegrationView[]> {
   const { data, error } = await db()
     .from("integrations")
     .select("*")
+    .eq("account_id", accountId)
     .order("created_at", { ascending: true });
   if (error) throw error;
   const rows = data as IntegrationRow[];
@@ -82,6 +88,7 @@ export async function listIntegrations(): Promise<IntegrationView[]> {
       const { count } = await db()
         .from("external_contacts")
         .select("id", { count: "exact", head: true })
+        .eq("account_id", accountId)
         .eq("integration_id", r.id);
       return count ?? 0;
     }),
@@ -89,8 +96,8 @@ export async function listIntegrations(): Promise<IntegrationView[]> {
   return rows.map((r, i) => toView(r, counts[i]));
 }
 
-export async function getIntegration(id: string): Promise<IntegrationRow | null> {
-  const { data, error } = await db().from("integrations").select("*").eq("id", id).maybeSingle();
+export async function getIntegration(accountId: string, id: string): Promise<IntegrationRow | null> {
+  const { data, error } = await db().from("integrations").select("*").eq("account_id", accountId).eq("id", id).maybeSingle();
   if (error) throw error;
   return (data as IntegrationRow) ?? null;
 }
@@ -107,6 +114,7 @@ export async function getByHookHash(hash: string): Promise<IntegrationRow | null
 }
 
 export async function insertIntegration(row: {
+  accountId: string;
   provider: ProviderId;
   name: string;
   config: Record<string, unknown>;
@@ -118,6 +126,7 @@ export async function insertIntegration(row: {
   const { data, error } = await db()
     .from("integrations")
     .insert({
+      account_id: row.accountId,
       provider: row.provider,
       name: row.name,
       config: row.config,
@@ -132,10 +141,14 @@ export async function insertIntegration(row: {
   return data as IntegrationRow;
 }
 
-export async function patchIntegration(id: string, patch: Record<string, unknown>): Promise<IntegrationRow | null> {
+export async function patchIntegration(accountId: string, id: string, patch: Record<string, unknown>): Promise<IntegrationRow | null> {
+  // An integration never changes account, whatever the patch says.
+  const { account_id: _ignored, ...rest } = patch;
+  void _ignored;
   const { data, error } = await db()
     .from("integrations")
-    .update({ ...patch, updated_at: new Date().toISOString() })
+    .update({ ...rest, updated_at: new Date().toISOString() })
+    .eq("account_id", accountId)
     .eq("id", id)
     .select("*")
     .maybeSingle();
@@ -143,17 +156,18 @@ export async function patchIntegration(id: string, patch: Record<string, unknown
   return (data as IntegrationRow) ?? null;
 }
 
-export async function deleteIntegration(id: string): Promise<void> {
-  const { error } = await db().from("integrations").delete().eq("id", id);
+export async function deleteIntegration(accountId: string, id: string): Promise<void> {
+  const { error } = await db().from("integrations").delete().eq("account_id", accountId).eq("id", id);
   if (error) throw error;
 }
 
 export async function logEvent(
-  integrationId: string,
+  hook: Pick<IntegrationRow, "id" | "account_id">,
   e: { kind: string; ok: boolean; summary: string; detail?: Record<string, unknown> },
 ): Promise<void> {
   await db().from("integration_events").insert({
-    integration_id: integrationId,
+    account_id: hook.account_id,
+    integration_id: hook.id,
     kind: e.kind,
     ok: e.ok,
     summary: e.summary.slice(0, 500),
@@ -161,10 +175,11 @@ export async function logEvent(
   });
 }
 
-export async function listEvents(integrationId: string, limit = 30): Promise<IntegrationEvent[]> {
+export async function listEvents(accountId: string, integrationId: string, limit = 30): Promise<IntegrationEvent[]> {
   const { data, error } = await db()
     .from("integration_events")
     .select("id, at, kind, ok, summary")
+    .eq("account_id", accountId)
     .eq("integration_id", integrationId)
     .order("at", { ascending: false })
     .limit(limit);
@@ -186,7 +201,7 @@ export function phoneDigits(raw: unknown): string {
  * contact at a time.
  */
 export async function saveContacts(
-  integrationId: string,
+  hook: Pick<IntegrationRow, "id" | "account_id">,
   contacts: IncomingContact[],
   opts: { prune: boolean },
 ): Promise<{ saved: number; withPhone: number; removed: number }> {
@@ -194,7 +209,8 @@ export async function saveContacts(
   const rows = contacts
     .filter((c) => c.externalId)
     .map((c) => ({
-      integration_id: integrationId,
+      account_id: hook.account_id,
+      integration_id: hook.id,
       external_id: String(c.externalId).slice(0, 200),
       name: (c.name ?? "").trim().slice(0, 200),
       company: (c.company ?? "").trim().slice(0, 200),
@@ -217,7 +233,8 @@ export async function saveContacts(
     const { data, error } = await db()
       .from("external_contacts")
       .delete()
-      .eq("integration_id", integrationId)
+      .eq("account_id", hook.account_id)
+      .eq("integration_id", hook.id)
       .lt("synced_at", now)
       .select("id");
     if (error) throw error;
@@ -227,12 +244,12 @@ export async function saveContacts(
 }
 
 /**
- * Names for numbers, from every enabled integration: ten digits -> who.
- * Read by Messages so a text from a CRM contact shows their name.
+ * Names for numbers, from the account's enabled integrations: ten digits ->
+ * who. Read by Messages so a text from a CRM contact shows their name.
  */
-export async function externalContactsByPhone(): Promise<Record<string, { name: string; company: string; source: string }>> {
+export async function externalContactsByPhone(accountId: string): Promise<Record<string, { name: string; company: string; source: string }>> {
   const out: Record<string, { name: string; company: string; source: string }> = {};
-  const { data: live } = await db().from("integrations").select("id, provider, name").eq("enabled", true);
+  const { data: live } = await db().from("integrations").select("id, provider, name").eq("account_id", accountId).eq("enabled", true);
   const sources = new Map((live ?? []).map((r) => [r.id as string, (r.name as string) || (r.provider as string)]));
   if (sources.size === 0) return out;
 
@@ -240,6 +257,7 @@ export async function externalContactsByPhone(): Promise<Record<string, { name: 
     const { data, error } = await db()
       .from("external_contacts")
       .select("integration_id, name, company, phone")
+      .eq("account_id", accountId)
       .neq("phone", "")
       .in("integration_id", [...sources.keys()])
       .order("synced_at", { ascending: false })

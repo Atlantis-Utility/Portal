@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ApiAuthError, requireEmployee } from "@/lib/api-auth";
 import { callDetail, recordingUrl } from "@/lib/call-intel";
 import { requireCallAccess } from "@/lib/call-access";
-import { ourDomain, ringlogixAuthHeader } from "@/lib/ringlogix";
+import { ringlogixAuthHeader } from "@/lib/ringlogix";
 import { ringlogixFailure } from "@/lib/ringlogix-response";
 
 export const runtime = "nodejs";
@@ -17,11 +17,11 @@ const ALLOWED_HOST = /(^|\.)ringlogix\.com$/i;
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    await requireEmployee();
+    const actor = await requireEmployee();
     const { id } = await params;
     if (!/^[0-9a-f]{20,64}$/i.test(id)) return NextResponse.json({ error: "Which call?" }, { status: 400 });
-    const domain = ourDomain();
-    const detail = await callDetail(domain, id);
+    const domain = actor.domain;
+    const detail = await callDetail(domain, id, actor.accountId);
     if (!detail) return NextResponse.json({ error: "That call isn't in RingLogix's records." }, { status: 404 });
     await requireCallAccess(detail.extensions);
 

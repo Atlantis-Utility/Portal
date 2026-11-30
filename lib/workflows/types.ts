@@ -62,6 +62,8 @@ export type WorkflowStatus = "active" | "paused" | "completed" | "canceled";
 
 export interface Workflow {
   id: string;
+  /** The customer account it belongs to, and sends from. */
+  accountId: string;
   name: string;
   status: WorkflowStatus;
   triggerType: "schedule";

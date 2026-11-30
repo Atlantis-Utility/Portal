@@ -1,157 +1,129 @@
-import { createClient, createServiceRoleClient } from "./supabase/server";
+import { createServiceRoleClient } from "./supabase/server";
 import { PAGE_OPTIONS, defaultPageOptions } from "./page-options";
-import { hasPageAccess } from "./nav-pages";
+import { hasPageAccess, STAFF_ONLY_PAGES } from "./nav-pages";
+import { ApiAuthError } from "./api-error";
+import { currentCaller, exactEmail, type Caller } from "./tenancy";
 
-export class ApiAuthError extends Error {
-  status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
-}
+export { ApiAuthError };
 
 /**
- * Somebody signed in with a password an administrator set for them gets
- * nothing until they've chosen their own (app/api/auth/my-password, which
- * doesn't come through here). The screen holds them too (AuthGuard).
- */
-function refuseTemporaryPassword(user: { app_metadata?: Record<string, unknown> }) {
-  if (user.app_metadata?.must_change_password) {
-    throw new ApiAuthError("Choose a new password first.", 403);
-  }
-}
-
-export interface AdminActor {
-  uid: string;
-  email: string;
-}
-
-/**
- * Verifies the caller's session and that they are actually an administrator.
+ * Who may call an API route. Everything here starts from currentCaller()
+ * (lib/tenancy.ts): the signed-in person, their employee row, and the
+ * account the request acts on. Read with the service key, so the answer
+ * never depends on what the caller is allowed to see.
  *
- * "Administrator" means the access role on their employee record, the one
- * the Employees page sets, and only falls back to user_profiles.is_admin
- * for a login with no employee record at all. That order matters:
- * user_profiles is writable by its owner (schema.sql's "update own profile
- * or admin" policy lets anyone update their own row), so trusting is_admin
- * first made every admin-only route reachable by anyone willing to send one
- * PostgREST request at themselves. The same rule as erp_is_admin() in SQL,
- * so the database and the API agree on who is an administrator.
- *
- * Read with the service key: the answer must not depend on what the caller
- * is allowed to see.
+ * "Administrator" is the access role on the employee record, the one the
+ * Employees page sets, and means an administrator of THEIR OWN account. A
+ * customer's administrator runs their team; only an administrator of the
+ * home account (Atlantis) is staff (requireStaffAdmin). There is no
+ * fallback to user_profiles.is_admin any more: that row is writable by its
+ * owner, so trusting it let anyone make themselves an administrator.
  */
-export async function requireAdmin(): Promise<AdminActor> {
-  const supabase = await createClient();
-
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) throw new ApiAuthError("Missing or invalid session", 401);
-  refuseTemporaryPassword(user);
-
-  const admin = createServiceRoleClient();
-  const email = user.email ?? "";
-
-  if (email) {
-    const { data: employee } = await admin
-      .from("employees")
-      .select("data")
-      .ilike("email", email)
-      .maybeSingle();
-    if (employee) {
-      const role = (employee.data as { accessRole?: string } | null)?.accessRole;
-      if (role !== "Administrator") throw new ApiAuthError("Admin access required", 403);
-      return { uid: user.id, email };
-    }
-  }
-
-  const { data: profile } = await admin
-    .from("user_profiles")
-    .select("is_admin, email")
-    .eq("uid", user.id)
-    .maybeSingle();
-  if (!profile?.is_admin) throw new ApiAuthError("Admin access required", 403);
-
-  return { uid: user.id, email: email || profile.email || "unknown" };
-}
 
 export interface EmployeeActor {
   uid: string;
   email: string;
   employeeId: string;
   name: string;
+  /** The account the request acts on (the viewed customer, for staff viewing one). */
+  accountId: string;
+  /** That account's RingLogix domain. */
+  domain: string;
+  accountName: string;
+  /** The account acted on is Atlantis's own. */
+  accountIsHome: boolean;
+  /** The account the person belongs to. */
+  homeAccountId: string;
+  /** An Administrator of their own account. */
+  isAdmin: boolean;
+  /** An Atlantis administrator looking at a customer's account. */
+  viewingAs: boolean;
 }
 
-/**
- * Verifies the caller is signed in and works here.
- *
- * Weaker than requireAdmin on purpose: a member shares their own note, so
- * the question is "do we employ you", not "do you run the place". Read with
- * the service key for the same reason as above - the answer must not depend
- * on what the caller can see.
- */
+export type AdminActor = EmployeeActor;
+
+function actorOf(c: Caller): EmployeeActor {
+  return {
+    uid: c.uid,
+    email: c.email,
+    employeeId: c.employeeId,
+    name: c.name,
+    accountId: c.account.id,
+    domain: c.account.domain,
+    accountName: c.account.name,
+    accountIsHome: c.account.isHome,
+    homeAccountId: c.home.id,
+    isAdmin: c.isAdmin,
+    viewingAs: c.viewingAs,
+  };
+}
+
+/** Signed in and on some account's team list. */
 export async function requireEmployee(): Promise<EmployeeActor> {
-  const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) throw new ApiAuthError("Missing or invalid session", 401);
-  refuseTemporaryPassword(user);
+  return actorOf(await currentCaller());
+}
 
-  const email = user.email ?? "";
-  if (!email) throw new ApiAuthError("That account has no email address", 403);
+/** An Administrator of their own account (or Atlantis staff viewing one). */
+export async function requireAdmin(): Promise<AdminActor> {
+  const c = await currentCaller();
+  if (!c.isAdmin) throw new ApiAuthError("Admin access required", 403);
+  return actorOf(c);
+}
 
-  const admin = createServiceRoleClient();
-  const { data: employee } = await admin
-    .from("employees")
-    .select("id, name")
-    .ilike("email", email)
-    .maybeSingle();
-  if (!employee) throw new ApiAuthError("That account isn't an employee", 403);
-
-  const row = employee as { id: string; name: string };
-  return { uid: user.id, email, employeeId: row.id, name: row.name };
+/** An Administrator on Atlantis's own account: accounts, viewing as a customer. */
+export async function requireStaffAdmin(): Promise<AdminActor> {
+  const c = await currentCaller();
+  if (!c.isAdmin || !c.home.isHome) throw new ApiAuthError("Atlantis administrators only", 403);
+  return actorOf(c);
 }
 
 /**
- * Verifies the caller works here and holds a page - the same rule AuthGuard
- * applies to the page itself, enforced again on its API.
+ * Holds a page - the same rule AuthGuard applies to the page itself,
+ * enforced again on its API.
  */
 export async function requirePageAccess(href: string): Promise<EmployeeActor> {
-  const actor = await requireEmployee();
-  const { data } = await createServiceRoleClient()
-    .from("employees")
-    .select("data")
-    .eq("id", actor.employeeId)
-    .maybeSingle();
-  const record = (data?.data ?? {}) as { accessRole?: string; access?: string[] };
-  const access = record.access ?? (record.accessRole === "Administrator" ? undefined : []);
+  const c = await currentCaller();
+  if (STAFF_ONLY_PAGES.some((p) => href === p || href.startsWith(`${p}/`)) && !(c.home.isHome && c.account.isHome)) {
+    throw new ApiAuthError("You don't have access to this page.", 403);
+  }
+  const access = c.record.access ?? (c.isAdmin ? undefined : []);
   if (!hasPageAccess(href, access)) throw new ApiAuthError("You don't have access to this page.", 403);
-  return actor;
+  return actorOf(c);
 }
 
 /**
- * Verifies the caller works here, holds the page an option belongs to, and
- * holds the option itself (lib/page-options.ts).
- *
- * Read the same way auth-context.tsx reads it, so the server and the UI
- * agree: a saved list decides; with none saved, an administrator holds
- * every option and anyone else holds none.
+ * Holds the page an option belongs to and the option itself
+ * (lib/page-options.ts). A saved list decides; with none saved, an
+ * administrator holds every option and anyone else holds none - the same
+ * reading as auth-context.tsx, so the server and the UI agree.
  */
 export async function requirePageOption(key: string): Promise<EmployeeActor> {
-  const actor = await requireEmployee();
+  const c = await currentCaller();
   const option = PAGE_OPTIONS.find((o) => o.key === key);
   if (!option) throw new ApiAuthError("Unknown permission", 500);
-
-  const { data } = await createServiceRoleClient()
-    .from("employees")
-    .select("data")
-    .eq("id", actor.employeeId)
-    .maybeSingle();
-  const record = (data?.data ?? {}) as { accessRole?: string; access?: string[]; pageOptions?: string[] };
-  const unrestricted = record.accessRole === "Administrator";
-  const access = record.access ?? (unrestricted ? undefined : []);
-  const options = record.pageOptions ?? defaultPageOptions(unrestricted);
-
+  const access = c.record.access ?? (c.isAdmin ? undefined : []);
+  const options = c.record.pageOptions ?? defaultPageOptions(c.isAdmin);
   if (!hasPageAccess(option.page, access) || !options.includes(key)) {
     throw new ApiAuthError(`You need the "${option.label}" permission for this.`, 403);
   }
-  return actor;
+  return actorOf(c);
+}
+
+/**
+ * An employee row the caller's account owns, by id or email - for every
+ * route that manages a person. Another account's person answers 404, the
+ * same as one that doesn't exist, so ids can't be probed.
+ */
+export async function requireTeammate(
+  actor: EmployeeActor,
+  by: { id?: string; email?: string },
+): Promise<{ id: string; name: string; email: string; data: Record<string, unknown> }> {
+  const db = createServiceRoleClient();
+  let q = db.from("employees").select("id, name, email, data").eq("account_id", actor.accountId);
+  if (by.id) q = q.eq("id", by.id);
+  else if (by.email) q = q.ilike("email", exactEmail(by.email.trim()));
+  else throw new ApiAuthError("Nobody named", 400);
+  const { data } = await q.maybeSingle();
+  if (!data) throw new ApiAuthError("No such person on your team", 404);
+  return data as { id: string; name: string; email: string; data: Record<string, unknown> };
 }

@@ -126,21 +126,22 @@ async function transcriptFor(domain: string, cdr: V2Cdr): Promise<V2Transcriptio
 
 const db = () => createServiceRoleClient();
 
-async function cachedSummary(id: string): Promise<CallSummary | null> {
-  const { data, error } = await db().from("call_summaries").select("summary, next_steps, source").eq("cdr_id", id).maybeSingle();
+async function cachedSummary(accountId: string, id: string): Promise<CallSummary | null> {
+  const { data, error } = await db().from("call_summaries").select("summary, next_steps, source").eq("account_id", accountId).eq("cdr_id", id).maybeSingle();
   if (error || !data) return null;
   return { summary: String(data.summary), nextSteps: (data.next_steps as string[]) ?? [], source: data.source as CallSummary["source"] };
 }
 
 export const summariesEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY?.trim());
 
-export async function callDetail(domain: string, id: string): Promise<CallDetail | null> {
+/** A call on `domain`; the cached summary is the account's own. */
+export async function callDetail(domain: string, id: string, accountId: string): Promise<CallDetail | null> {
   const cdr = await cdrFor(domain, id);
   if (!cdr) return null;
   const [rec, tx, cached, subs] = await Promise.all([
     recordingRow(domain, cdr).catch(() => null),
     transcriptFor(domain, cdr).catch(() => null),
-    cachedSummary(id).catch(() => null),
+    cachedSummary(accountId, id).catch(() => null),
     (getSubscribers(domain) as Promise<Array<{ user?: string; first_name?: string; last_name?: string }>>).catch(() => []),
   ]);
   const names = new Map((subs ?? []).map((s) => [String(s.user), `${s.first_name ?? ""} ${s.last_name ?? ""}`.trim()]));
@@ -188,11 +189,13 @@ export async function callDetail(domain: string, id: string): Promise<CallDetail
  * deep reasoning, and the server-side refusal fallback is on so a decline
  * is retried on another model rather than leaving the call without one.
  */
-export async function summarizeCall(id: string, lines: TranscriptLine[]): Promise<CallSummary> {
-  const cached = await cachedSummary(id).catch(() => null);
+export async function summarizeCall(accountId: string, accountName: string, id: string, lines: TranscriptLine[]): Promise<CallSummary> {
+  const cached = await cachedSummary(accountId, id).catch(() => null);
   if (cached) return cached;
 
-  const transcript = lines.map((l) => `${l.speaker}${l.internal ? " (Atlantis Utility)" : ""}: ${l.text}`).join("\n");
+  // The business whose phone system this is: Atlantis, or the customer.
+  const company = accountName.replace(/[^\p{L}\p{N} .,&'()-]/gu, "").trim().slice(0, 80) || "the business";
+  const transcript = lines.map((l) => `${l.speaker}${l.internal ? ` (${company})` : ""}: ${l.text}`).join("\n");
   const client = new Anthropic();
   const response = await client.beta.messages.create({
     model: "claude-opus-5-5",
@@ -201,7 +204,7 @@ export async function summarizeCall(id: string, lines: TranscriptLine[]): Promis
     fallbacks: "default",
     output_config: { effort: "low" },
     system:
-      "You summarize business phone calls for Atlantis Utility, a VoIP and internet provider. " +
+      `You summarize business phone calls for ${company}. ` +
       "The transcript is machine-made and may mix languages or contain errors; write in English regardless. " +
       "Reply in exactly this shape and nothing else:\n" +
       "SUMMARY: two or three plain sentences on who called, why, and what was agreed.\n" +
@@ -220,6 +223,6 @@ export async function summarizeCall(id: string, lines: TranscriptLine[]): Promis
   const result: CallSummary = { summary, nextSteps, source: "claude" };
   // Kept so each call is summarized once. Without the table (migration not
   // run yet) it still works, just written again next time.
-  await db().from("call_summaries").upsert({ cdr_id: id, summary, next_steps: nextSteps, source: "claude" }, { onConflict: "cdr_id" });
+  await db().from("call_summaries").upsert({ account_id: accountId, cdr_id: id, summary, next_steps: nextSteps, source: "claude" }, { onConflict: "account_id,cdr_id" });
   return result;
 }

@@ -29,9 +29,9 @@ async function requireAdminViewer() {
 /** A conversation's access, and the people it could be shared with. */
 export async function GET(_req: NextRequest, { params }: Ctx) {
   try {
-    await requireAdminViewer();
     const { sessionId } = await params;
-    const [rule, people] = await Promise.all([getRule(sessionId), messagesUsers()]);
+    const viewer = await requireAdminViewer();
+    const [rule, people] = await Promise.all([getRule(viewer.accountId, sessionId), messagesUsers(viewer.accountId)]);
     return NextResponse.json({ rule, people });
   } catch (err) {
     return refuse(err);
@@ -50,12 +50,12 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
       return NextResponse.json({ error: "Pick at least one person, or set it back to Everyone." }, { status: 400 });
     }
     // Only people who actually hold Messages can be given it.
-    const holders = new Set((await messagesUsers()).map((p) => p.email));
+    const holders = new Set((await messagesUsers(viewer.accountId)).map((p) => p.email));
     const unknown = allowed.filter((e) => !holders.has(e));
     if (unknown.length) {
       return NextResponse.json({ error: `Not on the Users list with Messages: ${unknown.join(", ")}` }, { status: 400 });
     }
-    await setRule(sessionId, { mode, allowed }, viewer.email);
+    await setRule(viewer.accountId, sessionId, { mode, allowed }, viewer.email);
     console.log(`[messages] ${viewer.email} set ${sessionId} to ${mode}${mode === "restricted" ? ` (${allowed.length})` : ""}`);
     return NextResponse.json({ rule: { mode, allowed } });
   } catch (err) {

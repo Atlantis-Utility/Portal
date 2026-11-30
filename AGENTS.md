@@ -152,6 +152,19 @@ for which migrations to run.
 
 ## House rules worth knowing
 
+- **Every request acts on one account** (docs/PORTAL-PLAN.md). The account
+  - and its RingLogix domain - comes from `currentCaller()` in
+  `lib/tenancy.ts`, through the actor `require*` returns (`actor.accountId`,
+  `actor.domain`) or `tenantDomain()`; never from the request, never from
+  `ourDomain()` (`npm run lint` fails if that appears outside
+  `lib/ringlogix.ts` / `lib/tenancy.ts`). Every service-role read or write
+  of a per-customer table names `account_id`; background jobs take it from
+  the row. The database applies the same rule (`erp_current_account()`,
+  a restrictive "same account" policy per table). A customer's
+  Administrator runs their own team; only an Administrator on the home
+  account is staff (`requireStaffAdmin`). Extension numbers, session ids
+  and contact ids repeat across customers: key anything by account first.
+
 - **Dark mode is an allowlist.** `app/globals.css` darkens a fixed set of
   hex classes. A background outside that list stays bright white at
   night. Check before choosing a colour.

@@ -62,6 +62,15 @@ export async function GET() {
   if (!isConfigured()) {
     return NextResponse.json({ error: "not_configured" }, { status: 503 });
   }
+  // Who's asking decides the account, so that comes first: nothing below
+  // starts until it has answered.
+  let viewer: Awaited<ReturnType<typeof currentViewer>>;
+  try {
+    viewer = await currentViewer();
+  } catch (denied) {
+    if (denied instanceof ApiAuthError) return NextResponse.json({ error: denied.message }, { status: denied.status });
+    return ringlogixFailure(denied);
+  }
   const domain = await tenantDomain();
   if (!domain) {
     return NextResponse.json({ error: "No domain to read messages for" }, { status: 400 });
@@ -76,8 +85,7 @@ export async function GET() {
   // check for itself).
   // Who's asking (and whether they're an administrator), and which
   // conversations are restricted - both alongside everything else.
-  const viewing = currentViewer().then((viewer) => ({ viewer, denied: null as unknown }), (denied: unknown) => ({ viewer: null, denied }));
-  const restrictions = loadRules();
+  const restrictions = loadRules(viewer.accountId);
   const mailbox = (getMessageSessions(domain, "*") as Promise<RawMessageSession[] | null>).then(
     (rows) => ({ rows: rows ?? [], via: "wildcard" as const }),
     async () => ({ rows: await everyExtension(domain), via: "per-extension" as const }),
@@ -87,13 +95,7 @@ export async function GET() {
     (getContacts(d, u) as Promise<Array<Record<string, string>>>).catch(() => []);
   const sharedBook = book(domain, "*");
   // Missing tables before the integrations migration just mean nothing extra.
-  const external = externalContactsByPhone().catch(() => ({} as Awaited<ReturnType<typeof externalContactsByPhone>>));
-
-  const { viewer, denied } = await viewing;
-  if (denied) {
-    if (denied instanceof ApiAuthError) return NextResponse.json({ error: denied.message }, { status: denied.status });
-    return ringlogixFailure(denied);
-  }
+  const external = externalContactsByPhone(viewer.accountId).catch(() => ({} as Awaited<ReturnType<typeof externalContactsByPhone>>));
 
   try {
     const { rows, via } = await mailbox;

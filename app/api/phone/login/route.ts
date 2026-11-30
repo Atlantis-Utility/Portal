@@ -18,9 +18,11 @@ export async function GET() {
   const noStore = { "Cache-Control": "no-store, private" };
   try {
     const actor = await requireEmployee();
-    const extension = await extensionFor(actor.email);
+    const extension = await extensionFor(actor.accountId, actor.email);
     if (!extension) return NextResponse.json({ extension: null }, { headers: noStore });
-    const login = await phoneLogin(extension, actor.name);
+    // On the account the request acts on: an Atlantis administrator viewing a
+    // customer has no extension there, so the phone is off in that view.
+    const login = await phoneLogin(actor.domain, extension, actor.name);
     return NextResponse.json(login, { headers: noStore });
   } catch (err) {
     if (err instanceof ApiAuthError) return NextResponse.json({ error: err.message }, { status: err.status });

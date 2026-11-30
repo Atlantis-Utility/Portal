@@ -27,8 +27,8 @@ function refuse(err: unknown) {
 /** Every scheduled text, with whether sending is live or rehearsed. */
 export async function GET() {
   try {
-    await requirePageOption(SCHEDULE_OPTION);
-    const workflows = await listWorkflows();
+    const actor = await requirePageOption(SCHEDULE_OPTION);
+    const workflows = await listWorkflows(actor.accountId);
     return NextResponse.json({ workflows, live: sendingIsLive() });
   } catch (err) {
     return refuse(err);
@@ -45,6 +45,7 @@ export async function POST(req: NextRequest) {
     if (checked.action.target.kind === "thread") await requireConversation(checked.action.target.sessionId);
 
     const workflow = await createWorkflow({
+      accountId: actor.accountId,
       name: checked.name,
       trigger: checked.trigger,
       action: checked.action,

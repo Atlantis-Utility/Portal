@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   try {
     const actor = await requireEmployee();
     const ext = (req.nextUrl.searchParams.get("ext") ?? "").trim();
-    const option = (await extensionOptions(actor.email)).find((o) => o.user === ext);
+    const option = (await extensionOptions(actor)).find((o) => o.user === ext);
     if (!option) return back("bad_extension");
     if (option.takenBy) return back("extension_taken");
 
@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
     });
     return res;
   } catch (err) {
-    if (err instanceof ApiAuthError) return NextResponse.redirect(`${origin}/login`);
+    if (err instanceof ApiAuthError) return err.status === 409 ? back("viewing_as") : NextResponse.redirect(`${origin}/login`);
     console.error("[google-contacts:connect]", err);
     return back("error");
   }

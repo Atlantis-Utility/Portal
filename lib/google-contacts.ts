@@ -1,9 +1,9 @@
 import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { decryptSecret, encryptSecret } from "@/lib/integrations/crypto";
-import {
-  createContact, deleteContact, getContacts, getSubscribers, invalidateRinglogixCache, ourDomain, RingLogixError,
-} from "@/lib/ringlogix";
+import { createContact, deleteContact, getContacts, getSubscribers, invalidateRinglogixCache, RingLogixError } from "@/lib/ringlogix";
+import { accountById } from "@/lib/tenancy";
+import { ApiAuthError } from "@/lib/api-error";
 import { getErrorMessage } from "@/lib/utils";
 
 /**
@@ -126,6 +126,8 @@ export const sealToken = (refreshToken: string) => encryptSecret(refreshToken);
 
 export interface LinkRow {
   owner_email: string;
+  /** The account whose phone system the contacts are written to. */
+  account_id: string;
   google_email: string;
   extension: string;
   refresh_token: string;
@@ -151,6 +153,7 @@ interface ContactFields {
 
 interface ContactRow extends ContactFields {
   owner_email: string;
+  account_id: string;
   resource_name: string;
   deleted: boolean;
   state: "pending" | "synced" | "clash" | "skipped" | "error";
@@ -194,7 +197,7 @@ async function allRows(ownerEmail: string): Promise<ContactRow[]> {
   return out;
 }
 
-async function upsertRows(rows: Array<Partial<ContactRow> & { owner_email: string; resource_name: string }>) {
+async function upsertRows(rows: Array<Partial<ContactRow> & { owner_email: string; account_id: string; resource_name: string }>) {
   const now = new Date().toISOString();
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await db()
@@ -330,6 +333,7 @@ async function pull(link: LinkRow): Promise<void> {
     if (before && !before.deleted && sameFields(before, fields)) continue;
     writes.push({
       owner_email: link.owner_email,
+      account_id: link.account_id,
       resource_name: p.resourceName,
       rl_extension: before?.rl_extension ?? "",
       rl_first: before?.rl_first ?? "",
@@ -367,7 +371,10 @@ const isShared = (e: BookEntry) => e.shared === true || e.shared === "yes" || e.
 
 /** Writes pending rows to RingLogix. Returns how many are still waiting. */
 async function apply(link: LinkRow, deadline: number): Promise<{ written: number; left: number }> {
-  const domain = ourDomain();
+  // The phone system of the account the link belongs to - never a default.
+  const account = await accountById(link.account_id);
+  if (!account || account.status === "suspended") throw new Error("This sync's account isn't active.");
+  const domain = account.domain;
   const books = new Map<string, Map<string, BookEntry>>();
   const book = async (ext: string) => {
     let b = books.get(ext);
@@ -540,9 +547,16 @@ export interface ExtensionOption {
   takenBy: string | null;
 }
 
-export async function extensionOptions(ownerEmail: string): Promise<ExtensionOption[]> {
-  const subs = ((await getSubscribers(ourDomain())) ?? []) as Array<{ user?: string; first_name?: string; last_name?: string; email?: string }>;
-  const { data: links } = await db().from("google_contact_links").select("owner_email, extension");
+/**
+ * The extensions on the person's account they could sync into. Not while
+ * an Atlantis administrator is viewing a customer: their Google contacts
+ * would land in that customer's phone system.
+ */
+export async function extensionOptions(actor: { accountId: string; domain: string; email: string; viewingAs: boolean }): Promise<ExtensionOption[]> {
+  if (actor.viewingAs) throw new ApiAuthError("Google Contacts sync is off while you're viewing a customer's account.", 409);
+  const ownerEmail = actor.email;
+  const subs = ((await getSubscribers(actor.domain)) ?? []) as Array<{ user?: string; first_name?: string; last_name?: string; email?: string }>;
+  const { data: links } = await db().from("google_contact_links").select("owner_email, extension").eq("account_id", actor.accountId);
   const taken = new Map((links ?? []).map((l) => [String(l.extension), String(l.owner_email)]));
   const me = ownerEmail.toLowerCase();
   return subs

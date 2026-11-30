@@ -122,6 +122,7 @@ export async function POST(req: NextRequest) {
       const already = sessions.find((x) => extensionOf(x.remote) === extension);
       const chatSession = chat?.session_id ?? already?.session_id ?? "";
       await recordSender({
+        accountId: actor.accountId,
         messageId: chat?.id ?? "",
         sessionId: chatSession,
         name: actor.name || actor.email,
@@ -184,6 +185,7 @@ export async function POST(req: NextRequest) {
     })) as { id?: string; session_id?: string } | null;
 
     await recordSender({
+        accountId: actor.accountId,
       messageId: created?.id ?? "",
       sessionId: created?.session_id ?? existing?.session_id ?? "",
       name: actor.name || actor.email,

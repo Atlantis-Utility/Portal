@@ -22,6 +22,9 @@ export interface ActivityLogEntry {
   metadata?: Record<string, string | number | boolean>;
 }
 
+import { accountKey } from "./account-storage";
+
+/** Per account (lib/account-storage.ts): a customer's log is theirs alone. */
 const KEY = "activity_log";
 const MAX = 500;
 
@@ -29,7 +32,7 @@ const MAX = 500;
 
 function readAll(): ActivityLogEntry[] {
   if (typeof window === "undefined") return [];
-  try { return JSON.parse(localStorage.getItem(KEY) ?? "[]"); }
+  try { return JSON.parse(localStorage.getItem(accountKey(KEY)) ?? "[]"); }
   catch { return []; }
 }
 
@@ -39,7 +42,7 @@ function writeAll(entries: ActivityLogEntry[]): void {
   // a plain Error instance) must never bubble up and get mistaken for the
   // real save/delete/etc. failing.
   try {
-    localStorage.setItem(KEY, JSON.stringify(entries.slice(0, MAX)));
+    localStorage.setItem(accountKey(KEY), JSON.stringify(entries.slice(0, MAX)));
   } catch (err) {
     console.error("[activity-log] Failed to persist entry:", err);
   }

@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { requireEmployee, ApiAuthError } from "@/lib/api-auth";
 import { callInvolves, loadCalls, loadVoicemailsFor } from "@/lib/inbox";
 import { extensionFor } from "@/lib/phone";
-import { ourDomain } from "@/lib/ringlogix";
 import { ringlogixFailure } from "@/lib/ringlogix-response";
 
 export const runtime = "nodejs";
@@ -16,9 +15,9 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const actor = await requireEmployee();
-    const extension = await extensionFor(actor.email);
+    const extension = await extensionFor(actor.accountId, actor.email);
     if (!extension) return NextResponse.json({ error: "No extension is set for you." }, { status: 404 });
-    const domain = ourDomain();
+    const domain = actor.domain;
     const [calls, voicemails] = await Promise.allSettled([loadCalls(domain, 14), loadVoicemailsFor(domain, extension)]);
     return NextResponse.json(
       {

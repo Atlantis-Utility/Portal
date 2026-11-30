@@ -1,0 +1,157 @@
+import "server-only";
+import { createServiceRoleClient } from "@/lib/supabase/server";
+import { coreApi } from "@/lib/ringlogix";
+import { withCache } from "@/lib/server-cache";
+import { exactEmail, type Account } from "@/lib/tenancy";
+
+/**
+ * Customer accounts, for Atlantis staff (the Accounts page). Callers have
+ * already passed requireStaffAdmin.
+ */
+
+export interface ResellerDomain {
+  domain: string;
+  /** RingLogix's description: the customer's name. */
+  name: string;
+  users: number;
+}
+
+/**
+ * Every domain under our reseller, as RingLogix lists it. Only the domain,
+ * its name and its user count are kept: the raw rows also carry each
+ * domain's SMTP password, which must never reach a browser.
+ */
+export function resellerDomains(): Promise<ResellerDomain[]> {
+  return withCache("accounts:domains", 5 * 60_000, async () => {
+    const { status, data } = await coreApi("GET", "/domains");
+    if (status !== 200 || !Array.isArray(data)) throw new Error(`RingLogix wouldn't list the customers (${status}).`);
+    return (data as Array<{ domain?: unknown; description?: unknown; "count-users-configured"?: unknown }>)
+      .map((d) => ({
+        domain: String(d.domain ?? ""),
+        name: String(d.description ?? "").trim(),
+        users: Number(d["count-users-configured"] ?? 0) || 0,
+      }))
+      .filter((d) => /^[\w.-]{1,64}$/.test(d.domain))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, 30 * 60_000);
+}
+
+export interface AccountSummary extends Account {
+  users: number;
+  createdAt: string;
+}
+
+export async function listAccounts(): Promise<AccountSummary[]> {
+  const db = createServiceRoleClient();
+  const [{ data: rows, error }, { data: people }] = await Promise.all([
+    db.from("accounts").select("id, name, domain, is_home, status, created_at").order("name"),
+    db.from("employees").select("account_id"),
+  ]);
+  if (error) throw error;
+  const counts = new Map<string, number>();
+  for (const p of people ?? []) counts.set(String(p.account_id), (counts.get(String(p.account_id)) ?? 0) + 1);
+  return (rows ?? []).map((r) => ({
+    id: r.id as string,
+    name: r.name as string,
+    domain: String(r.domain),
+    isHome: Boolean(r.is_home),
+    status: r.status === "suspended" ? "suspended" : "active",
+    users: counts.get(r.id as string) ?? 0,
+    createdAt: r.created_at as string,
+  }));
+}
+
+/** Links a customer's domain. The domain has to be one of ours in RingLogix. */
+export async function createAccount(input: { domain: string; name: string; by: string }): Promise<AccountSummary> {
+  const domain = input.domain.trim();
+  const known = (await resellerDomains()).find((d) => d.domain === domain);
+  if (!known) throw new AccountError("That domain isn't one of Atlantis's customers in RingLogix.", 400);
+  const db = createServiceRoleClient();
+  const { data: existing } = await db.from("accounts").select("id").eq("domain", domain).maybeSingle();
+  if (existing) throw new AccountError("That customer already has an account.", 409);
+  const name = (input.name.trim() || known.name || `Domain ${domain}`).slice(0, 120);
+  const { data, error } = await db
+    .from("accounts")
+    .insert({ domain, name, created_by: input.by })
+    .select("id, name, domain, is_home, status, created_at")
+    .single();
+  if (error) throw error;
+  return { id: data.id, name: data.name, domain: String(data.domain), isHome: false, status: "active", users: 0, createdAt: data.created_at };
+}
+
+/** Rename, suspend or resume. The home account can't be suspended. */
+export async function updateAccount(id: string, patch: { name?: string; status?: "active" | "suspended" }): Promise<void> {
+  const db = createServiceRoleClient();
+  const { data: row } = await db.from("accounts").select("is_home").eq("id", id).maybeSingle();
+  if (!row) throw new AccountError("No such account.", 404);
+  if (row.is_home && patch.status === "suspended") throw new AccountError("Atlantis's own account can't be suspended.", 400);
+  const update: Record<string, unknown> = {};
+  if (patch.name !== undefined) update.name = patch.name.trim().slice(0, 120) || undefined;
+  if (patch.status !== undefined) update.status = patch.status;
+  if (Object.keys(update).length === 0) return;
+  const { error } = await db.from("accounts").update(update).eq("id", id);
+  if (error) throw error;
+}
+
+/**
+ * Adds someone to a customer's account as its Administrator: every page
+ * of a customer account (Atlantis-only ones never apply there), managing
+ * their own team from then on. One person, one account: an email already
+ * on any account is refused, never moved.
+ */
+export async function addAccountAdmin(accountId: string, person: { name: string; email: string }): Promise<{ id: string }> {
+  const email = person.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AccountError("Enter an email address.", 400);
+  const name = person.name.trim().slice(0, 120);
+  if (!name) throw new AccountError("Enter their name.", 400);
+  const db = createServiceRoleClient();
+  const { data: account } = await db.from("accounts").select("id, is_home").eq("id", accountId).maybeSingle();
+  if (!account) throw new AccountError("No such account.", 404);
+  const { data: taken } = await db.from("employees").select("account_id").ilike("email", exactEmail(email)).maybeSingle();
+  if (taken) {
+    throw new AccountError(
+      taken.account_id === accountId ? "They're already on this account." : "That email is already on another account. One person can belong to one account.",
+      409,
+    );
+  }
+  const id = `emp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const { error } = await db.from("employees").insert({
+    id,
+    account_id: accountId,
+    name,
+    email,
+    status: "active",
+    data: { id, name, email, status: "active", accessRole: "Administrator" },
+  });
+  if (error) throw error;
+  return { id };
+}
+
+/** Which customer an Atlantis administrator is looking at; null for Atlantis itself. */
+export async function setViewAs(email: string, accountId: string | null): Promise<void> {
+  const db = createServiceRoleClient();
+  const key = email.toLowerCase();
+  if (!accountId) {
+    const { error } = await db.from("staff_view_as").delete().eq("email", key);
+    if (error) throw error;
+    return;
+  }
+  const { data: account } = await db.from("accounts").select("id, is_home").eq("id", accountId).maybeSingle();
+  if (!account) throw new AccountError("No such account.", 404);
+  if (account.is_home) {
+    await db.from("staff_view_as").delete().eq("email", key);
+    return;
+  }
+  const { error } = await db
+    .from("staff_view_as")
+    .upsert({ email: key, account_id: accountId, updated_at: new Date().toISOString() }, { onConflict: "email" });
+  if (error) throw error;
+}
+
+export class AccountError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}

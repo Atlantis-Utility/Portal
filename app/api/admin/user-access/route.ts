@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/server";
-import { requireAdmin, ApiAuthError } from "@/lib/api-auth";
+import { requireAdmin, requireTeammate, ApiAuthError } from "@/lib/api-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +29,10 @@ export async function POST(req: Request) {
     }
 
     const supabase = createServiceRoleClient();
+    // Only a login belonging to someone on the administrator's own team.
+    const { data: profile } = await supabase.from("user_profiles").select("email").eq("uid", uid).maybeSingle();
+    if (!profile?.email) return NextResponse.json({ error: "No such user" }, { status: 404 });
+    await requireTeammate(actor, { email: String(profile.email) });
     const { error } = await supabase.from("user_profiles").update({ is_admin: isAdmin }).eq("uid", uid);
     if (error) throw error;
 

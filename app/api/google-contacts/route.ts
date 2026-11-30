@@ -30,7 +30,7 @@ export async function GET() {
   try {
     const actor = await requireEmployee();
     if (!googleConfigured()) return NextResponse.json({ configured: false });
-    const [link, extensions] = await Promise.all([getLink(actor.email), extensionOptions(actor.email)]);
+    const [link, extensions] = await Promise.all([getLink(actor.email), extensionOptions(actor)]);
     const mine = extensions.find((e) => e.email && e.email === actor.email.toLowerCase());
     return NextResponse.json({
       configured: true,
@@ -68,7 +68,7 @@ export async function PATCH(req: NextRequest) {
     const { extension } = (await req.json().catch(() => ({}))) as { extension?: string };
     const link = await getLink(actor.email);
     if (!link) return NextResponse.json({ error: "Connect Google first." }, { status: 400 });
-    const option = (await extensionOptions(actor.email)).find((o) => o.user === String(extension ?? "").trim());
+    const option = (await extensionOptions(actor)).find((o) => o.user === String(extension ?? "").trim());
     if (!option) return NextResponse.json({ error: "That extension isn't on this phone system." }, { status: 400 });
     if (option.takenBy) return NextResponse.json({ error: `Extension ${option.user} already syncs someone else's Google contacts.` }, { status: 409 });
     if (option.user === link.extension) return NextResponse.json({ ok: true });

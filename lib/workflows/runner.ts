@@ -5,6 +5,7 @@ import { executeSendSms, sendingIsLive, type SendResult } from "./send-sms";
 import { instantOf, nextRun, wallAt } from "./schedule";
 import type { Workflow } from "./types";
 import { emit } from "@/lib/integrations/engine";
+import { accountById } from "@/lib/tenancy";
 
 /**
  * Runs whatever has come due. Called by the timer every minute.
@@ -18,6 +19,7 @@ const LATE_LIMIT_MS = 2 * 60 * 60 * 1000;
 const BATCH = 10;
 const LEASE_SECONDS = 300;
 
+/** Per account: one customer's busy day never eats another's allowance. */
 function dailyCap(): number {
   const n = Number(process.env.SCHEDULED_SMS_DAILY_CAP);
   return Number.isFinite(n) && n >= 0 ? n : 200;
@@ -64,13 +66,7 @@ async function runOne(flow: Workflow, live: boolean, nowMs: number): Promise<Sen
         detail: [],
       };
     } else {
-      const budget = Math.max(0, dailyCap() - (await liveSentSince(startOfPacificDay(nowMs))));
-      result = await executeSendSms(flow.action, {
-        live,
-        byName: flow.createdByName || flow.createdByEmail || "Scheduled",
-        byEmail: flow.createdByEmail,
-        budget,
-      });
+      result = await sendFor(flow, live, nowMs);
     }
   } catch (err) {
     result = {
@@ -81,7 +77,7 @@ async function runOne(flow: Workflow, live: boolean, nowMs: number): Promise<Sen
     };
   }
 
-  await recordRun({
+  await recordRun(flow.accountId, {
     workflowId: flow.id,
     scheduledFor,
     outcome: result.outcome,
@@ -101,7 +97,7 @@ async function runOne(flow: Workflow, live: boolean, nowMs: number): Promise<Sen
   });
 
   // Tell any outgoing webhooks (a CRM, Zapier). Never fails the run.
-  await emit("workflow.run", {
+  await emit(flow.accountId, "workflow.run", {
     workflow: flow.name || flow.id,
     outcome: result.outcome,
     live,
@@ -122,18 +118,12 @@ export async function runWorkflowNow(flow: Workflow, nowMs = Date.now()): Promis
   const live = sendingIsLive();
   let result: SendResult;
   try {
-    const budget = Math.max(0, dailyCap() - (await liveSentSince(startOfPacificDay(nowMs))));
-    result = await executeSendSms(flow.action, {
-      live,
-      byName: flow.createdByName || flow.createdByEmail || "Scheduled",
-      byEmail: flow.createdByEmail,
-      budget,
-    });
+    result = await sendFor(flow, live, nowMs);
   } catch (err) {
     result = { outcome: "failed", sentCount: 0, summary: getErrorMessage(err, "Something went wrong running this."), detail: [] };
   }
   result = { ...result, summary: `Run by hand · ${result.summary}` };
-  await recordRun({
+  await recordRun(flow.accountId, {
     workflowId: flow.id,
     scheduledFor: null,
     outcome: result.outcome,
@@ -143,8 +133,30 @@ export async function runWorkflowNow(flow: Workflow, nowMs = Date.now()): Promis
     detail: result.detail,
   });
   await markRunByHand(flow.id, flow.runCount + 1);
-  await emit("workflow.run", {
+  await emit(flow.accountId, "workflow.run", {
     workflow: flow.name || flow.id, outcome: result.outcome, live, sent: result.sentCount, summary: result.summary, byHand: true,
   }).catch(() => {});
   return result;
+}
+
+/**
+ * Sends a workflow from its own account's phone system - the account on
+ * the row, never whoever happens to be signed in - within that account's
+ * daily allowance. A suspended account sends nothing.
+ */
+async function sendFor(flow: Workflow, live: boolean, nowMs: number): Promise<SendResult> {
+  const account = await accountById(flow.accountId);
+  if (!account) return { outcome: "failed", sentCount: 0, summary: "Its account no longer exists.", detail: [] };
+  if (account.status === "suspended") {
+    return { outcome: "skipped", sentCount: 0, summary: "Not sent: the account is suspended.", detail: [] };
+  }
+  const budget = Math.max(0, dailyCap() - (await liveSentSince(flow.accountId, startOfPacificDay(nowMs))));
+  return executeSendSms(flow.action, {
+    accountId: account.id,
+    domain: account.domain,
+    live,
+    byName: flow.createdByName || flow.createdByEmail || "Scheduled",
+    byEmail: flow.createdByEmail,
+    budget,
+  });
 }

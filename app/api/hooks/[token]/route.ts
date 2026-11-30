@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   try {
     body = JSON.parse(text);
   } catch {
-    await logEvent(row.id, { kind: "webhook_in", ok: false, summary: "Received something that isn't JSON." });
+    await logEvent(row, { kind: "webhook_in", ok: false, summary: "Received something that isn't JSON." });
     return NextResponse.json({ error: "Send a JSON body." }, { status: 400 });
   }
 
@@ -48,14 +48,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     const contacts = records
       .map((r) => mapRecord(r))
       .filter((m) => m.externalId && (m.name || m.phone || m.email));
-    const saved = await saveContacts(row.id, contacts, { prune: false });
+    const saved = await saveContacts(row, contacts, { prune: false });
     const summary = `Received ${records.length} record${records.length === 1 ? "" : "s"}; kept ${saved.saved} as contacts (${saved.withPhone} with a phone number).`;
-    await logEvent(row.id, { kind: "webhook_in", ok: true, summary });
-    await emit("webhook.received", { integration: row.name, records: records.length, contacts: saved.saved });
+    await logEvent(row, { kind: "webhook_in", ok: true, summary });
+    await emit(row.account_id, "webhook.received", { integration: row.name, records: records.length, contacts: saved.saved });
     return NextResponse.json({ ok: true, received: records.length, contacts: saved.saved });
   } catch (err) {
     const message = getErrorMessage(err, "Couldn't take that in.");
-    await logEvent(row.id, { kind: "webhook_in", ok: false, summary: message }).catch(() => {});
+    await logEvent(row, { kind: "webhook_in", ok: false, summary: message }).catch(() => {});
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

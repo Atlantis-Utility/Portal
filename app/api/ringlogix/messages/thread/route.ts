@@ -16,8 +16,9 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   // Every message in a conversation. proxy.ts leaves /api/* to check for
   // itself, and this route didn't until now.
+  let accountId: string;
   try {
-    await requireConversation(req.nextUrl.searchParams.get("session")?.trim() ?? "");
+    ({ accountId } = await requireConversation(req.nextUrl.searchParams.get("session")?.trim() ?? ""));
   } catch (err) {
     if (err instanceof ApiAuthError) return NextResponse.json({ error: err.message }, { status: err.status });
     throw err;
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest) {
       // Cached for three minutes alongside every other read, so naming
       // the sender costs nothing after the first thread is opened.
       getSubscribers(domain).catch(() => []) as Promise<Array<Record<string, string>>>,
-      sendersForSession(session),
+      sendersForSession(accountId, session),
     ]);
     const names = namesByExtension(subscribers ?? []);
     const messages = sortMessages(

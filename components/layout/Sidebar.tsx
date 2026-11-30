@@ -22,6 +22,8 @@ interface SidebarProps {
   userSubtext?: string;
   /** Unread texts, shown on Messages. */
   unreadMessages?: number;
+  /** A customer's name, under the brand, when the portal is theirs. */
+  accountName?: string;
 }
 
 // Built from NAV_PAGES rather than kept as its own list, so a page can't be
@@ -77,7 +79,7 @@ function NavLink({
 
 export default function Sidebar({
   collapsed, mobileOpen = false, onMobileClose, allowedHrefs,
-  userDisplayName = "", userInitials = "", userSubtext = "", unreadMessages = 0,
+  userDisplayName = "", userInitials = "", userSubtext = "", unreadMessages = 0, accountName = "",
 }: SidebarProps) {
   const pathname = usePathname();
   const { isDark, toggleTheme } = useTheme();
@@ -110,7 +112,10 @@ export default function Sidebar({
             {collapsed ? (
               <span className="text-base font-bold text-fg">AP</span>
             ) : (
-              <span className="text-lg font-bold tracking-tight text-fg whitespace-nowrap">Atlantis Portal</span>
+              <span className="block text-center">
+                <span className="block text-lg font-bold tracking-tight text-fg whitespace-nowrap leading-tight">Atlantis Portal</span>
+                {accountName && <span className="block text-[11px] font-medium text-fg-muted truncate max-w-48 leading-tight">{accountName}</span>}
+              </span>
             )}
           </Link>
           {!collapsed && (

@@ -23,11 +23,11 @@ function refuse(err: unknown) {
 /** One scheduled text and its run history. */
 export async function GET(_req: NextRequest, { params }: Ctx) {
   try {
-    await requirePageOption(SCHEDULE_OPTION);
+    const actor = await requirePageOption(SCHEDULE_OPTION);
     const { id } = await params;
-    const workflow = await getWorkflow(id);
+    const workflow = await getWorkflow(actor.accountId, id);
     if (!workflow) return NextResponse.json({ error: "That scheduled message no longer exists." }, { status: 404 });
-    const runs = await listRuns(id);
+    const runs = await listRuns(actor.accountId, id);
     return NextResponse.json({ workflow, runs });
   } catch (err) {
     return refuse(err);
@@ -44,14 +44,14 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   try {
     const actor = await requirePageOption(SCHEDULE_OPTION);
     const { id } = await params;
-    const current = await getWorkflow(id);
+    const current = await getWorkflow(actor.accountId, id);
     if (!current) return NextResponse.json({ error: "That scheduled message no longer exists." }, { status: 404 });
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const now = Date.now();
 
     if (body.do === "pause") {
       if (current.status !== "active") return NextResponse.json({ error: "Only an active schedule can be paused." }, { status: 400 });
-      const workflow = await updateWorkflow(id, { status: "paused" });
+      const workflow = await updateWorkflow(actor.accountId, id, { status: "paused" });
       return NextResponse.json({ workflow });
     }
 
@@ -64,12 +64,12 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
           { status: 400 },
         );
       }
-      const workflow = await updateWorkflow(id, { status: "active", nextRunAt: new Date(next).toISOString() });
+      const workflow = await updateWorkflow(actor.accountId, id, { status: "active", nextRunAt: new Date(next).toISOString() });
       return NextResponse.json({ workflow });
     }
 
     if (body.do === "cancel") {
-      const workflow = await updateWorkflow(id, { status: "canceled", nextRunAt: null });
+      const workflow = await updateWorkflow(actor.accountId, id, { status: "canceled", nextRunAt: null });
       console.log(`[workflows] ${actor.email} canceled "${current.name || id}"`);
       return NextResponse.json({ workflow });
     }
@@ -90,7 +90,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       const checked = checkScheduledSms(body, now);
       if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
       if (checked.action.target.kind === "thread") await requireConversation(checked.action.target.sessionId);
-      const workflow = await updateWorkflow(id, {
+      const workflow = await updateWorkflow(actor.accountId, id, {
         name: checked.name,
         trigger: checked.trigger,
         action: checked.action,
@@ -112,7 +112,7 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
   try {
     const actor = await requirePageOption(SCHEDULE_OPTION);
     const { id } = await params;
-    await deleteWorkflow(id);
+    await deleteWorkflow(actor.accountId, id);
     console.log(`[workflows] ${actor.email} deleted ${id}`);
     return NextResponse.json({ ok: true });
   } catch (err) {

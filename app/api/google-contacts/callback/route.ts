@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     const actor = await requireEmployee();
     const owner = actor.email.toLowerCase();
     // Checked again: someone may have taken the extension in the meantime.
-    const option = (await extensionOptions(owner)).find((o) => o.user === saved.ext);
+    const option = (await extensionOptions(actor)).find((o) => o.user === saved.ext);
     if (!option) return back("bad_extension");
     if (option.takenBy) return back("extension_taken");
 
@@ -48,6 +48,7 @@ export async function GET(req: NextRequest) {
     const previous = await getLink(owner);
     const { error } = await createServiceRoleClient().from("google_contact_links").upsert({
       owner_email: owner,
+      account_id: actor.accountId,
       google_email: grant.email,
       extension: saved.ext,
       refresh_token: sealToken(grant.refreshToken),
@@ -63,7 +64,7 @@ export async function GET(req: NextRequest) {
       updated_at: new Date().toISOString(),
     }, { onConflict: "owner_email" });
     if (error) {
-      if (/google_contact_links_extension/.test(error.message)) return back("extension_taken");
+      if (/google_contact_links_(account_)?extension/.test(error.message)) return back("extension_taken");
       throw error;
     }
     if (previous && previous.extension !== saved.ext) {
@@ -82,7 +83,7 @@ export async function GET(req: NextRequest) {
     });
     return back("connected");
   } catch (err) {
-    if (err instanceof ApiAuthError) return NextResponse.redirect(`${origin}/login`);
+    if (err instanceof ApiAuthError) return err.status === 409 ? back("viewing_as") : NextResponse.redirect(`${origin}/login`);
     console.error("[google-contacts:callback]", err);
     return back("error");
   }

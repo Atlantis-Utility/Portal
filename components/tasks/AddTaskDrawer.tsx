@@ -60,6 +60,11 @@ export interface KanbanCard {
    * the tags stay in step with it.
    */
   conversation?: { sessionId: string; name: string; number?: string };
+  /**
+   * Set on a task Claude filed from a call's transcript (lib/call-tasks.ts):
+   * which call (its CDR id), who it was with, and when.
+   */
+  call?: { id: string; with: string; at: number };
 }
 
 interface Props {

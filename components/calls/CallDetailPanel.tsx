@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkles, FileText, RefreshCw, AlertCircle, ChevronDown } from "lucide-react";
+import Link from "next/link";
+import { Sparkles, FileText, RefreshCw, AlertCircle, ChevronDown, ListTodo, CircleCheck } from "lucide-react";
 import AudioPlayer, { type AudioPlayerHandle } from "@/components/ui/AudioPlayer";
 import type { CallDetail, CallSummary } from "@/lib/call-intel";
 
@@ -60,6 +61,7 @@ export default function CallDetailPanel({ id, compact = false }: { id: string; c
   }
 
   const tx = detail.transcript;
+  const aiTask = (detail as CallDetail & { aiTask?: { status: string; title: string; assignee: string; reason: string } | null }).aiTask;
   const pending = tx && tx.status && tx.status !== "finished";
   const audio = `/api/calls/${id}/recording`;
 
@@ -101,6 +103,22 @@ export default function CallDetailPanel({ id, compact = false }: { id: string; c
             </>
           )}
         </div>
+      )}
+
+      {/* What call -> task made of it (lib/call-tasks.ts) */}
+      {aiTask?.status === "created" && (
+        <Link href="/tasks" className="flex items-start gap-2.5 rounded-[12px] bg-tint-blue px-3.5 py-2.5 hover:opacity-90 transition-opacity">
+          <ListTodo className="w-4 h-4 text-ink-blue mt-0.5 shrink-0" />
+          <span className="min-w-0">
+            <span className="block text-[13px] font-medium text-fg">Task created: {aiTask.title}</span>
+            <span className="block text-xs text-fg-muted">Assigned to {aiTask.assignee || "nobody yet (no one is set up on that extension)"} · open Tasks</span>
+          </span>
+        </Link>
+      )}
+      {aiTask?.status === "none" && (
+        <p className="flex items-start gap-2 text-xs text-fg-subtle">
+          <CircleCheck className="w-3.5 h-3.5 mt-px shrink-0" /> No follow-up needed{aiTask.reason ? `: ${aiTask.reason}` : "."}
+        </p>
       )}
 
       {/* Topics and sentiment, when RingLogix worked them out */}

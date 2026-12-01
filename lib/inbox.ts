@@ -290,12 +290,16 @@ function toLive(r: RawLiveCall): LiveCall | null {
   const answered = Date.parse(str(r["call-answer-datetime"]));
   const info = `${str(r["call-orig-info"])} ${str(r["call-term-info"])}`;
   const parked = PARK_SPOT.test(toExtension) || Boolean(transfer?.parked);
+  // A call through the auto attendant carries the attendant's answer time
+  // while it rings a person, so the far end's own state decides: "alerting"
+  // (and the caller's "progressing") while it rings. Seen 2026-12-01.
+  const ringing = /alert|ring|progress|trying|early/i.test(str(r["call-term-info"])) || !Number.isFinite(answered);
   return {
     id,
     direction,
-    state: parked ? "parked" : /hold|held/i.test(info) ? "held" : Number.isFinite(answered) ? "talking" : "ringing",
+    state: parked ? "parked" : /hold|held/i.test(info) ? "held" : ringing ? "ringing" : "talking",
     startedAt: Number.isFinite(startedAt) ? startedAt : Date.now(),
-    answeredAt: Number.isFinite(answered) ? answered : null,
+    answeredAt: ringing || !Number.isFinite(answered) ? null : answered,
     fromName: str(r["call-orig-name"] ?? r["caller-id-name"]),
     fromNumber: direction === "in" ? digitsOf(str(r["caller-id-number"] ?? r["call-orig-from-user"])) : "",
     fromExtension,
@@ -311,13 +315,14 @@ function toLive(r: RawLiveCall): LiveCall | null {
  * of open Inboxes polling it is one request to RingLogix.
  */
 export function loadLiveCalls(domain: string): Promise<LiveCall[]> {
-  return withCache(`live-calls:${domain}`, 4_000, async () => {
+  return withCache(`live-calls:${domain}`, 1_500, async () => {
     const { status, data } = await coreApi("GET", `/domains/${encodeURIComponent(domain)}/calls`);
     if (status === 404) return [];
     if (status !== 200) throw new RingLogixError("calls", "list", status, "live calls");
-    return (Array.isArray(data) ? (data as RawLiveCall[]) : [])
-      .map(toLive)
-      .filter((c): c is LiveCall => Boolean(c))
-      .sort((a, b) => a.startedAt - b.startedAt);
+    // RingLogix can list one call twice (once per leg); keep one per call,
+    // the later entry, which carries the current state.
+    const byId = new Map<string, LiveCall>();
+    for (const c of (Array.isArray(data) ? (data as RawLiveCall[]) : []).map(toLive)) if (c) byId.set(c.id, c);
+    return [...byId.values()].sort((a, b) => a.startedAt - b.startedAt);
   });
 }

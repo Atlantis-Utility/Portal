@@ -4,6 +4,7 @@ import { timingSafeEqual } from "node:crypto";
 import { runDueWorkflows } from "@/lib/workflows/runner";
 import { runDueSyncs } from "@/lib/integrations/engine";
 import { runDueGoogleSyncs } from "@/lib/google-contacts";
+import { runDueCallTasks } from "@/lib/call-tasks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,7 +68,16 @@ async function handle(req: NextRequest) {
     } catch (err) {
       console.error("[google-contacts] sync run failed:", getErrorMessage(err, "unknown"));
     }
-    return NextResponse.json({ ...report, syncs, google });
+    // And calls whose transcripts are ready: Claude files a task for
+    // anything a call left to do. Its own budget, after everything else.
+    let callTasks: Awaited<ReturnType<typeof runDueCallTasks>> = [];
+    try {
+      callTasks = await runDueCallTasks();
+      for (const r of callTasks) if (r.outcome !== "skipped") console.log(`[call-tasks] ${r.account} ${r.cdr}: ${r.outcome}${r.detail ? ` (${r.detail})` : ""}`);
+    } catch (err) {
+      console.error("[call-tasks] run failed:", getErrorMessage(err, "unknown"));
+    }
+    return NextResponse.json({ ...report, syncs, google, callTasks });
   } catch (err) {
     const message = getErrorMessage(err, "Run failed");
     console.error("[workflows] run failed:", message);

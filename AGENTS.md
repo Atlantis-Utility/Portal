@@ -97,8 +97,25 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   are exact devices (`sip:102m@277215`), so a new device isn't rung by them.
   `joinRingGroups` (run at phone login) adds `<ext>pt` to every queue the
   person's other phones are in; v2 `POST /domains/{d}/callqueues/{q}/agents`
-  with `callqueue-agent-id: "sip:<device>@<domain>"` answers 202. Direct calls
-  to an extension ring `<OwnDevices>` and never needed it. Verified 2026-11-24.
+  with `callqueue-agent-id: "sip:<device>@<domain>"` answers 202 (verified
+  2026-11-24; that the queue then *rings* the device is not yet verified).
+- **Incoming calls don't reach the portal phone yet (2026-12-01).** With
+  `<ext>pt` registered (and even as the only registration, and even listed
+  by name as `sip:102pt@277215` in the extension's simultaneous ring), a
+  call to ext 102 rang the desk phone and SNAP but RingLogix never sent the
+  WSS device an INVITE: a JsSIP listener saw nothing but its own REGISTERs.
+  Same core (core2-mia) for the call and the registration. Outbound works.
+  Open question for RingLogix: what lets the core deliver INVITEs to a
+  WSS-registered device (their SNAP.GO webphone device has push on).
+- **Pickup workaround, parked** (`PICKUP_ENABLED = false` in
+  `components/phone/PhoneProvider.tsx`, `/api/phone/ringing`): the portal
+  can see its extension ringing (live calls, term-user = ext,
+  `call-term-info: "alerting"`; via the auto attendant the call already
+  carries an answer time) and directed pickup `*35<ext>` connects. But the
+  core then re-INVITEs the browser with the media on a new port (same IP and
+  fingerprint, `a=setup:active`) and no RTP decodes either way afterwards;
+  answering re-offers with an ICE restart just gets another new port, in a
+  loop. Verified 2026-12-01 with the user's cell.
 - **JsSIP can't parse our numeric domain** (`sip:102pt@277215`): its grammar
   wants a host that starts with a letter, refuses the URI in config, and
   silently drops every reply carrying it. `lib/phone/sip-client.ts` patches
@@ -116,6 +133,15 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   `call-intelligence-segments`. RingLogix's own summary isn't enabled here
   ("transcription,sentiment"), so Claude writes one (`ANTHROPIC_API_KEY`),
   cached in `call_summaries`. Verified 2026-11-24.
+- **Call -> task** (`lib/call-tasks.ts`, run by the every-minute cron): for
+  accounts with `accounts.ai_call_tasks` on (migration-call-tasks.sql turns
+  it on for Atlantis only), answered outside calls of 20s+ that started
+  after `ai_call_tasks_since` are read once their transcript is done;
+  Claude (structured JSON output) decides whether a follow-up is owed and
+  files a Follow-up task for whoever took the call (extension ->
+  `phone_extensions` -> employee name; a RingLogix name matching a person
+  also counts). `call_tasks` records every call looked at, so each is read
+  once and a deleted task stays deleted.
 - **Transfers** are SIP REFER from the browser (blind: `refer(target)`;
   warm: REFER with Replaces after a consult call). Both verified with a
   person on the line 2026-11-24: RingLogix answers 202 and hangs our legs

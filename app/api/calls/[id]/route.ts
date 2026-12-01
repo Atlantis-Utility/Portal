@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ApiAuthError, requireEmployee } from "@/lib/api-auth";
 import { callDetail } from "@/lib/call-intel";
+import { callTaskFor } from "@/lib/call-tasks";
 import { requireCallAccess } from "@/lib/call-access";
 import { ringlogixFailure } from "@/lib/ringlogix-response";
 
@@ -16,7 +17,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const detail = await callDetail(actor.domain, id, actor.accountId);
     if (!detail) return NextResponse.json({ error: "That call isn't in RingLogix's records." }, { status: 404 });
     await requireCallAccess(detail.extensions);
-    return NextResponse.json(detail, { headers: { "Cache-Control": "private, max-age=60" } });
+    // What Claude made of the call, if call -> task has looked at it.
+    const aiTask = await callTaskFor(actor.accountId, id).catch(() => null);
+    return NextResponse.json({ ...detail, aiTask }, { headers: { "Cache-Control": "private, max-age=60" } });
   } catch (err) {
     if (err instanceof ApiAuthError) return NextResponse.json({ error: err.message }, { status: err.status });
     return ringlogixFailure(err);

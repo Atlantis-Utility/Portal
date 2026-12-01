@@ -171,6 +171,14 @@ function makeTones() {
 
 type Line = "main" | "second";
 
+/**
+ * The incoming-call screen for calls ringing this extension elsewhere,
+ * answered by directed pickup (*35 + extension). Off until RingLogix fixes
+ * media on picked-up calls: the pickup connects, then their re-INVITE moves
+ * the media port and no audio survives it (2026-12-01, see AGENTS.md).
+ */
+const PICKUP_ENABLED = false;
+
 export function PhoneProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const [status, setStatus] = useState<PhoneStatus>("off");
   const [extension, setExtension] = useState("");
@@ -187,6 +195,13 @@ export function PhoneProvider({ enabled, children }: { enabled: boolean; childre
   const [parks, setParks] = useState<ParkSpot[] | null>(null);
   const recentsBusy = useRef(false);
   const recentsWanted = useRef(false);
+  /**
+   * A call ringing this extension that RingLogix won't deliver to the
+   * browser itself (see app/api/phone/ringing): shown as an incoming call,
+   * answered by directed pickup. Its live-call id, and the ones declined.
+   */
+  const pickupRef = useRef<{ id: string; number: string; name: string } | null>(null);
+  const dismissedRef = useRef<Set<string>>(new Set());
 
   const loadRecents = useCallback(() => {
     recentsWanted.current = true;
@@ -475,6 +490,57 @@ export function PhoneProvider({ enabled, children }: { enabled: boolean; childre
     };
   }, [enabled, status]);
 
+  // Calls ringing this extension elsewhere (desk phone, SNAP), offered here
+  // as an incoming call. Polled while the phone is up and nothing is on it.
+  useEffect(() => {
+    if (!PICKUP_ENABLED || !enabled || status !== "ready") return;
+    let stopped = false;
+    let busy = false;
+    const clearEnded = () => setTimeout(() => update("main", (c) => (c && c.state === "ended" && !sessions.current.main ? null : c)), 2500);
+    const check = async () => {
+      if (busy || stopped) return;
+      busy = true;
+      try {
+        const r = await fetch("/api/phone/ringing", { cache: "no-store" });
+        const b = r.ok ? ((await r.json()) as { calls?: Array<{ id: string; number: string; name: string }> }) : { calls: [] };
+        if (stopped || sessions.current.main) return;
+        const ringing = (b.calls ?? []).filter((c) => !dismissedRef.current.has(c.id));
+        const shown = pickupRef.current;
+        if (shown && !ringing.some((c) => c.id === shown.id)) {
+          // Answered on another phone, or the caller gave up.
+          pickupRef.current = null;
+          tones().stop();
+          update("main", (c) => (c ? { ...c, state: "ended", endedReason: "Missed call" } : c));
+          clearEnded();
+          return;
+        }
+        const next = ringing[0];
+        if (!shown && next) {
+          pickupRef.current = next;
+          update("main", { direction: "in", number: next.number, name: next.name, state: "ringing", startedAt: null, muted: false, held: false, endedReason: "" });
+          setOpen(true);
+          tones().ring();
+          void loadDirectory().then((list) => {
+            const who = whoHas(list, next.number);
+            if (who) update("main", (c) => (c && c.number === next.number && !c.name ? { ...c, name: who.name } : c));
+          });
+          if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+            const note = new Notification("Incoming call", { body: next.name || formatPhone(next.number) || next.number, tag: "portal-call" });
+            note.onclick = () => { window.focus(); note.close(); };
+            setTimeout(() => note.close(), 30_000);
+          }
+        }
+      } catch {
+        // The next poll tries again.
+      } finally {
+        busy = false;
+      }
+    };
+    void check();
+    const timer = setInterval(() => void check(), 2000);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [enabled, status, update, loadDirectory]);
+
   // Leaving the page mid-call drops it; ask first.
   useEffect(() => {
     if ((!call || call.state === "ended") && !second) return;
@@ -622,12 +688,31 @@ export function PhoneProvider({ enabled, children }: { enabled: boolean; childre
     extension, error, call, open, setOpen, dial, second, conference, notice,
     answer: () => {
       const s = sessions.current.main;
+      const pick = pickupRef.current;
+      if (!s && pick && extension) {
+        // Directed pickup: RingLogix's *35 + extension pulls the ringing
+        // call onto this phone (support.ringlogix.com, PBX Feature Codes).
+        tones().stop();
+        pickupRef.current = null;
+        update("main", null);
+        if (place("main", `*35${extension}`, pick.name)) {
+          update("main", (c) => (c ? { ...c, direction: "in", number: pick.number, name: pick.name || c.name } : c));
+        }
+        return;
+      }
       if (!s || s.direction !== "incoming") return;
       tones().stop();
       s.answer({ mediaConstraints: { audio: true, video: false }, pcConfig: { iceServers: ICE_SERVERS } });
     },
     decline: () => {
       tones().stop();
+      if (!sessions.current.main && pickupRef.current) {
+        // Only quiet here: the desk phone and SNAP keep ringing.
+        dismissedRef.current.add(pickupRef.current.id);
+        pickupRef.current = null;
+        update("main", null);
+        return;
+      }
       try { sessions.current.main?.terminate({ status_code: 486, reason_phrase: "Busy Here" }); } catch { /* gone */ }
     },
     hangup: () => {

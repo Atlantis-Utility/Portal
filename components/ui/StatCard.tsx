@@ -41,15 +41,15 @@ export default function StatCard({ label, value, icon: Icon, tone, hint, href, o
         </span>
         {interactive ? (
           <span className="relative w-7 h-7 shrink-0">
-            <span className={`absolute inset-0 rounded-lg flex items-center justify-center transition-opacity group-hover:opacity-0 ${tone}`}>
+            <span className={`absolute inset-0 rounded-full flex items-center justify-center transition-opacity group-hover:opacity-0 ${tone}`}>
               <Icon className="w-3.5 h-3.5" />
             </span>
-            <span className="absolute inset-0 rounded-lg flex items-center justify-center bg-surface-3 text-fg opacity-0 transition-opacity group-hover:opacity-100">
+            <span className="absolute inset-0 rounded-full flex items-center justify-center bg-fill text-fg opacity-0 transition-opacity group-hover:opacity-100">
               <ArrowUpRight className="w-3.5 h-3.5" />
             </span>
           </span>
         ) : (
-          <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${tone}`}>
+          <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${tone}`}>
             <Icon className="w-3.5 h-3.5" />
           </span>
         )}
@@ -62,8 +62,8 @@ export default function StatCard({ label, value, icon: Icon, tone, hint, href, o
       {hint && <span className="block text-xs text-fg-subtle mt-0.5 truncate">{hint}</span>}
     </>
   );
-  const cls = `group flex flex-col items-start text-left bg-surface border rounded-xl px-4 py-3.5 shadow-xs transition-[border-color,box-shadow] ${
-    active ? "border-brand ring-3 ring-brand/15" : "border-line"
+  const cls = `group flex flex-col items-start text-left bg-surface border rounded-[14px] px-4 py-3.5 shadow-xs transition-[border-color,box-shadow] ${
+    active ? "border-brand ring-4 ring-brand/15" : "border-line/70"
   } ${interactive ? "hover:border-line-strong hover:shadow-sm" : ""}`;
   if (href) return <Link href={href} className={cls}>{body}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={cls}>{body}</button>;

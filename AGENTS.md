@@ -136,6 +136,18 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   without hanging up leaves the call up for minutes; end it with v2
   `DELETE /domains/{d}/users/{u}/calls/{orig-callid}` (202), and list what's
   live with `GET /domains/{d}/calls`.
+- **Transferred calls** (`lib/inbox.ts` `transferOf`): the new leg dials the
+  target with an `X` in front: cdr2 `orig_to_user: "X100"`, live
+  `call-dialed-number: "X100"`. cdr2 `by_sub` is who transferred it (it
+  is also the ring group or auto attendant on ordinary calls, so only an X
+  leg counts as a transfer). An X target that's a park spot (7xx) is a
+  park. v2 `/cdrs` says `call-disconnect-reason-text: "Transferred"` on the
+  leg that was handed off. Seen 2026-12-01.
+- **Live calls** are v2 `GET /domains/{d}/calls` (`loadLiveCalls`, cached
+  4s, `/api/calls/live` for Inbox holders): `caller-id-number`,
+  `call-orig-name`, `call-orig-user` (set when an extension placed it),
+  `call-term-user`, `call-start-datetime`, `call-answer-datetime` (absent
+  while ringing), `call-orig-info`/`call-term-info` ("active").
 - Which extension a person calls as lives in `phone_extensions`, admin-set
   in Edit Profile. Never on `employees.data`: any signed-in user can write
   that row, and the value decides whose SIP password the browser gets.

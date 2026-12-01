@@ -6,12 +6,11 @@ import { usePolling } from "@/lib/use-polling";
 import { useConfirm } from "@/lib/confirm";
 import Overlay from "@/components/ui/Overlay";
 import Header from "@/components/layout/Header";
-import StatCard from "@/components/ui/StatCard";
 import CallLink from "@/components/phone/CallLink";
 import ContactDrawer from "@/components/contacts/ContactDrawer";
 import { colourFor, initialsFor } from "@/components/messages/Avatar";
 import ExportMenu from "@/components/ui/ExportMenu";
-import { BookUser, Mail, Smartphone, Phone, RefreshCw, AlertCircle, Plus, X, Trash2, MessageSquare } from "lucide-react";
+import { BookUser, Phone, Search, RefreshCw, AlertCircle, Plus, X, Trash2, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 
@@ -164,9 +163,6 @@ export default function ContactsPage() {
   // deleted from here, just kept out of the way.
   const real = contacts.filter((c) => showTests || !isTestEntry(c));
   const hiddenTests = contacts.filter((c) => isTestEntry(c)).length;
-  const withEmail = real.filter((c) => Boolean(c.email)).length;
-  const withMobile = real.filter((c) => Boolean(c.cell_phone)).length;
-  const withWork = real.filter((c) => Boolean(c.work_phone)).length;
 
   const exportData = () => ({
     filename: "contacts",
@@ -211,47 +207,39 @@ export default function ContactsPage() {
         }
       />
 
-      {/* Extension selector */}
-      <div className="card p-4 mb-5 flex flex-wrap items-end gap-3">
-        <div>
-          <label className="field-label">Extension</label>
-          <input
-            type="text"
-            placeholder="All extensions"
-            value={user}
-            onChange={(e) => setUser(e.target.value)}
-            className="input w-36"
-          />
-        </div>
-        <button
-          onClick={() => load()}
-          disabled={state === "loading"}
-          className="btn btn-secondary"
-        >
-          <RefreshCw className={`${state === "loading" ? "animate-spin" : ""}`} />
-          Load
-        </button>
-      </div>
-
-      {/* KPI strip */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-        <StatCard label="Contacts" hint="Across every book" value={real.length} loading={state !== "ok"} icon={BookUser} tone="bg-tint-blue text-ink-blue" />
-        <StatCard label="With email" hint="Address on file" value={withEmail} loading={state !== "ok"} icon={Mail} tone="bg-tint-green text-ink-green" />
-        <StatCard label="With mobile" hint="Cell number on file" value={withMobile} loading={state !== "ok"} icon={Smartphone} tone="bg-tint-violet text-ink-violet" />
-        <StatCard label="With work phone" hint="Work number on file" value={withWork} loading={state !== "ok"} icon={Phone} tone="bg-tint-amber text-ink-amber" />
-      </div>
-
       {/* Table */}
-      <div className="card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-line">
+      <section className="card overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
           <p className="section-title">All Contacts</p>
-          <input
-            type="text"
-            placeholder="Search by name or email…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="input h-8 sm:w-64"
-          />
+          <div className="relative ml-auto w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search by name or email…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="input h-8 pl-8"
+            />
+          </div>
+          {/* Extension selector */}
+          <label className="flex items-center gap-2 text-[13px] font-medium text-fg-muted">
+            Extension
+            <input
+              type="text"
+              placeholder="All extensions"
+              value={user}
+              onChange={(e) => setUser(e.target.value)}
+              className="input h-8 w-36"
+            />
+          </label>
+          <button
+            onClick={() => load()}
+            disabled={state === "loading"}
+            className="btn btn-secondary btn-sm"
+          >
+            <RefreshCw className={`${state === "loading" ? "animate-spin" : ""}`} />
+            Load
+          </button>
         </div>
 
         {state === "idle" && (
@@ -296,7 +284,7 @@ export default function ContactsPage() {
           <div className="overflow-x-auto">
             <div className="min-w-[44rem]">
               {/* One line per contact. */}
-              <div className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_6.5rem] gap-4 px-5 py-2.5 border-b border-line bg-surface-2 text-xs font-medium text-fg-subtle">
+              <div className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_6.5rem] gap-4 px-4 py-2.5 border-b border-line bg-surface-2 text-xs font-medium text-fg-subtle">
                 <span>Name</span><span>Company</span><span>Phone</span><span>Email</span><span />
               </div>
               <ul className="divide-y divide-line">
@@ -306,7 +294,7 @@ export default function ContactsPage() {
                   const [primaryLabel, primary] = phones[0] ?? ["", ""];
                   const book = !c.user || c.user === "*" ? "Shared" : `Ext ${c.user}`;
                   return (
-                    <li key={(c.contact_id ?? "") + i} onClick={() => c.contact_id && setOpenId(c.contact_id)} className="cursor-pointer group grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_6.5rem] gap-4 items-center px-5 py-2.5 hover:bg-surface-2 transition-colors">
+                    <li key={(c.contact_id ?? "") + i} onClick={() => c.contact_id && setOpenId(c.contact_id)} className="cursor-pointer group grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_6.5rem] gap-4 items-center px-4 py-3 hover:bg-surface-2 transition-colors">
                       <span className="flex items-center gap-2.5 min-w-0">
                         <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 ${colourFor(name)}`}>{initialsFor(name)}</span>
                         <span className="text-sm font-medium text-fg truncate">{name}</span>
@@ -361,12 +349,12 @@ export default function ContactsPage() {
           </div>
         )}
         {state === "ok" && hiddenTests > 0 && (
-          <div className="px-5 py-2.5 border-t border-line text-xs text-fg-subtle flex items-center justify-between">
+          <div className="px-4 py-2.5 border-t border-line text-xs text-fg-subtle flex items-center justify-between">
             <span>{showTests ? `Showing ${hiddenTests} test entr${hiddenTests === 1 ? "y" : "ies"}.` : `${hiddenTests} test entr${hiddenTests === 1 ? "y is" : "ies are"} hidden.`}</span>
             <button onClick={() => setShowTests((v) => !v)} className="btn btn-ghost btn-sm">{showTests ? "Hide them" : "Show them"}</button>
           </div>
         )}
-      </div>
+      </section>
 
       <ContactDrawer
         contact={contacts.find((c) => c.contact_id && c.contact_id === openId) ?? null}

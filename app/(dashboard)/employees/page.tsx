@@ -137,149 +137,154 @@ export default function EmployeesPage() {
         }
       />
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <div className="relative flex-1 min-w-52 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-subtle" />
-          <input
-            type="text"
-            placeholder="Search by name, email, or role..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="input pl-9"
-          />
-        </div>
-
-        <div className="w-40">
-          <Select
-            value={selectedStatus}
-            onChange={(v) => setSelectedStatus(v as "All Statuses" | EmployeeStatus)}
-            options={allStatuses.map((s) => ({
-              value: s,
-              label: s === "on-leave" ? "On Leave" : s.charAt(0).toUpperCase() + s.slice(1),
-            }))}
-          />
-        </div>
-      </div>
-
       {/* Table */}
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-180">
-          <thead>
-            <tr className="border-b border-line bg-surface-2">
-              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                User
-              </th>
-              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                Role
-              </th>
-              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                Access
-              </th>
-              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                Status
-              </th>
-              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                Login
-              </th>
-              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                Location
-              </th>
-              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                Start Date
-              </th>
-              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {filtered.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="text-center text-sm text-fg-muted py-10">
-                  {employees.length === 0 ? "Loading employees..." : "No employees match your search."}
-                </td>
-              </tr>
-            ) : (
-              filtered.map((emp) => {
-                const colors = getAvatarColor(emp.name);
-                // A status this page doesn't know (e.g. "Active" written by another
-                // tool) must not take the whole page down.
-                const status = statusConfig[emp.status] ?? statusConfig[String(emp.status ?? "").toLowerCase() as EmployeeStatus] ?? statusConfig.active;
-                return (
-                  <tr
-                    key={emp.id}
-                    className="hover:bg-surface-2 cursor-pointer transition-colors"
-                    onClick={() => router.push(`/employees/${emp.id}`)}
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-8 h-8 rounded-full ${colors.bg} ${colors.text} flex items-center justify-center shrink-0`}
-                        >
-                          <span className="text-xs font-semibold">
-                            {getInitials(emp.name)}
-                          </span>
-                        </div>
-                        <div className="min-w-0 max-w-[15rem]">
-                          <p className="text-sm font-medium text-fg truncate">{emp.name}</p>
-                          <p className="text-xs text-fg-subtle truncate" title={emp.email}>{emp.email}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="block text-sm text-fg-muted truncate max-w-[12rem]" title={emp.role}>{emp.role || "—"}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="badge badge-neutral">
-                        {emp.accessRole ?? "Contributor"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`badge gap-1.5 ${status.bg} ${status.text}`}
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
-                        {status.label}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                      <LoginCell
-                        state={logins ? loginState(logins[(emp.email ?? "").toLowerCase()]) : null}
-                        info={logins?.[(emp.email ?? "").toLowerCase()]}
-                        canInvite={canInvite}
-                        busy={inviting === emp.id}
-                        onInvite={() => invite(emp)}
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="block text-sm text-fg-muted truncate max-w-[9rem]" title={emp.location}>{emp.location || "—"}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="text-sm text-fg-muted whitespace-nowrap tabular-nums">{formatDate(emp.startDate)}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          router.push(`/employees/${emp.id}`);
-                        }}
-                        className="btn btn-sm btn-secondary"
-                      >
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+      <section className="card overflow-hidden">
+        {/* Toolbar */}
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
+          <div className="flex flex-wrap items-center gap-2 ml-auto w-full sm:w-auto">
+            <div className="relative flex-1 sm:flex-none sm:w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-fg-subtle" />
+              <input
+                type="text"
+                placeholder="Search by name, email, or role..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="input h-8 pl-8"
+              />
+            </div>
 
-      <p className="text-xs text-fg-subtle mt-3">
-        Showing {filtered.length} of {employees.length} employees
-      </p>
+            <div className="w-40">
+              <Select
+                value={selectedStatus}
+                onChange={(v) => setSelectedStatus(v as "All Statuses" | EmployeeStatus)}
+                className="h-8"
+                options={allStatuses.map((s) => ({
+                  value: s,
+                  label: s === "on-leave" ? "On Leave" : s.charAt(0).toUpperCase() + s.slice(1),
+                }))}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-180">
+            <thead>
+              <tr className="border-b border-line bg-surface-2">
+                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
+                  User
+                </th>
+                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
+                  Role
+                </th>
+                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
+                  Access
+                </th>
+                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
+                  Status
+                </th>
+                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
+                  Login
+                </th>
+                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
+                  Location
+                </th>
+                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
+                  Start Date
+                </th>
+                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="text-center text-sm text-fg-muted py-10">
+                    {employees.length === 0 ? "Loading employees..." : "No employees match your search."}
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((emp) => {
+                  const colors = getAvatarColor(emp.name);
+                  // A status this page doesn't know (e.g. "Active" written by another
+                  // tool) must not take the whole page down.
+                  const status = statusConfig[emp.status] ?? statusConfig[String(emp.status ?? "").toLowerCase() as EmployeeStatus] ?? statusConfig.active;
+                  return (
+                    <tr
+                      key={emp.id}
+                      className="hover:bg-surface-2 cursor-pointer transition-colors"
+                      onClick={() => router.push(`/employees/${emp.id}`)}
+                    >
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`w-8 h-8 rounded-full ${colors.bg} ${colors.text} flex items-center justify-center shrink-0`}
+                          >
+                            <span className="text-xs font-semibold">
+                              {getInitials(emp.name)}
+                            </span>
+                          </div>
+                          <div className="min-w-0 max-w-[15rem]">
+                            <p className="text-sm font-medium text-fg truncate">{emp.name}</p>
+                            <p className="text-xs text-fg-subtle truncate" title={emp.email}>{emp.email}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="block text-sm text-fg-muted truncate max-w-[12rem]" title={emp.role}>{emp.role || "—"}</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="badge badge-neutral">
+                          {emp.accessRole ?? "Contributor"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`badge gap-1.5 ${status.bg} ${status.text}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
+                          {status.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        <LoginCell
+                          state={logins ? loginState(logins[(emp.email ?? "").toLowerCase()]) : null}
+                          info={logins?.[(emp.email ?? "").toLowerCase()]}
+                          canInvite={canInvite}
+                          busy={inviting === emp.id}
+                          onInvite={() => invite(emp)}
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="block text-sm text-fg-muted truncate max-w-[9rem]" title={emp.location}>{emp.location || "—"}</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="text-sm text-fg-muted whitespace-nowrap tabular-nums">{formatDate(emp.startDate)}</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(`/employees/${emp.id}`);
+                          }}
+                          className="btn btn-sm btn-secondary"
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="px-4 py-2.5 border-t border-line text-xs text-fg-subtle">
+          Showing {filtered.length} of {employees.length} employees
+        </div>
+      </section>
 
       <AddEmployeeDrawer
         open={drawerOpen}

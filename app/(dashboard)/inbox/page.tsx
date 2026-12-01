@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Voicemail as VoicemailIcon, PhoneIncoming, PhoneOutgoing, PhoneMissed, Phone, MessageSquare,
-  RefreshCw, AlertCircle, Search, ChevronDown, ArrowUpRight, Inbox, Sparkles,
+  RefreshCw, AlertCircle, Search, ChevronDown, ArrowUpRight, Inbox, Sparkles, ArrowRightLeft,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import CallLink from "@/components/phone/CallLink";
 import CallDetailPanel from "@/components/calls/CallDetailPanel";
+import LiveCalls from "@/components/calls/LiveCalls";
 import StatCard from "@/components/ui/StatCard";
 import AudioPlayer from "@/components/ui/AudioPlayer";
 import Select from "@/components/ui/Select";
@@ -29,7 +30,7 @@ interface Data {
   unavailable: string[];
 }
 
-type Kind = "all" | "vmail" | "calls" | "missed" | "texts";
+type Kind = "all" | "vmail" | "calls" | "missed" | "transferred" | "texts";
 
 /** One row, whatever it came from. */
 type Item =
@@ -165,6 +166,7 @@ export default function InboxPage() {
     vmail: items.filter((i) => i.kind === "vmail").length,
     calls: items.filter((i) => i.kind === "call").length,
     missed: items.filter((i) => i.kind === "call" && i.c.direction === "in" && !i.c.answered).length,
+    transferred: items.filter((i) => i.kind === "call" && i.c.transfer).length,
     texts: items.filter((i) => i.kind === "text").length,
     unread: items.filter((i) => i.kind === "text" && i.t.unread).length,
   }), [items]);
@@ -181,6 +183,7 @@ export default function InboxPage() {
       if (kind === "vmail" && i.kind !== "vmail") return false;
       if (kind === "calls" && i.kind !== "call") return false;
       if (kind === "missed" && !(i.kind === "call" && i.c.direction === "in" && !i.c.answered)) return false;
+      if (kind === "transferred" && !(i.kind === "call" && i.c.transfer)) return false;
       if (kind === "texts" && i.kind !== "text") return false;
       if (ext && i.ext !== ext) return false;
       if (!q) return true;
@@ -209,6 +212,7 @@ export default function InboxPage() {
     { id: "vmail", label: "Voicemail", count: counts.vmail },
     { id: "calls", label: "Calls", count: counts.calls },
     { id: "missed", label: "Missed", count: counts.missed },
+    { id: "transferred", label: "Transferred", count: counts.transferred },
     { id: "texts", label: "Texts", count: counts.texts },
   ];
 
@@ -216,12 +220,11 @@ export default function InboxPage() {
     { id: "missed", label: "Missed calls", value: counts.missed, hint: "Last 7 days", Icon: PhoneMissed, tone: "bg-tint-rose text-ink-rose" },
     { id: "vmail", label: "Voicemails", value: counts.vmail, hint: "In every mailbox", Icon: VoicemailIcon, tone: "bg-tint-violet text-ink-violet" },
     { id: "texts", label: "Unread texts", value: counts.unread, hint: `${counts.texts} conversations`, Icon: MessageSquare, tone: "bg-tint-blue text-ink-blue" },
-    { id: "calls", label: "Calls", value: counts.calls, hint: "Last 7 days", Icon: Phone, tone: "bg-tint-green text-ink-green" },
   ];
   const filtered = Boolean(query || ext || kind !== "all");
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <Header
         title="Inbox"
         subtitle="Voicemail, calls and texts from every extension in one place."
@@ -231,16 +234,18 @@ export default function InboxPage() {
             <button
               onClick={() => load()}
               disabled={refreshing}
-              className="btn btn-secondary"
+              aria-label="Refresh"
+              data-tip="Refresh"
+              className="btn btn-secondary btn-icon"
             >
-              <RefreshCw className={`${refreshing ? "animate-spin" : ""}`} /> Refresh
+              <RefreshCw className={`${refreshing ? "animate-spin" : ""}`} />
             </button>
           </div>
         }
       />
 
       {/* At a glance; each card is also a shortcut to its filter. */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
         {stats.map((st) => (
           <StatCard
             key={st.id}
@@ -250,22 +255,26 @@ export default function InboxPage() {
             icon={st.Icon}
             tone={st.tone}
             loading={state !== "ok"}
+            active={kind === st.id}
+            alert={st.id !== "vmail" && st.value > 0}
             onClick={() => setKind(kind === st.id ? "all" : st.id)}
           />
         ))}
       </div>
 
-      <div className="card overflow-hidden">
+      {/* What's happening right now, above what already happened. */}
+      <LiveCalls names={names} person={person} className="mb-5" />
+
+      <section className="card overflow-hidden">
         {/* Toolbar */}
-        <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line">
-          <div className="flex items-center p-0.5 rounded-lg bg-surface-3 overflow-x-auto max-w-full">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
+          <div className="segmented overflow-x-auto max-w-full">
             {tabs.map((t) => (
               <button
                 key={t.id}
                 onClick={() => setKind(t.id)}
-                className={`shrink-0 flex items-center gap-1.5 text-[13px] font-medium px-3 py-1.5 rounded-md transition-colors ${
-                  kind === t.id ? "bg-surface text-fg shadow-sm" : "text-fg-muted hover:text-fg"
-                }`}
+                aria-pressed={kind === t.id}
+                className="segmented-item shrink-0 flex items-center gap-1.5"
               >
                 {t.label}
                 {t.count !== undefined && state === "ok" && (
@@ -280,16 +289,16 @@ export default function InboxPage() {
             <Select
               value={ext}
               onChange={setExt}
-              className="w-48 shrink-0"
+              className="h-8 w-48 shrink-0"
               options={[{ value: "", label: "All extensions" }, ...extensions.map((e) => ({ value: e, label: extName(e) }))]}
             />
-            <div className="relative flex-1 sm:w-64">
+            <div className="relative flex-1 sm:flex-none sm:w-64">
               <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search name, number or words"
-                className="input pl-9"
+                className="input h-8 pl-8"
               />
             </div>
           </div>
@@ -357,11 +366,11 @@ export default function InboxPage() {
           </section>
         ))}
         {state === "ok" && shown.length > 0 && (
-          <p className="px-5 py-3 text-xs text-fg-subtle border-t border-line">
+          <p className="px-4 py-2.5 text-xs text-fg-subtle border-t border-line">
             Showing {shown.length} item{shown.length === 1 ? "" : "s"}. Calls cover the last 7 days; voicemail is each extension&apos;s current mailbox.
           </p>
         )}
-      </div>
+      </section>
     </div>
   );
 }
@@ -451,8 +460,12 @@ function Row({
       c.direction === "in" ? (person(c.fromNumber) !== formatPhone(c.fromNumber) ? person(c.fromNumber) : c.fromName || person(c.fromNumber))
       : c.direction === "out" ? person(c.toNumber)
       : [c.fromName || extName(c.fromExtension), extName(c.toExtension)].filter(Boolean).join(" → ") || "Internal call";
+    const t = c.transfer;
     const detail =
-      c.direction === "in" ? (missed ? (c.voicemail ? "Missed call · left a voicemail" : "Missed call") : "Incoming call")
+      t ? (t.parked
+        ? `Parked at ${t.to}${t.by ? ` by ${extName(t.by)}` : ""}`
+        : `Transferred${t.by ? ` by ${extName(t.by)}` : ""} to ${extName(t.to)}${missed ? " · not answered" : ""}`)
+      : c.direction === "in" ? (missed ? (c.voicemail ? "Missed call · left a voicemail" : "Missed call") : "Incoming call")
       : c.direction === "out" ? "Outgoing call"
       : "Internal call";
     // Whose extension it was: who rang out, or who it rang.
@@ -479,6 +492,11 @@ function Row({
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
                 <span className={`text-sm truncate font-medium ${missed ? "text-ink-rose" : "text-fg"}`}>{who}</span>
+                {t && (
+                  <span className={`badge shrink-0 ${t.parked ? "badge-violet" : "badge-amber"}`}>
+                    <ArrowRightLeft className="w-2.5 h-2.5" /> {t.parked ? "Parked" : "Transferred"}
+                  </span>
+                )}
                 {c.transcribed && expandable && (
                   <span className="badge badge-violet shrink-0">
                     <Sparkles className="w-2.5 h-2.5" /> Transcript

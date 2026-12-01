@@ -101,38 +101,39 @@ export default function AccountsPage() {
         title="Accounts"
         subtitle="Every RingLogix customer is here. Give one access and their people get their own portal: their numbers, texts, calls and team, and nobody else's."
         actions={
-          <button onClick={reload} className="btn btn-secondary">
-            <RefreshCw /> Refresh
+          <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh">
+            <RefreshCw />
           </button>
         }
       />
 
       {error && <p className="mb-5 text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <StatCard label="Customers" value={total} icon={Building2} tone="bg-tint-indigo text-ink-indigo" loading={!accounts} />
-        <StatCard label="With access" value={withAccess} icon={CheckCircle2} tone="bg-tint-green text-ink-green" loading={!accounts} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <StatCard label="Customers" value={total} icon={Building2} tone="bg-tint-indigo text-ink-indigo" loading={!accounts} onClick={() => setFilter("all")} active={filter === "all"} />
+        <StatCard label="With access" value={withAccess} icon={CheckCircle2} tone="bg-tint-green text-ink-green" loading={!accounts} onClick={() => setFilter("access")} active={filter === "access"} />
         <StatCard label="Suspended" value={suspended} icon={PauseCircle} tone="bg-tint-amber text-ink-amber" loading={!accounts} />
         <StatCard label="Customer users" value={people} icon={Users} tone="bg-tint-blue text-ink-blue" loading={!accounts} />
       </div>
 
-      <div className="card overflow-hidden">
-        <div className="p-3 border-b border-line flex items-center gap-2 flex-wrap">
-          <label className="relative block flex-1 min-w-48 max-w-sm">
-            <Search className="w-4 h-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Search ${total} customers`} className={`${input} pl-9`} />
-          </label>
-          <span className="inline-flex rounded-lg border border-line p-0.5 bg-surface-2">
+      <section className="card overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
+          <span className="segmented">
             {([["all", "All"], ["access", "With access"], ["none", "No access yet"]] as const).map(([k, label]) => (
               <button
                 key={k}
                 onClick={() => setFilter(k)}
-                className={`text-[13px] font-medium px-2.5 h-7 rounded-md transition-colors ${filter === k ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg"}`}
+                aria-pressed={filter === k}
+                className="segmented-item"
               >
                 {label}
               </button>
             ))}
           </span>
+          <label className="relative block ml-auto">
+            <Search className="w-4 h-4 text-fg-subtle absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Search ${total} customers`} className={`${input} h-8 w-64 pl-8`} />
+          </label>
         </div>
         {accounts && shown.length === 0 && (
           <p className="px-4 py-10 text-center text-sm text-fg-muted">
@@ -190,7 +191,12 @@ export default function AccountsPage() {
             );
           })}
         </ul>
-      </div>
+        {accounts && accounts.length > 0 && (
+          <div className="px-4 py-2.5 border-t border-line text-xs text-fg-subtle">
+            Showing {shown.length} of {accounts.length}
+          </div>
+        )}
+      </section>
 
       <InviteDrawer account={inviteFor} onClose={() => setInviteFor(null)} onDone={() => { setInviteFor(null); reload(); }} />
     </div>

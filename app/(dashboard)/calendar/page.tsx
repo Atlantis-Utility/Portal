@@ -208,7 +208,11 @@ export default function CalendarPage() {
   return (
     <div className="flex flex-col lg:h-full">
       <div className="shrink-0">
-        <Header title="Calendar" className="mb-0" />
+        <Header
+          title="Calendar"
+          subtitle="Your meetings and your team's, alongside Outlook."
+          className="mb-0"
+        />
       </div>
 
       {outlookBanner === "connected" && (
@@ -223,8 +227,8 @@ export default function CalendarPage() {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-4 mt-4">
-      <div className="h-115 lg:h-auto lg:flex-1 min-h-0 flex flex-col card overflow-hidden">
+      <div className="flex-1 min-h-0 grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)] gap-5 mt-4">
+      <div className="h-115 lg:h-auto min-h-0 min-w-0 flex flex-col card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-line shrink-0">
           <p className="section-title">{monthLabel}</p>
           <div className="flex items-center gap-2">
@@ -331,7 +335,7 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      <div className="w-full lg:w-80 shrink-0 flex flex-col max-h-96 lg:max-h-none card overflow-hidden">
+      <div className="min-h-0 flex flex-col max-h-96 lg:max-h-none card overflow-hidden">
         <div className="px-5 py-3.5 border-b border-line shrink-0">
           <p className="section-title">{selectedDateLabel}</p>
         </div>

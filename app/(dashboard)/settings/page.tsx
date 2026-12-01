@@ -7,6 +7,7 @@ import { logActivity } from "@/lib/activity-log";
 import { useAuth } from "@/lib/auth-context";
 import { subscribeUserProfiles, setUserAdmin, type UserProfile } from "@/lib/db/user-profiles";
 import { useTheme } from "@/lib/theme-context";
+import Header from "@/components/layout/Header";
 
 type Tab = "appearance" | "team";
 
@@ -51,10 +52,14 @@ function AppearanceTab({ onSave }: { onSave: (msg: string) => void }) {
 
   return (
     <div className="space-y-5">
-      <div className="card p-5">
-        <p className="section-title mb-1">Theme</p>
-        <p className="text-[13px] text-fg-muted mb-5">Choose how Atlantis Portal looks for you.</p>
+      <section className="card">
+        <div className="px-5 py-4 border-b border-line">
+          <h2 className="section-title">Theme</h2>
+          <p className="text-[13px] text-fg-muted mt-0.5">Choose how Atlantis Portal looks for you.</p>
+        </div>
 
+        <div className="divide-y divide-line">
+        <div className="px-5 py-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-sm">
           {/* Light */}
           <button
@@ -96,28 +101,30 @@ function AppearanceTab({ onSave }: { onSave: (msg: string) => void }) {
             )}
           </button>
         </div>
+        </div>
 
         {/* Quick toggle */}
-        <div className="mt-5 pt-5 border-t border-line flex items-center justify-between gap-4">
-          <div>
+        <div className="flex items-center justify-between gap-6 px-5 py-4">
+          <div className="min-w-0">
             <p className="text-sm font-medium text-fg">Dark mode</p>
             <p className="text-[13px] text-fg-muted mt-0.5">Toggle between light and dark appearance</p>
           </div>
           <button
             data-toggle
             onClick={() => { toggleTheme(); onSave(theme === "light" ? "Dark mode on" : "Light mode on"); }}
-            className={`shrink-0 w-10 h-6 rounded-full flex items-center px-1 transition-colors focus:outline-none ${
-              theme === "dark" ? "bg-brand" : "bg-line-strong"
+            className={`shrink-0 w-[46px] h-7 rounded-full flex items-center p-0.5 transition-colors duration-200 focus:outline-none ${
+              theme === "dark" ? "bg-switch-on" : "bg-fill-strong"
             }`}
             aria-checked={theme === "dark"}
             role="switch"
           >
-            <div className={`w-4 h-4 rounded-full bg-[#fff] shadow-sm transition-transform duration-150 ${
-              theme === "dark" ? "translate-x-4" : "translate-x-0"
+            <div className={`w-6 h-6 rounded-full bg-[#fff] shadow-[0_2px_6px_rgb(0_0_0/0.2)] transition-transform duration-200 ${
+              theme === "dark" ? "translate-x-[18px]" : "translate-x-0"
             }`} />
           </button>
         </div>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }
@@ -164,86 +171,71 @@ function TeamTab({ onSave }: { onSave: (msg: string) => void }) {
   }
 
   return (
-    <div className="card overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-line">
-        <p className="section-title">Admin Access</p>
-        <p className="text-xs text-fg-subtle mt-0.5">Manage who has admin access to this workspace. Only admins can change this.</p>
+    <section className="card">
+      <div className="px-5 py-4 border-b border-line">
+        <h2 className="section-title">Admin Access</h2>
+        <p className="text-[13px] text-fg-muted mt-0.5">Manage who has admin access to this workspace. Only admins can change this.</p>
       </div>
       {profiles.length === 0 ? (
         <p className="text-sm text-fg-muted text-center py-10">No users yet.</p>
       ) : (
-        <div className="overflow-x-auto">
-        <table className="w-full min-w-130">
-          <thead>
-            <tr className="border-b border-line bg-surface-2">
-              {["User", "Email", "Admin Access", ""].map((h) => (
-                <th key={h} className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {profiles.map((profile) => {
-              const isSelf    = profile.uid === authUser.user?.id;
-              const colors    = getAvatarColor(profile.email);
-              const initials  = getInitials(profile.displayName || profile.email.split("@")[0]);
-              const toggling  = togglingUid === profile.uid;
-              return (
-                <tr key={profile.uid} className="hover:bg-surface-2 transition-colors">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-full ${isSelf ? "bg-fg" : colors.bg} ${isSelf ? "text-surface" : colors.text} flex items-center justify-center shrink-0`}>
-                        <span className="text-xs font-semibold">{initials}</span>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-fg">
-                          {profile.displayName || profile.email.split("@")[0]}
-                          {isSelf && <span className="ml-1.5 text-xs text-fg-subtle">(you)</span>}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-fg-muted">{profile.email}</td>
-                  <td className="px-4 py-3">
-                    <span className={`badge ${
-                      profile.isAdmin
-                        ? "badge-blue"
-                        : "badge-neutral"
-                    }`}>
-                      <Shield className="w-3 h-3" />
-                      {profile.isAdmin ? "Admin" : "No access"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {isSelf ? (
-                      <span className="text-xs text-fg-subtle">Cannot change own access</span>
-                    ) : (
-                      <button
-                        onClick={() => toggleAdmin(profile)}
-                        disabled={toggling}
-                        className={`btn btn-sm ${
-                          profile.isAdmin
-                            ? "btn-danger-ghost"
-                            : "btn-secondary"
-                        }`}
-                      >
-                        {toggling ? (
-                          "Updating…"
-                        ) : profile.isAdmin ? (
-                          <><ShieldOff /> Revoke Admin</>
-                        ) : (
-                          <><Shield /> Grant Admin</>
-                        )}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="divide-y divide-line">
+          {profiles.map((profile) => {
+            const isSelf    = profile.uid === authUser.user?.id;
+            const colors    = getAvatarColor(profile.email);
+            const initials  = getInitials(profile.displayName || profile.email.split("@")[0]);
+            const toggling  = togglingUid === profile.uid;
+            return (
+              <div key={profile.uid} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className={`w-8 h-8 rounded-full ${isSelf ? "bg-fg" : colors.bg} ${isSelf ? "text-surface" : colors.text} flex items-center justify-center shrink-0`}>
+                    <span className="text-xs font-semibold">{initials}</span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-fg truncate">
+                      {profile.displayName || profile.email.split("@")[0]}
+                      {isSelf && <span className="ml-1.5 text-xs text-fg-subtle">(you)</span>}
+                    </p>
+                    <p className="text-[13px] text-fg-muted truncate">{profile.email}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className={`badge ${
+                    profile.isAdmin
+                      ? "badge-blue"
+                      : "badge-neutral"
+                  }`}>
+                    <Shield className="w-3 h-3" />
+                    {profile.isAdmin ? "Admin" : "No access"}
+                  </span>
+                  {isSelf ? (
+                    <span className="text-xs text-fg-subtle">Cannot change own access</span>
+                  ) : (
+                    <button
+                      onClick={() => toggleAdmin(profile)}
+                      disabled={toggling}
+                      className={`btn btn-sm ${
+                        profile.isAdmin
+                          ? "btn-danger-ghost"
+                          : "btn-secondary"
+                      }`}
+                    >
+                      {toggling ? (
+                        "Updating…"
+                      ) : profile.isAdmin ? (
+                        <><ShieldOff /> Revoke Admin</>
+                      ) : (
+                        <><Shield /> Grant Admin</>
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -261,17 +253,14 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
-        <div>
-          <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.015em] text-fg">Settings</h1>
-          <p className="text-sm text-fg-muted mt-1">Manage your organization preferences</p>
-        </div>
-      </div>
+      <Header title="Settings" subtitle="Manage your organization preferences" />
+
+      <div className="max-w-4xl">
 
       {/* Tabs. Team is an administrator's, so it isn't offered to anyone
           else: a tab that only ever says "you can't see this" is worse
           than no tab. */}
-      <div className="border-b border-line mb-5 flex gap-0 overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden">
+      <div className="border-b border-line mb-6 flex gap-0 overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden">
         {TABS.filter((tab) => tab.key !== "team" || isAdministrator).map((tab) => (
           <button
             key={tab.key}
@@ -289,6 +278,7 @@ export default function SettingsPage() {
 
       {activeTab === "appearance" && <AppearanceTab onSave={showToast} />}
       {activeTab === "team" && isAdministrator && <TeamTab onSave={showToast} />}
+      </div>
 
       {toast && <Toast message={toast} onDone={() => setToast(null)} />}
     </div>

@@ -23,6 +23,7 @@ import { addTask } from "@/lib/db/tasks";
 import { syncConversationTask } from "@/lib/conversation-tasks";
 import ScheduledMessages, { type SchedulePrefill } from "@/components/messages/ScheduledMessages";
 import AccessSection from "@/components/messages/AccessSection";
+import Header from "@/components/layout/Header";
 import { SCHEDULE_OPTION } from "@/lib/workflows/types";
 import { CalendarClock, Lock } from "lucide-react";
 import { setUnreadMessages } from "@/lib/unread-messages";
@@ -1469,7 +1470,9 @@ export default function MessagesPage() {
     // 100vh with a 3.5rem bar and 1.75rem of padding top and bottom (phones:
     // a search row too, and 1.5rem). dvh on small screens, where the
     // browser's own chrome comes and goes as you scroll.
-    <div className="flex flex-col h-[calc(100dvh-11.5rem)] md:h-[calc(100vh-7rem)] min-h-125 md:min-h-0">
+    // The Header's subtitle adds 1rem over a bare title row (2.25rem on a
+    // phone, where it wraps to two lines).
+    <div className="flex flex-col h-[calc(100dvh-13.75rem)] md:h-[calc(100vh-8rem)] min-h-125 md:min-h-0">
       {scheduling && (
         <ScheduledMessages
           conversations={conversations.map((c) => ({
@@ -1481,42 +1484,47 @@ export default function MessagesPage() {
           onClose={() => setScheduling(null)}
         />
       )}
-      <div className="flex items-center justify-between gap-3 mb-3 shrink-0">
-        <div className="min-w-0">
-          <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-fg">Messages</h1>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {canSchedule && (
+      {/* On a phone the title and the actions stay on one row (the subtitle
+          wraps instead), so the height taken off the panes below is known. */}
+      <Header
+        title="Messages"
+        subtitle="Texts with customers on every company number."
+        className="mb-3 shrink-0 max-md:flex-nowrap"
+        actions={
+          // One unwrapping group, so on a phone the buttons keep their row.
+          <div className="flex items-center gap-2 shrink-0">
+            {canSchedule && (
+              <button
+                onClick={() => setScheduling({ prefill: null })}
+                disabled={state !== "ok"}
+                data-tip="Texts set to go out later or on a repeat"
+                className="btn btn-secondary"
+              >
+                <CalendarClock />
+                <span className="hidden sm:inline">Scheduled</span>
+              </button>
+            )}
             <button
-              onClick={() => setScheduling({ prefill: null })}
-              disabled={state !== "ok"}
-              data-tip="Texts set to go out later or on a repeat"
-              className="btn btn-secondary"
+              onClick={reload}
+              disabled={state === "loading"}
+              data-tip="Fetch the latest conversations"
+              aria-label="Refresh"
+              className="btn btn-secondary btn-icon"
             >
-              <CalendarClock />
-              <span className="hidden sm:inline">Scheduled</span>
+              <RefreshCw className={state === "loading" ? "animate-spin" : ""} />
             </button>
-          )}
-          <button
-            onClick={reload}
-            disabled={state === "loading"}
-            data-tip="Fetch the latest conversations"
-            className="btn btn-secondary"
-          >
-            <RefreshCw className={state === "loading" ? "animate-spin" : ""} />
-            Refresh
-          </button>
-          <button
-            onClick={() => setShowDetails((v) => !v)}
-            data-tip={showDetails ? "Hide notes and tags" : "Show notes and tags"}
-            className={`btn btn-secondary btn-icon hidden lg:inline-flex ${
-              showDetails ? "bg-surface-3 border-line-strong text-fg" : "text-fg-muted"
-            }`}
-          >
-            <PanelRight />
-          </button>
-        </div>
-      </div>
+            <button
+              onClick={() => setShowDetails((v) => !v)}
+              data-tip={showDetails ? "Hide notes and tags" : "Show notes and tags"}
+              className={`btn btn-secondary btn-icon hidden lg:inline-flex ${
+                showDetails ? "bg-surface-3 border-line-strong text-fg" : "text-fg-muted"
+              }`}
+            >
+              <PanelRight />
+            </button>
+          </div>
+        }
+      />
 
       {state === "loading" && (
         <div className="card p-12 text-center">

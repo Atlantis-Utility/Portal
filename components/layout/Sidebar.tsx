@@ -55,7 +55,7 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       className={`group relative flex items-center rounded-lg transition-colors ${
         collapsed ? "w-9 h-9 mx-auto justify-center" : "gap-2.5 h-8 px-2.5 w-full"
-      } ${active ? "bg-surface-3 text-fg font-medium" : "text-fg-muted hover:bg-surface-3/70 hover:text-fg"}`}
+      } ${active ? "bg-fill text-fg font-medium" : "text-fg-muted hover:bg-fill/70 hover:text-fg"}`}
     >
       <Icon className={`w-4 h-4 shrink-0 ${active ? "text-brand" : "text-fg-subtle group-hover:text-fg-muted"}`} strokeWidth={active ? 2.2 : 1.9} />
       {!collapsed && <span className="text-[13.5px] whitespace-nowrap flex-1 truncate">{label}</span>}
@@ -154,7 +154,7 @@ export default function Sidebar({
           <NavLink href="/settings" label="Settings" active={isActive("/settings")} collapsed={collapsed} onClick={onMobileClose} />
           <button
             onClick={toggleTheme}
-            className={`group relative flex items-center rounded-lg transition-colors text-fg-muted hover:bg-surface-3/70 hover:text-fg ${
+            className={`group relative flex items-center rounded-lg transition-colors text-fg-muted hover:bg-fill/70 hover:text-fg ${
               collapsed ? "w-9 h-9 mx-auto justify-center" : "gap-2.5 h-8 px-2.5 w-full"
             }`}
           >

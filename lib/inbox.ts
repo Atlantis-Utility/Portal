@@ -1,5 +1,6 @@
 import "server-only";
-import { getCallHistory, getSubscribers, getUcConversations, RingLogixError } from "./ringlogix";
+import { coreApi, getCallHistory, getSubscribers, getUcConversations, RingLogixError } from "./ringlogix";
+import { withCache } from "./server-cache";
 import { digitsOf, parseTimestamp } from "./ringlogix-messages";
 
 /**
@@ -46,6 +47,30 @@ export interface CallRecord {
   toExtension: string;
   /** RingLogix transcribed it (so it was recorded): details at /api/calls/[id]. */
   transcribed: boolean;
+  /** This leg came from a transfer (or a park): who moved it, and where to. */
+  transfer: Transfer | null;
+}
+
+/**
+ * A call moved on by someone. RingLogix marks the new leg by dialling the
+ * target with an "X" in front ("X100": transferred to 100), and `by_sub` is
+ * the extension that did it. A target that's a park spot is a park.
+ * Seen in cdr2 and in live calls (`call-dialed-number`), 2026-12-01.
+ */
+export interface Transfer {
+  /** The extension that transferred it; empty when RingLogix doesn't say. */
+  by: string;
+  to: string;
+  parked: boolean;
+}
+
+/** Park spots are call queues 7xx behind the Directed-Parktrieve rule (see lib/phone.ts). */
+const PARK_SPOT = /^7[1-4]\d$/;
+
+function transferOf(dialled: string | null | undefined, by: string | null | undefined): Transfer | null {
+  const m = /^X(\d{1,6})$/i.exec((dialled ?? "").trim());
+  if (!m) return null;
+  return { by: (by ?? "").trim(), to: m[1], parked: PARK_SPOT.test(m[1]) };
 }
 
 /** A raw UC Inbox voicemail row; only what's read here. */
@@ -158,6 +183,7 @@ interface RawCall {
   orig_from_uri?: string | null;
   orig_from_name?: string | null;
   orig_to_user?: string | null;
+  by_sub?: string | null;
   term_sub?: string | null;
   term_to_uri?: string | null;
   time_start?: string | number;
@@ -181,6 +207,7 @@ function toCall(r: RawCall): CallRecord | null {
   const voicemail = /vmail/i.test(r.term_to_uri ?? "");
   const answered = Number(r.time_answer ?? 0) > 0 && !voicemail;
   const fromUser = uriUser(r.orig_from_uri);
+  const transfer = transferOf(r.orig_to_user, r.by_sub);
   return {
     id: r.cdr_id ?? `${at}-${fromUser}`,
     at,
@@ -191,9 +218,10 @@ function toCall(r: RawCall): CallRecord | null {
     fromName: (r.orig_from_name ?? "").trim(),
     fromNumber: direction === "in" ? digitsOf(fromUser) : "",
     fromExtension: direction === "in" ? "" : (r.orig_sub ?? "").trim(),
-    toNumber: direction === "internal" ? "" : digitsOf(r.orig_to_user ?? ""),
-    toExtension: direction === "out" ? "" : (r.term_sub ?? r.orig_to_user ?? "").trim(),
+    toNumber: direction === "internal" || transfer ? "" : digitsOf(r.orig_to_user ?? ""),
+    toExtension: direction === "out" ? "" : (r.term_sub ?? transfer?.to ?? r.orig_to_user ?? "").trim(),
     transcribed: Boolean(r.transcription_job_id),
+    transfer,
   };
 }
 
@@ -208,4 +236,88 @@ export async function loadCalls(domain: string, days = 7): Promise<CallRecord[]>
   const end = utc(today.getTime() + 86_400_000 - 1000);
   const rows = ((await withRetry(() => getCallHistory(domain, start, end))) ?? []) as RawCall[];
   return rows.map(toCall).filter((c): c is CallRecord => Boolean(c)).sort((a, b) => b.at - a.at);
+}
+
+// ── Live calls ──────────────────────────────────────────────────────────
+
+/** A call happening right now on the domain. */
+export interface LiveCall {
+  /** RingLogix's session id: a key, nothing that can act on the call. */
+  id: string;
+  direction: "in" | "out" | "internal";
+  state: "ringing" | "talking" | "held" | "parked";
+  startedAt: number;
+  /** When it was picked up; null while it rings. */
+  answeredAt: number | null;
+  fromName: string;
+  fromNumber: string;
+  fromExtension: string;
+  toNumber: string;
+  toExtension: string;
+  transfer: Transfer | null;
+}
+
+/** The raw v2 `/domains/{d}/calls` row; only what's read here. */
+interface RawLiveCall {
+  "call-session-id"?: string | number | null;
+  "call-orig-user"?: string | number | null;
+  "call-orig-name"?: string | null;
+  "caller-id-name"?: string | null;
+  "caller-id-number"?: string | number | null;
+  "call-orig-from-user"?: string | number | null;
+  "call-dialed-number"?: string | number | null;
+  "call-term-user"?: string | number | null;
+  "call-start-datetime"?: string | null;
+  "call-answer-datetime"?: string | null;
+  "call-orig-info"?: string | null;
+  "call-term-info"?: string | null;
+}
+
+const str = (v: unknown) => (v === null || v === undefined ? "" : String(v)).trim();
+const isExtension = (v: string) => /^\d{1,6}$/.test(v) && v.length <= 6;
+
+function toLive(r: RawLiveCall): LiveCall | null {
+  const id = str(r["call-session-id"]);
+  if (!id) return null;
+  const origUser = str(r["call-orig-user"]);
+  const termUser = str(r["call-term-user"]);
+  const dialled = str(r["call-dialed-number"]);
+  const transfer = transferOf(dialled, "");
+  const fromExtension = isExtension(origUser) ? origUser : "";
+  const toExtension = isExtension(termUser) ? termUser : transfer?.to ?? "";
+  const direction: LiveCall["direction"] = fromExtension ? (toExtension ? "internal" : "out") : "in";
+  const startedAt = Date.parse(str(r["call-start-datetime"]));
+  const answered = Date.parse(str(r["call-answer-datetime"]));
+  const info = `${str(r["call-orig-info"])} ${str(r["call-term-info"])}`;
+  const parked = PARK_SPOT.test(toExtension) || Boolean(transfer?.parked);
+  return {
+    id,
+    direction,
+    state: parked ? "parked" : /hold|held/i.test(info) ? "held" : Number.isFinite(answered) ? "talking" : "ringing",
+    startedAt: Number.isFinite(startedAt) ? startedAt : Date.now(),
+    answeredAt: Number.isFinite(answered) ? answered : null,
+    fromName: str(r["call-orig-name"] ?? r["caller-id-name"]),
+    fromNumber: direction === "in" ? digitsOf(str(r["caller-id-number"] ?? r["call-orig-from-user"])) : "",
+    fromExtension,
+    toNumber: direction === "out" ? digitsOf(dialled) : "",
+    toExtension,
+    transfer,
+  };
+}
+
+/**
+ * Every call in progress on the domain (v2 `GET /domains/{d}/calls`, the
+ * same list parked calls are found in). Cached a few seconds, so a room full
+ * of open Inboxes polling it is one request to RingLogix.
+ */
+export function loadLiveCalls(domain: string): Promise<LiveCall[]> {
+  return withCache(`live-calls:${domain}`, 4_000, async () => {
+    const { status, data } = await coreApi("GET", `/domains/${encodeURIComponent(domain)}/calls`);
+    if (status === 404) return [];
+    if (status !== 200) throw new RingLogixError("calls", "list", status, "live calls");
+    return (Array.isArray(data) ? (data as RawLiveCall[]) : [])
+      .map(toLive)
+      .filter((c): c is LiveCall => Boolean(c))
+      .sort((a, b) => a.startedAt - b.startedAt);
+  });
 }

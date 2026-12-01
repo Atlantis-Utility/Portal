@@ -106,9 +106,10 @@ export default function IntegrationsPage() {
         </div>
       )}
 
+      <div className="space-y-8">
       {/* ── Connected ── */}
-      <section className="mb-7">
-        <h2 className="text-xs font-medium text-fg-subtle mb-3">Connected</h2>
+      <section>
+        <h2 className="text-sm font-semibold text-fg mb-3">Connected</h2>
         {list === null && !error ? (
           <div className="card py-10 px-5 text-center">
             <RefreshCw className="w-5 h-5 animate-spin text-fg-subtle mx-auto" />
@@ -141,8 +142,8 @@ export default function IntegrationsPage() {
         const providers = PROVIDERS.filter((p) => p.category === cat);
         if (!providers.length) return null;
         return (
-          <section key={cat} className="mb-7">
-            <h2 className="text-xs font-medium text-fg-subtle mb-3">{cat}</h2>
+          <section key={cat}>
+            <h2 className="text-sm font-semibold text-fg mb-3">{cat}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {providers.map((p) => (
                 <div key={p.id} className="card p-4 flex flex-col">
@@ -167,6 +168,7 @@ export default function IntegrationsPage() {
           </section>
         );
       })}
+      </div>
 
       {editing && (
         <ConnectForm

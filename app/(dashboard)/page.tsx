@@ -10,6 +10,7 @@ import TodaySchedule from "@/components/dashboard/TodaySchedule";
 import StatCard from "@/components/ui/StatCard";
 import AddTaskDrawer, { type KanbanCard } from "@/components/tasks/AddTaskDrawer";
 import CallLink from "@/components/phone/CallLink";
+import LiveCalls from "@/components/calls/LiveCalls";
 import { usePhone } from "@/components/phone/PhoneProvider";
 import { TagChips } from "@/components/ui/TagPicker";
 import { colourFor, initialsFor } from "@/components/messages/Avatar";
@@ -208,7 +209,6 @@ export default function DashboardPage() {
     phone && { label: "Missed today", value: recents ? missed.length : "–", onClick: () => phone.setOpen(true), Icon: PhoneMissed, tone: "bg-tint-rose text-ink-rose", alert: missed.length > 0 },
     canTasks && { label: "My open tasks", value: mine.length, href: "/tasks", Icon: CheckSquare, tone: "bg-tint-violet text-ink-violet", alert: false },
     canTasks && { label: "Overdue", value: overdue.length, href: "/tasks", Icon: AlertTriangle, tone: "bg-tint-amber text-ink-amber", alert: overdue.length > 0 },
-    !phone && { label: "Notes", value: notes.length, href: "/notes", Icon: StickyNote, tone: "bg-tint-pink text-ink-pink", alert: false },
   ].filter(Boolean) as Array<{ label: string; value: number | string; href?: string; onClick?: () => void; Icon: typeof Inbox; tone: string; alert: boolean }>;
 
   // The service's everyday actions, the phone first.
@@ -220,7 +220,7 @@ export default function DashboardPage() {
   ].filter(Boolean) as Array<{ label: string; Icon: typeof Inbox; href?: string; onClick?: () => void }>;
 
   return (
-    <div className="max-w-7xl">
+    <div>
       {/* ── Hello, and what today looks like ── */}
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-6">
         <div className="min-w-0">
@@ -267,6 +267,17 @@ export default function DashboardPage() {
             <StatCard key={st.label} label={st.label} value={st.value} icon={st.Icon} tone={st.tone} href={st.href} onClick={st.onClick} alert={st.alert} />
           ))}
         </div>
+      )}
+
+      {/* Calls in progress, for whoever can see the Inbox; only while
+          someone is actually on the phone. */}
+      {hasPageAccess("/inbox", access) && (
+        <LiveCalls
+          hideWhenEmpty
+          names={threads?.names}
+          person={(d) => threads?.contacts[d.slice(-10)]?.name || formatPhone(d) || d}
+          className="mb-5"
+        />
       )}
 
       {/* Two even columns: what needs a reply and the calls beside it, your

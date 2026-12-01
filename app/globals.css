@@ -17,86 +17,93 @@
    tint-*   : its soft background (badges, icon tiles, selected rows)
    ─────────────────────────────────────────────────────────────────────────── */
 :root {
-  --background: #f7f7f8;
-  --foreground: #18181b;
+  /* Apple's grouped look: a soft grey page, white cards, system colours. */
+  --background: #f2f2f7;
+  --foreground: #1c1c1e;
 
-  --canvas: #f7f7f8;
+  --canvas: #f2f2f7;
   --surface: #ffffff;
-  --surface-2: #fafafb;
-  --surface-3: #f2f2f4;
-  --line: #e7e7ea;
-  --line-soft: #f0f0f2;
-  --line-strong: #d4d4d8;
-  --fg: #18181b;
-  --fg-muted: #52525b;
-  --fg-subtle: #8a8a93;
-  --fg-faint: #c4c4cc;
-  --input: #ffffff;
+  --surface-2: #f9f9fb;
+  --surface-3: #f0f0f3;
+  --fill: rgb(120 120 128 / 0.12);       /* iOS "secondary fill": grey buttons, fields */
+  --fill-strong: rgb(120 120 128 / 0.2);
+  --line: #e3e3e8;
+  --line-soft: #ededf0;
+  --line-strong: #d1d1d6;
+  --fg: #1c1c1e;
+  --fg-muted: #636366;
+  --fg-subtle: #8e8e93;
+  --fg-faint: #c7c7cc;
+  --input: rgb(120 120 128 / 0.1);
 
-  --brand: #2563eb;
-  --brand-hover: #1d4ed8;
-  --brand-tint: #eff4ff;
+  --brand: #007aff;
+  --brand-hover: #0066d6;
+  --brand-tint: #e8f2ff;
 
-  --shadow-xs: 0 1px 2px rgb(16 16 20 / 0.04);
-  --shadow-sm: 0 1px 2px rgb(16 16 20 / 0.04), 0 1px 3px rgb(16 16 20 / 0.06);
-  --shadow-lg: 0 12px 32px -8px rgb(16 16 20 / 0.16), 0 4px 8px -4px rgb(16 16 20 / 0.06);
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 6px rgb(0 0 0 / 0.04);
+  --shadow-lg: 0 18px 44px -12px rgb(0 0 0 / 0.2), 0 6px 14px -6px rgb(0 0 0 / 0.08);
 
-  --ink-indigo: #4f46e5; --tint-indigo: #eef2ff;
-  --ink-blue:   #2563eb; --tint-blue:   #eff4ff;
-  --ink-violet: #7c3aed; --tint-violet: #f5f3ff;
-  --ink-teal:   #0d9488; --tint-teal:   #effcf9;
-  --ink-cyan:   #0891b2; --tint-cyan:   #ecfbfe;
-  --ink-amber:  #c2680a; --tint-amber:  #fef8ec;
-  --ink-orange: #ea580c; --tint-orange: #fff6ed;
-  --ink-green:  #15924a; --tint-green:  #edfbf2;
-  --ink-pink:   #db2777; --tint-pink:   #fdf2f8;
-  --ink-rose:   #e11d48; --tint-rose:   #fff1f3;
-  --ink-slate:  #52525b; --tint-slate:  #f2f2f4;
+  --ink-indigo: #5856d6; --tint-indigo: #eeeefc;
+  --ink-blue:   #007aff; --tint-blue:   #e8f2ff;
+  --ink-violet: #af52de; --tint-violet: #f6ecfc;
+  --ink-teal:   #30b0c7; --tint-teal:   #e8f6f9;
+  --ink-cyan:   #32ade6; --tint-cyan:   #e9f6fd;
+  --ink-amber:  #c77700; --tint-amber:  #fff5e5;
+  --ink-orange: #ff9500; --tint-orange: #fff4e5;
+  --ink-green:  #248a3d; --tint-green:  #e9f8ed;
+  --ink-pink:   #ff2d55; --tint-pink:   #ffebef;
+  --ink-rose:   #ff3b30; --tint-rose:   #ffeceb;
+  --ink-slate:  #636366; --tint-slate:  #f0f0f3;
+  --switch-on: #34c759;
 }
 
 html.dark {
   color-scheme: dark;
-  --background: #0b0b0d;
-  --foreground: #f4f4f5;
+  --background: #000000;
+  --foreground: #f5f5f7;
 
-  --canvas: #0b0b0d;
-  --surface: #131316;
-  --surface-2: #18181c;
-  --surface-3: #212126;
-  --line: #27272c;
-  --line-soft: #1f1f24;
-  --line-strong: #3a3a41;
-  --fg: #f4f4f5;
-  --fg-muted: #a8a8b1;
-  --fg-subtle: #75757e;
-  --fg-faint: #4a4a52;
-  --input: #18181c;
+  --canvas: #000000;
+  --surface: #1c1c1e;
+  --surface-2: #232325;
+  --surface-3: #2c2c2e;
+  --fill: rgb(118 118 128 / 0.24);
+  --fill-strong: rgb(118 118 128 / 0.32);
+  --line: #2f2f32;
+  --line-soft: #29292b;
+  --line-strong: #3a3a3c;
+  --fg: #f5f5f7;
+  --fg-muted: #aeaeb2;
+  --fg-subtle: #8e8e93;
+  --fg-faint: #48484a;
+  --input: rgb(118 118 128 / 0.24);
 
-  --brand: #4d8dff;
-  --brand-hover: #6ea2ff;
-  --brand-tint: #121c30;
+  --brand: #0a84ff;
+  --brand-hover: #409cff;
+  --brand-tint: #0a2540;
 
-  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.4);
-  --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 4px 10px -4px rgb(0 0 0 / 0.4);
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 20px 48px -12px rgb(0 0 0 / 0.7), 0 6px 14px -6px rgb(0 0 0 / 0.5);
 
-  --ink-indigo: #8b93ff; --tint-indigo: #1a1b36;
-  --ink-blue:   #4d8dff; --tint-blue:   #121c30;
-  --ink-violet: #a78bfa; --tint-violet: #1e1630;
-  --ink-teal:   #2dd4bf; --tint-teal:   #0c2321;
-  --ink-cyan:   #22d3ee; --tint-cyan:   #0c2126;
-  --ink-amber:  #f5b83d; --tint-amber:  #261d0c;
-  --ink-orange: #fb923c; --tint-orange: #28170b;
-  --ink-green:  #4ade80; --tint-green:  #0f2318;
-  --ink-pink:   #f472b6; --tint-pink:   #28111f;
-  --ink-rose:   #fb7185; --tint-rose:   #2a1016;
-  --ink-slate:  #a8a8b1; --tint-slate:  #212126;
+  --ink-indigo: #7d7aff; --tint-indigo: #1c1b3d;
+  --ink-blue:   #0a84ff; --tint-blue:   #0a2540;
+  --ink-violet: #bf5af2; --tint-violet: #2b1636;
+  --ink-teal:   #40c8e0; --tint-teal:   #0c2a30;
+  --ink-cyan:   #64d2ff; --tint-cyan:   #0d2a38;
+  --ink-amber:  #ffb340; --tint-amber:  #33240a;
+  --ink-orange: #ff9f0a; --tint-orange: #33220a;
+  --ink-green:  #30d158; --tint-green:  #0d2e17;
+  --ink-pink:   #ff375f; --tint-pink:   #3a0f19;
+  --ink-rose:   #ff453a; --tint-rose:   #3a1210;
+  --ink-slate:  #aeaeb2; --tint-slate:  #2c2c2e;
+  --switch-on: #30d158;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono);
 
   --color-canvas: var(--canvas);
@@ -111,6 +118,9 @@ html.dark {
   --color-fg-subtle: var(--fg-subtle);
   --color-fg-faint: var(--fg-faint);
   --color-input: var(--input);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+  --color-switch-on: var(--switch-on);
 
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
@@ -134,16 +144,22 @@ html.dark {
 }
 
 /* ── Building blocks ─────────────────────────────────────────────────────────
-   One look for every button, field, card and badge. Pages use these classes
-   rather than restating padding, radius and colour, so a button on Tasks is
-   the same button as one on Messages.
+   One look for every button, field, card and badge, after Apple's: capsule
+   buttons, a filled system-blue for the main action, soft grey fills
+   instead of outlines, a gentle press, and grouped white cards on grey.
 
-     .btn + .btn-primary | .btn-brand | .btn-secondary | .btn-ghost
+     .btn + .btn-primary    the main action (Save, Send, Add): filled blue
+          | .btn-secondary  everything else: grey fill, no border
+          | .btn-tinted     a softer call to action: blue on pale blue
+          | .btn-ghost      quiet toolbar and icon buttons
+          | .btn-plain      a text button in the system blue ("Edit", "View all")
           | .btn-danger | .btn-danger-ghost
-          + .btn-sm (32px tall) | .btn-icon (square)
-     .input                 text inputs, selects, textareas
+          | .btn-brand      the same as primary (kept for older markup)
+          + .btn-sm (30px) | .btn-icon (round)
+     .input                 iOS-style field: grey fill, no border, blue ring on focus
      .field-label, .field-hint
-     .card                  a panel: surface, hairline border, soft shadow
+     .card                  a grouped panel: white, hairline, rounded 14px
+     .segmented / .segmented-item   the iOS segmented control
      .badge + .badge-neutral | -blue | -green | -amber | -rose | -violet
      .section-title         a small heading inside a card
    Extra utilities on the element still win (they're in a later layer), so
@@ -151,35 +167,40 @@ html.dark {
    ─────────────────────────────────────────────────────────────────────────── */
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-lg text-sm font-medium leading-none whitespace-nowrap select-none transition-[background-color,border-color,color,box-shadow,opacity] duration-150 disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full text-[14px] font-medium leading-none tracking-[-0.01em] whitespace-nowrap select-none transition-[background-color,color,box-shadow,opacity,transform] duration-150 ease-out active:scale-[0.97] disabled:opacity-40 disabled:pointer-events-none;
   }
   .btn > svg { @apply w-4 h-4 shrink-0; }
-  .btn-sm { @apply h-8 px-2.5 gap-1.5 text-[13px]; }
+  .btn-sm { @apply h-[30px] px-3 gap-1.5 text-[13px]; }
   .btn-sm > svg { @apply w-3.5 h-3.5; }
   .btn-icon { @apply w-9 px-0; }
-  .btn-sm.btn-icon { @apply w-8 px-0; }
+  .btn-sm.btn-icon { @apply w-[30px] px-0; }
 
-  .btn-primary { @apply bg-fg text-surface shadow-xs hover:bg-fg/85; }
-  .btn-brand { @apply bg-brand text-white shadow-xs hover:bg-brand-hover; }
-  .btn-secondary { @apply bg-surface text-fg border border-line shadow-xs hover:bg-surface-2 hover:border-line-strong; }
-  .btn-ghost { @apply text-fg-muted hover:bg-surface-3 hover:text-fg; }
-  .btn-danger { @apply bg-ink-rose text-white shadow-xs hover:bg-ink-rose/90; }
+  .btn-primary, .btn-brand { @apply bg-brand text-white font-semibold hover:bg-brand-hover; }
+  .btn-secondary { @apply bg-fill text-fg hover:bg-fill-strong; }
+  .btn-tinted { @apply bg-brand-tint text-brand font-semibold hover:bg-brand/15; }
+  .btn-ghost { @apply text-fg-muted hover:bg-fill hover:text-fg; }
+  .btn-plain { @apply text-brand hover:bg-brand-tint px-2.5; }
+  .btn-danger { @apply bg-ink-rose text-white font-semibold hover:bg-ink-rose/90; }
   .btn-danger-ghost { @apply text-ink-rose hover:bg-tint-rose; }
 
   .input {
-    @apply w-full h-9 px-3 rounded-lg border border-line bg-input text-sm text-fg placeholder:text-fg-subtle shadow-xs outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:opacity-60 disabled:cursor-not-allowed;
+    @apply w-full h-9 px-3 rounded-[10px] border border-transparent bg-input text-[14px] text-fg placeholder:text-fg-subtle outline-none transition-[background-color,border-color,box-shadow] duration-150 focus:bg-surface focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:opacity-60 disabled:cursor-not-allowed;
   }
   textarea.input { @apply h-auto py-2 leading-relaxed; }
   select.input { @apply pr-8 appearance-none cursor-pointer; }
 
-  .field-label { @apply block text-[13px] font-medium text-fg mb-1.5; }
+  .field-label { @apply block text-[13px] font-medium text-fg-muted mb-1.5; }
   .field-hint { @apply text-xs text-fg-subtle mt-1.5; }
 
-  .card { @apply bg-surface border border-line rounded-xl shadow-xs; }
-  .section-title { @apply text-sm font-semibold text-fg; }
+  .card { @apply bg-surface border border-line/70 rounded-[14px] shadow-xs; }
+  .section-title { @apply text-[15px] font-semibold tracking-[-0.01em] text-fg; }
 
-  .badge { @apply inline-flex items-center gap-1 h-5 px-1.5 rounded-md text-[11px] font-medium leading-none whitespace-nowrap; }
-  .badge-neutral { @apply bg-surface-3 text-fg-muted; }
+  .segmented { @apply inline-flex items-center gap-0.5 p-0.5 rounded-[9px] bg-fill; }
+  .segmented-item { @apply h-7 px-3 rounded-[7px] text-[13px] font-medium text-fg-muted whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 hover:text-fg; }
+  .segmented-item[aria-pressed="true"], .segmented-item[aria-selected="true"], .segmented-item[data-active="true"] { @apply bg-surface text-fg shadow-sm; }
+
+  .badge { @apply inline-flex items-center gap-1 h-5 px-2 rounded-full text-[11px] font-medium leading-none whitespace-nowrap; }
+  .badge-neutral { @apply bg-fill text-fg-muted; }
   .badge-blue { @apply bg-tint-blue text-ink-blue; }
   .badge-green { @apply bg-tint-green text-ink-green; }
   .badge-amber { @apply bg-tint-amber text-ink-amber; }
@@ -197,10 +218,11 @@ html.dark {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), "Segoe UI", sans-serif;
   font-size: 14px;
-  /* Inter's clearer alternates: open 6/9, flat-topped 3, straight-tailed l. */
+  /* SF on Apple devices; Inter (with its clearer alternates) everywhere else. */
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  letter-spacing: -0.006em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;

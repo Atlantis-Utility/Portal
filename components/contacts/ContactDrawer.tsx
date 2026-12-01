@@ -180,6 +180,8 @@ export default function ContactDrawer({
           </div>
 
           {/* Numbers */}
+          <section>
+          <p className="text-xs font-medium text-fg-subtle flex items-center gap-1.5 mb-1.5"><Phone className="w-3.5 h-3.5" /> Phone numbers</p>
           <div className="rounded-xl border border-line divide-y divide-line">
             {phones.length === 0 && <p className="px-4 py-3 text-sm text-fg-subtle">No phone numbers. <button onClick={() => setEditing(true)} className="font-medium text-fg hover:underline">Add one</button></p>}
             {phones.map(([label, n]) => (
@@ -197,17 +199,21 @@ export default function ContactDrawer({
               </div>
             ))}
           </div>
+          </section>
 
           {/* Email */}
+          <section>
+          <p className="text-xs font-medium text-fg-subtle flex items-center gap-1.5 mb-1.5"><Mail className="w-3.5 h-3.5" /> Email</p>
           <div className="rounded-xl border border-line px-4 py-2.5 flex items-center gap-3">
             <Mail className="w-4 h-4 text-fg-subtle shrink-0" />
             {contact.email
               ? <a href={`mailto:${contact.email}`} className="text-sm text-fg hover:underline truncate">{contact.email}</a>
               : <button onClick={() => setEditing(true)} className="text-sm text-fg-subtle hover:text-fg">Add an email address</button>}
           </div>
+          </section>
 
           {/* Notes */}
-          <div>
+          <section>
             <div className="flex items-center justify-between mb-1.5">
               <p className="text-xs font-medium text-fg-subtle flex items-center gap-1.5"><StickyNote className="w-3.5 h-3.5" /> Notes</p>
               <span className="text-xs text-fg-subtle">
@@ -227,7 +233,7 @@ export default function ContactDrawer({
               />
             )}
             <p className="field-hint">Everyone at Atlantis who can see this contact sees these notes. Saved as you type.</p>
-          </div>
+          </section>
 
           {canDelete && (
             <button onClick={() => onDelete(contact)} className="btn btn-danger-ghost btn-sm">

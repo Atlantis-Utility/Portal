@@ -5,7 +5,7 @@ import Select from "@/components/ui/Select";
 import {
   CalendarClock, X, Plus, Pause, Play, Ban, Trash2, Pencil, RefreshCw, ChevronDown, ChevronRight,
   Users, MessageSquare, AlertCircle, Search, MoreHorizontal, ArrowLeft, Repeat as RepeatIcon,
-  CheckCircle2, Clock, Zap, FileText, Send, LayoutTemplate,
+  Clock, Zap, FileText, Send, LayoutTemplate,
 } from "lucide-react";
 import Overlay from "@/components/ui/Overlay";
 import StatCard from "@/components/ui/StatCard";
@@ -185,7 +185,6 @@ export default function ScheduledMessages({ conversations, contacts, senders, pr
     [workflows],
   );
 
-  const totalRuns = (workflows ?? []).reduce((n, w) => n + w.runCount, 0);
   const startNew = (template: Template | null = null) => setView({ mode: "edit", workflow: null, template });
 
   // ── Editing ──
@@ -228,9 +227,25 @@ export default function ScheduledMessages({ conversations, contacts, senders, pr
   const list = (
     <div className="space-y-5">
       {inline && workflows !== null && workflows.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatCard label="Active" value={counts.active} icon={Zap} tone="bg-tint-green text-ink-green" hint={counts.active === 1 ? "workflow running" : "workflows running"} />
-          <StatCard label="Paused" value={counts.paused} icon={Pause} tone="bg-tint-amber text-ink-amber" hint="waiting to resume" />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <StatCard
+            label="Active"
+            value={counts.active}
+            icon={Zap}
+            tone="bg-tint-green text-ink-green"
+            hint={counts.active === 1 ? "workflow running" : "workflows running"}
+            onClick={() => setFilter(filter === "active" ? "all" : "active")}
+            active={filter === "active"}
+          />
+          <StatCard
+            label="Paused"
+            value={counts.paused}
+            icon={Pause}
+            tone="bg-tint-amber text-ink-amber"
+            hint="waiting to resume"
+            onClick={() => setFilter(filter === "paused" ? "all" : "paused")}
+            active={filter === "paused"}
+          />
           <StatCard
             label="Next run"
             value={<span className="text-base">{nextUp ? showTime(nextUp.nextRunAt).replace(/^\w+, /, "") : "—"}</span>}
@@ -238,10 +253,8 @@ export default function ScheduledMessages({ conversations, contacts, senders, pr
             tone="bg-tint-blue text-ink-blue"
             hint={nextUp ? nextUp.name || nextUp.action.text.slice(0, 32) : "nothing scheduled"}
           />
-          <StatCard label="Total runs" value={totalRuns} icon={CheckCircle2} tone="bg-tint-violet text-ink-violet" hint="across all workflows" />
         </div>
       )}
-
 
       {error ? (
         <Panel>
@@ -268,7 +281,7 @@ export default function ScheduledMessages({ conversations, contacts, senders, pr
       ) : (
         <Panel>
           {/* Toolbar */}
-          <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line">
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
             <div className="flex items-center gap-1 overflow-x-auto">
               {(["all", "active", "paused", "completed", "canceled"] as Filter[]).map((f) => (
                 <button
@@ -283,7 +296,7 @@ export default function ScheduledMessages({ conversations, contacts, senders, pr
                 </button>
               ))}
             </div>
-            <div className="relative ml-auto w-full sm:w-56">
+            <div className="relative ml-auto w-full sm:w-64">
               <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={query}

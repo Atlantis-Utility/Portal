@@ -119,51 +119,54 @@ export default function TasksPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2 mb-5">
-        <div className="relative flex-1 min-w-56 max-w-sm">
-          <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tasks"
-            className="input pl-9"
-          />
+      {/* Filters on the left (the same tags as Messages: one click shows
+          only those tasks), search and "Only mine" on the right. */}
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span className="text-xs font-medium text-fg-subtle mr-1 shrink-0">Tags</span>
+          {MESSAGE_TAGS.map((t) => {
+            const on = tag === t.key;
+            return (
+              <button
+                key={t.key}
+                onClick={() => setTag(on ? "" : t.key)}
+                aria-pressed={on}
+                className={`shrink-0 inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border transition-colors ${
+                  on ? `${t.className} border-transparent` : "border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg"
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${t.dot}`} />
+                {t.label}
+                {tagCounts[t.key] ? <span className="tabular-nums opacity-70">{tagCounts[t.key]}</span> : null}
+              </button>
+            );
+          })}
+          {tag && (
+            <button onClick={() => setTag("")} className="btn btn-ghost btn-sm shrink-0">Clear</button>
+          )}
         </div>
-        <button
-          onClick={() => setMineOnly((v) => !v)}
-          className={`btn ${
-            mineOnly
-              ? "border border-brand bg-brand-tint text-brand"
-              : "btn-secondary"
-          }`}
-        >
-          Only mine
-        </button>
-      </div>
 
-      {/* The same tags as Messages: one click shows only those tasks. */}
-      <div className="flex items-center gap-1.5 mb-5 -mt-2 overflow-x-auto pb-1">
-        <span className="text-xs font-medium text-fg-subtle mr-1 shrink-0">Tags</span>
-        {MESSAGE_TAGS.map((t) => {
-          const on = tag === t.key;
-          return (
-            <button
-              key={t.key}
-              onClick={() => setTag(on ? "" : t.key)}
-              aria-pressed={on}
-              className={`shrink-0 inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border transition-colors ${
-                on ? `${t.className} border-transparent` : "border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg"
-              }`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${t.dot}`} />
-              {t.label}
-              {tagCounts[t.key] ? <span className="tabular-nums opacity-70">{tagCounts[t.key]}</span> : null}
-            </button>
-          );
-        })}
-        {tag && (
-          <button onClick={() => setTag("")} className="btn btn-ghost btn-sm shrink-0">Clear</button>
-        )}
+        <div className="ml-auto flex items-center gap-2">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search tasks"
+              className="input h-8 w-64 max-w-full pl-8"
+            />
+          </div>
+          <button
+            onClick={() => setMineOnly((v) => !v)}
+            className={`btn btn-sm shrink-0 ${
+              mineOnly
+                ? "border border-brand bg-brand-tint text-brand"
+                : "btn-secondary"
+            }`}
+          >
+            Only mine
+          </button>
+        </div>
       </div>
 
       {loading ? (

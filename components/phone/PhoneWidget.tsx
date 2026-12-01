@@ -145,9 +145,9 @@ function RecentsTab({ recents, directory, onCall }: { recents: Recents | null; d
     <div className="h-full flex flex-col">
       <div className="px-4 pt-3 pb-2 flex items-center justify-between">
         <h2 className="text-lg font-semibold text-fg">Recents</h2>
-        <div className="grid grid-cols-2 p-0.5 rounded-lg bg-surface-3 text-xs font-medium">
+        <div className="segmented">
           {(["all", "missed"] as const).map((f) => (
-            <button key={f} type="button" onClick={() => setFilter(f)} className={`px-3 py-1 rounded-md capitalize ${filter === f ? "bg-surface text-fg shadow-sm" : "text-fg-muted"}`}>
+            <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f} className="segmented-item capitalize">
               {f}
             </button>
           ))}

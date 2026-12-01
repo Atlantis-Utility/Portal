@@ -11,6 +11,7 @@ import type { Employee, EmployeeStatus } from "@/lib/mock-data";
 import { NAV_PAGES as EVERY_PAGE } from "@/lib/nav-pages";
 import { defaultPageOptions, PAGE_OPTIONS } from "@/lib/page-options";
 import { adminDashboardWidgets, availableWidgets, defaultDashboardWidgets, isGrantOnly } from "@/lib/dashboard-widgets";
+import Header from "@/components/layout/Header";
 import EditEmployeeDrawer from "@/components/employees/EditEmployeeDrawer";
 
 const statusConfig: Record<EmployeeStatus, { label: string; bg: string; text: string; dot: string }> = {
@@ -129,49 +130,35 @@ export default function EmployeeProfilePage() {
     <div>
       <Link
         href="/employees"
-        className="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-fg mb-5 transition-colors"
+        className="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-fg mb-3 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
         Back to Users
       </Link>
 
-      {/* Profile Header */}
-      <div className="card p-5 mb-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-5">
-            <div className={`w-16 h-16 rounded-full ${colors.bg} ${colors.text} flex items-center justify-center shrink-0`}>
-              <span className="text-xl font-semibold">{getInitials(employee.name)}</span>
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold text-fg leading-tight">{employee.name}</h1>
-              <p className="text-sm text-fg-muted mt-1">{employee.role}</p>
-              <div className="flex items-center gap-2 mt-2">
-                <span className={`badge gap-1.5 ${status.bg} ${status.text}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
-                  {status.label}
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={() => setEditOpen(true)}
-              className="btn btn-primary"
-            >
-              <Pencil />
-              Edit Profile
-            </button>
-          </div>
-        </div>
-      </div>
+      <Header
+        title={employee.name}
+        subtitle={employee.role}
+        actions={
+          <button
+            onClick={() => setEditOpen(true)}
+            className="btn btn-primary"
+          >
+            <Pencil />
+            Edit Profile
+          </button>
+        }
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Left column */}
-        <div className="lg:col-span-2 space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] gap-5 items-start">
+        {/* Main column */}
+        <div className="space-y-5 min-w-0">
           {/* Work Information */}
-          <div className="card p-5">
-            <p className="section-title mb-4">Work Information</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <section className="card">
+            <div className="px-5 py-4 border-b border-line">
+              <h2 className="section-title">Work Information</h2>
+            </div>
+            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
                 <p className="text-xs font-medium text-fg-subtle mb-1">Job Title</p>
                 <p className="text-sm font-medium text-fg">{employee.role}</p>
@@ -203,16 +190,16 @@ export default function EmployeeProfilePage() {
                 </div>
               )}
             </div>
-          </div>
+          </section>
 
           {/* Dashboard panels (read-only). Beside Page Access because they
               are the same kind of grant, and because an admin looking for
               "what does this person see" looks here. */}
-          <div className="card p-5">
-            <div className="flex items-center justify-between mb-4">
+          <section className="card">
+            <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-line">
               <div>
-                <p className="section-title">Dashboard</p>
-                <p className="text-xs text-fg-subtle mt-0.5">
+                <h2 className="section-title">Dashboard</h2>
+                <p className="text-[13px] text-fg-muted mt-0.5">
                   {isAdministrator
                     ? grantedToAdmin.length > 0
                       ? `Every panel, ${grantedToAdmin.map((w) => w.label).join(" and ")} included`
@@ -227,6 +214,7 @@ export default function EmployeeProfilePage() {
                 Edit
               </button>
             </div>
+            <div className="p-5">
             {isAdministrator ? (
               <p className="text-xs text-fg-subtle">
                 Everything on the dashboard, by access role
@@ -252,14 +240,15 @@ export default function EmployeeProfilePage() {
                   ))}
               </div>
             )}
-          </div>
+            </div>
+          </section>
 
           {/* Page Access (read-only) */}
-          <div className="card p-5">
-            <div className="flex items-center justify-between mb-4">
+          <section className="card">
+            <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-line">
               <div>
-                <p className="section-title">Page Access</p>
-                <p className="text-xs text-fg-subtle mt-0.5">{access.length} of {EVERY_PAGE.filter((p) => !p.staffOnly).length} pages granted</p>
+                <h2 className="section-title">Page Access</h2>
+                <p className="text-[13px] text-fg-muted mt-0.5">{access.length} of {EVERY_PAGE.filter((p) => !p.staffOnly).length} pages granted</p>
               </div>
               <button
                 onClick={() => setEditOpen(true)}
@@ -268,6 +257,7 @@ export default function EmployeeProfilePage() {
                 Edit
               </button>
             </div>
+            <div className="p-5">
             {access.length === 0 ? (
               <p className="text-[13px] text-fg-muted">No pages granted yet.</p>
             ) : (
@@ -297,19 +287,48 @@ export default function EmployeeProfilePage() {
                 ))}
               </div>
             )}
-          </div>
+            </div>
+          </section>
+        </div>
+
+        {/* Side column: summary and meta */}
+        <div className="space-y-5 min-w-0">
+          {/* Summary */}
+          <section className="card">
+            <div className="flex items-center gap-4 px-5 py-4 border-b border-line">
+              <div className={`w-14 h-14 rounded-full ${colors.bg} ${colors.text} flex items-center justify-center shrink-0`}>
+                <span className="text-lg font-semibold">{getInitials(employee.name)}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={`badge gap-1.5 ${status.bg} ${status.text}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
+                  {status.label}
+                </span>
+                <span className="badge badge-neutral">
+                  {employee.accessRole ?? "Contributor"}
+                </span>
+              </div>
+            </div>
+            <div className="px-5 py-4">
+              <h2 className="section-title mb-3">Quick Stats</h2>
+              <p className="text-xs font-medium text-fg-subtle mb-1">Tenure</p>
+              <p className="section-title">{tenure}</p>
+            </div>
+          </section>
 
           {/* Contact Information */}
-          <div className="card p-5">
-            <p className="section-title mb-4">Contact Information</p>
-            <div className="space-y-3">
+          <section className="card">
+            <div className="px-5 py-4 border-b border-line">
+              <h2 className="section-title">Contact Information</h2>
+            </div>
+            <div className="p-5 space-y-3">
               <div className="flex items-center gap-3">
                 <div className="bg-surface-2 p-2 rounded-lg border border-line">
                   <Mail className="w-4 h-4 text-fg-muted" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-medium text-fg-subtle mb-0.5">Email</p>
-                  <a href={`mailto:${employee.email}`} className="text-sm font-medium text-brand hover:underline">
+                  <a href={`mailto:${employee.email}`} className="text-sm font-medium text-brand hover:underline break-all">
                     {employee.email}
                   </a>
                 </div>
@@ -324,23 +343,13 @@ export default function EmployeeProfilePage() {
                 </div>
               </div>
             </div>
-          </div>
-        </div>
+          </section>
 
-        {/* Right column */}
-        <div className="lg:col-span-1 space-y-5">
-          <div className="card p-5">
-            <p className="section-title mb-4">Quick Stats</p>
-            <div className="space-y-4">
-              <div>
-                <p className="text-xs font-medium text-fg-subtle mb-1">Tenure</p>
-                <p className="section-title">{tenure}</p>
-              </div>
+          <section className="card">
+            <div className="px-5 py-4 border-b border-line">
+              <h2 className="section-title">Activity</h2>
             </div>
-          </div>
-
-          <div className="card p-5">
-            <p className="section-title mb-4">Activity</p>
+            <div className="p-5">
             {logs.length === 0 ? (
               <p className="text-[13px] text-fg-muted">No recent activity for this employee.</p>
             ) : (
@@ -366,7 +375,8 @@ export default function EmployeeProfilePage() {
                 })}
               </ul>
             )}
-          </div>
+            </div>
+          </section>
         </div>
       </div>
 

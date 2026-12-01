@@ -3,9 +3,9 @@
 import { useState, useEffect, useMemo } from "react";
 import {
   Search, Trash2, Users, FolderKanban, Settings,
-  Shield, Wifi, Layers, LogIn, Filter, Bell, BellRing, ScrollText, CalendarDays, CalendarRange,
+  Shield, Wifi, Layers, LogIn, Filter, Bell, BellRing,
 } from "lucide-react";
-import StatCard from "@/components/ui/StatCard";
+import Header from "@/components/layout/Header";
 import Select from "@/components/ui/Select";
 import { getLogs, visibleLogs, type ActivityLogEntry, type LogCategory } from "@/lib/activity-log";
 import { useAuth } from "@/lib/auth-context";
@@ -195,77 +195,36 @@ export default function LogsPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
-        <div>
-          <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.015em] text-fg">Activity Log</h1>
-          <p className="text-sm text-fg-muted mt-1">
-            {logs.length.toLocaleString()} total entr{logs.length === 1 ? "y" : "ies"}, every change recorded
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <ExportMenu data={exportData} disabled={filtered.length === 0} />
-          {isAdmin && (
-            <div className="relative group">
-              <button
-                disabled
-                className="btn btn-secondary"
-              >
-                <Trash2 /> Clear logs
-              </button>
-              <div className="absolute right-0 top-full mt-2 w-64 bg-fg text-surface text-xs rounded-lg px-3 py-2.5 opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 leading-relaxed">
-                <div className="absolute right-6 bottom-full w-0 h-0 border-l-[6px] border-r-[6px] border-b-[6px] border-l-transparent border-r-transparent border-b-fg" />
-                To clear logs, contact the technical team at{" "}
-                <a className="underline font-medium text-surface pointer-events-auto" href="mailto:yash.h@atlantisutility.com">
-                  yash.h@atlantisutility.com
-                </a>
+      <Header
+        title="Activity Log"
+        subtitle={`${logs.length.toLocaleString()} total entr${logs.length === 1 ? "y" : "ies"}, every change recorded`}
+        actions={
+          <>
+            <ExportMenu data={exportData} disabled={filtered.length === 0} />
+            {isAdmin && (
+              <div className="relative group">
+                <button
+                  disabled
+                  className="btn btn-secondary"
+                >
+                  <Trash2 /> Clear logs
+                </button>
+                <div className="absolute right-0 top-full mt-2 w-64 bg-fg text-surface text-xs rounded-lg px-3 py-2.5 opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 leading-relaxed">
+                  <div className="absolute right-6 bottom-full w-0 h-0 border-l-[6px] border-r-[6px] border-b-[6px] border-l-transparent border-r-transparent border-b-fg" />
+                  To clear logs, contact the technical team at{" "}
+                  <a className="underline font-medium text-surface pointer-events-auto" href="mailto:yash.h@atlantisutility.com">
+                    yash.h@atlantisutility.com
+                  </a>
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-      </div>
+            )}
+          </>
+        }
+      />
 
-      {/* KPI strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <StatCard label="Total entries" value={logs.length} icon={ScrollText} tone="bg-tint-slate text-ink-slate" />
-        <StatCard label="Today" value={logs.filter((e) => withinDateFilter(e.timestamp, "today")).length} icon={CalendarDays} tone="bg-tint-blue text-ink-blue" />
-        <StatCard label="This week" value={logs.filter((e) => withinDateFilter(e.timestamp, "7d")).length} icon={CalendarRange} tone="bg-tint-indigo text-ink-indigo" />
-        <StatCard label="People" value={new Set(logs.map((e) => e.userId ?? "admin")).size} icon={Users} tone="bg-tint-teal text-ink-teal" />
-      </div>
-
-      {/* Filters */}
-      <div className="card overflow-hidden mb-5">
-        <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line">
-          {/* Search */}
-          <div className="relative flex-1 min-w-52">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-subtle" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search actions, details, or users…"
-              className="input pl-9"
-            />
-          </div>
-
-          {/* Date filter */}
-          <div className="w-36">
-            <Select
-              value={dateFilter}
-              onChange={(v) => setDateFilter(v as DateFilter)}
-              options={DATE_FILTERS.map((f) => ({ value: f.value, label: f.label }))}
-            />
-          </div>
-
-          {filtered.length !== logs.length && (
-            <span className="text-xs text-fg-subtle">
-              Showing {filtered.length.toLocaleString()} of {logs.length.toLocaleString()}
-            </span>
-          )}
-        </div>
-
-        {/* Category pills */}
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+      <section className="card overflow-hidden">
+        {/* Toolbar: category chips on the left, search and date range on the right */}
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
           <Filter className="w-3.5 h-3.5 text-fg-subtle shrink-0" />
           <button
             onClick={() => setCatFilter("all")}
@@ -307,11 +266,32 @@ export default function LogsPage() {
               </button>
             );
           })}
-        </div>
-      </div>
 
-      {/* Table */}
-      <div className="card overflow-hidden">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {/* Search */}
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-subtle" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search actions, details, or users…"
+                className="input h-8 w-64 pl-8"
+              />
+            </div>
+
+            {/* Date filter */}
+            <div className="w-36">
+              <Select
+                value={dateFilter}
+                onChange={(v) => setDateFilter(v as DateFilter)}
+                options={DATE_FILTERS.map((f) => ({ value: f.value, label: f.label }))}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Body */}
         {filtered.length === 0 ? (
           <div className="py-10 text-center">
             <Layers className="w-5 h-5 text-fg-faint mx-auto mb-3" />
@@ -343,7 +323,12 @@ export default function LogsPage() {
             </table>
           </div>
         )}
-      </div>
+
+        {/* Footer */}
+        <div className="px-4 py-2.5 border-t border-line text-xs text-fg-subtle">
+          Showing {filtered.length.toLocaleString()} of {logs.length.toLocaleString()}
+        </div>
+      </section>
     </div>
   );
 }

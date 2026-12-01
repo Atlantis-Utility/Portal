@@ -37,7 +37,7 @@ export default function ConfirmDialog({
       dismissable={!loading}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4"
     >
-      <div className="bg-surface rounded-xl border border-line shadow-lg w-full max-w-sm p-5">
+      <div className="bg-surface rounded-[18px] border border-line/70 shadow-lg w-full max-w-sm p-5">
         {/* Icon */}
         <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-4 ${
           isDanger ? "bg-tint-rose" : "bg-tint-amber"

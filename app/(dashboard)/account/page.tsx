@@ -67,11 +67,11 @@ function PasswordCard() {
   const hasPassword = (authUser?.user.identities ?? []).some((i) => i.provider === "email");
   const viaMicrosoft = (authUser?.user.identities ?? []).some((i) => i.provider === "azure");
   return (
-    <div className="card p-5">
-      <div className="flex items-start justify-between gap-4">
+    <section className="card">
+      <div className="flex items-start justify-between gap-4 px-5 py-4">
         <div>
-          <p className="section-title mb-2">Password</p>
-          <p className="text-sm text-fg-muted flex items-center gap-2">
+          <h2 className="section-title">Password</h2>
+          <p className="text-[13px] text-fg-muted mt-0.5 flex items-center gap-2">
             <KeyRound className="w-3.5 h-3.5 text-fg-subtle" />
             {hasPassword
               ? "You can sign in with your email and password."
@@ -90,17 +90,19 @@ function PasswordCard() {
         )}
       </div>
       {open && (
-        <div className="mt-5 max-w-sm">
-          <ChangePasswordForm
-            askCurrent={hasPassword}
-            onDone={() => { setOpen(false); toast.success(hasPassword ? "Password changed." : "Password set."); }}
-          />
-          <button onClick={() => setOpen(false)} className="btn btn-ghost mt-2 w-full">
-            Cancel
-          </button>
+        <div className="px-5 py-4 border-t border-line">
+          <div className="max-w-sm">
+            <ChangePasswordForm
+              askCurrent={hasPassword}
+              onDone={() => { setOpen(false); toast.success(hasPassword ? "Password changed." : "Password set."); }}
+            />
+            <button onClick={() => setOpen(false)} className="btn btn-ghost mt-2 w-full">
+              Cancel
+            </button>
+          </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -310,38 +312,18 @@ export default function AccountPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] gap-5 items-start">
 
-        {/* ── Left: profile + contact ── */}
-        <div className="lg:col-span-2 space-y-5">
+        {/* ── Main: profile + contact ── */}
+        <div className="space-y-5 min-w-0">
 
           {/* Identity */}
-          <div className="card p-5">
-            {/* Avatar row */}
-            <div className="flex items-center gap-4 pb-5 border-b border-line mb-5">
-              <div className="w-16 h-16 rounded-full bg-fg flex items-center justify-center shrink-0">
-                <span className="text-surface text-xl font-semibold">{getInitials(authUser.displayName)}</span>
-              </div>
-              <div>
-                <p className="text-xl font-semibold text-fg leading-tight">{authUser.displayName}</p>
-                <div className="flex items-center gap-2 mt-1.5">
-                  <span className="badge badge-neutral">
-                    <Shield className="w-3 h-3" />
-                    {displayAccessRole}
-                  </span>
-                  {displayStatus && (
-                    <span className={`badge capitalize ${
-                      displayStatus === "active"   ? "badge-green" :
-                      displayStatus === "on-leave" ? "badge-amber" :
-                                                     "badge-blue"
-                    }`}>{displayStatus.replace("-", " ")}</span>
-                  )}
-                </div>
-              </div>
+          <section className="card">
+            <div className="px-5 py-4 border-b border-line">
+              <h2 className="section-title">Basic Information</h2>
             </div>
 
-            <p className="section-title mb-4">Basic Information</p>
-
+            <div className="p-5">
             {editing ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField label="Full Name" required>
@@ -396,12 +378,16 @@ export default function AccountPage() {
                 ))}
               </div>
             )}
-          </div>
+            </div>
+          </section>
 
           {/* Contact */}
-          <div className="card p-5">
-            <p className="section-title mb-4">Contact Information</p>
+          <section className="card">
+            <div className="px-5 py-4 border-b border-line">
+              <h2 className="section-title">Contact Information</h2>
+            </div>
 
+            <div className="p-5">
             {editing ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -447,18 +433,46 @@ export default function AccountPage() {
                 ))}
               </div>
             )}
-          </div>
+            </div>
+          </section>
 
           <PasswordCard />
           <GoogleContactsCard />
         </div>
 
-        {/* ── Right: activity ── */}
-        <div className="card p-5 h-fit">
-          <div className="flex items-center gap-2 mb-4">
+        {/* ── Side: summary + activity ── */}
+        <div className="space-y-5 min-w-0">
+          {/* Summary */}
+          <section className="card">
+            <div className="flex items-center gap-4 px-5 py-4">
+              <div className="w-14 h-14 rounded-full bg-fg flex items-center justify-center shrink-0">
+                <span className="text-surface text-lg font-semibold">{getInitials(authUser.displayName)}</span>
+              </div>
+              <div className="min-w-0">
+                <p className="text-base font-semibold text-fg leading-tight truncate">{authUser.displayName}</p>
+                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <span className="badge badge-neutral">
+                    <Shield className="w-3 h-3" />
+                    {displayAccessRole}
+                  </span>
+                  {displayStatus && (
+                    <span className={`badge capitalize ${
+                      displayStatus === "active"   ? "badge-green" :
+                      displayStatus === "on-leave" ? "badge-amber" :
+                                                     "badge-blue"
+                    }`}>{displayStatus.replace("-", " ")}</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="card">
+          <div className="flex items-center gap-2 px-5 py-4 border-b border-line">
             <Activity className="w-4 h-4 text-fg-subtle" />
-            <p className="section-title">Recent Activity</p>
+            <h2 className="section-title">Recent Activity</h2>
           </div>
+          <div className="p-5">
           {logs.length === 0 ? (
             <p className="text-[13px] text-fg-muted">No activity recorded yet.</p>
           ) : (
@@ -484,6 +498,8 @@ export default function AccountPage() {
               })}
             </ul>
           )}
+          </div>
+          </section>
         </div>
 
       </div>

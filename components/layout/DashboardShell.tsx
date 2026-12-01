@@ -230,7 +230,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         </div>
 
         <div className="relative z-10 flex-1 overflow-y-auto px-4 py-6 md:px-8 md:py-7">
-          <div className="w-full">{children}</div>
+          <div className="w-full max-w-[1600px] mx-auto">{children}</div>
         </div>
       </main>
     </div>

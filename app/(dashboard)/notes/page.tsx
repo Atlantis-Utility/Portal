@@ -391,17 +391,17 @@ export default function NotesPage() {
       </div>
 
       {/* ── Mine / shared, search ── */}
-      <div className="flex flex-wrap items-center gap-3 mb-5">
-        <div className="flex items-center p-0.5 rounded-lg bg-surface-3">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <div className="segmented">
           {([["mine", "My notes", myNotes.length], ["shared", "Shared with me", sharedWithMe.length]] as const).map(([key, label, n]) => (
-            <button key={key} onClick={() => setFilter(key)} className={`flex items-center gap-1.5 text-[13px] font-medium px-3 py-1.5 rounded-md transition-colors ${filter === key ? "bg-surface text-fg shadow-sm" : "text-fg-muted hover:text-fg"}`}>
+            <button key={key} onClick={() => setFilter(key)} aria-pressed={filter === key} className="segmented-item flex items-center gap-1.5">
               {label}<span className="text-[11px] tabular-nums text-fg-subtle">{n}</span>
             </button>
           ))}
         </div>
-        <div className="relative ml-auto w-full sm:w-72">
-          <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search notes" className="input pl-9" />
+        <div className="relative ml-auto w-full sm:w-64">
+          <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search notes" className="input h-8 w-full pl-8" />
         </div>
       </div>
 

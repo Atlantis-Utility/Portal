@@ -3,6 +3,7 @@ import { createServiceRoleClient } from "@/lib/supabase/server";
 import { coreApi } from "@/lib/ringlogix";
 import { withCache } from "@/lib/server-cache";
 import { exactEmail, type Account } from "@/lib/tenancy";
+import { customerName } from "@/lib/customer-name";
 
 /**
  * Customer accounts, for Atlantis staff (the Accounts page). Callers have
@@ -92,7 +93,7 @@ export async function syncAccounts(by: string): Promise<void> {
   const known = new Set((have ?? []).map((r) => String(r.domain)));
   const missing = domains
     .filter((d) => !known.has(d.domain))
-    .map((d) => ({ domain: d.domain, name: (d.name || `Domain ${d.domain}`).slice(0, 120), created_by: by }));
+    .map((d) => ({ domain: d.domain, name: customerName(d.name) || `Domain ${d.domain}`, created_by: by }));
   if (missing.length === 0) return;
   const { error: insertError } = await db.from("accounts").upsert(missing, { onConflict: "domain", ignoreDuplicates: true });
   if (insertError) throw insertError;

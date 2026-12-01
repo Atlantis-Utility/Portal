@@ -54,12 +54,12 @@ export function TagChips({ tags, max = 3 }: { tags: string[]; max?: number }) {
       {shown.map((key) => {
         const t = TAG_BY_KEY[key];
         return (
-          <span key={key} className={`text-[10.5px] font-medium px-1.5 py-0.5 rounded-md ${t ? t.className : "bg-surface-3 text-fg-muted"}`}>
+          <span key={key} className={`text-[11px] font-medium px-1.5 py-0.5 rounded-md ${t ? t.className : "bg-surface-3 text-fg-muted"}`}>
             {t ? t.label : key}
           </span>
         );
       })}
-      {tags.length > max && <span className="text-[10.5px] text-fg-subtle">+{tags.length - max}</span>}
+      {tags.length > max && <span className="text-[11px] text-fg-subtle">+{tags.length - max}</span>}
     </span>
   );
 }

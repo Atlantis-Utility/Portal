@@ -36,19 +36,19 @@ function loadExtra(): ExtraProfile {
 // ── Activity colours ────────────────────────────────────────────────────────
 
 const CAT_COLOR: Record<string, { bg: string; text: string }> = {
-  employees: { bg: "bg-[#f5f5f5]",  text: "text-[#444]"    },
-  projects:  { bg: "bg-[#f0f4ff]",  text: "text-[#3b5bdb]" },
-  access:    { bg: "bg-[#fffbeb]",  text: "text-[#b45309]" },
-  auth:      { bg: "bg-[#f5f5f5]",  text: "text-[#444]"    },
-  settings:  { bg: "bg-[#f5f5f5]",  text: "text-[#666]"    },
-  network:   { bg: "bg-[#fef2f2]",  text: "text-[#b91c1c]" },
-  system:    { bg: "bg-[#f0fdf4]",  text: "text-[#15803d]" },
+  employees: { bg: "bg-surface-3",  text: "text-fg-muted"    },
+  projects:  { bg: "bg-tint-indigo", text: "text-ink-indigo" },
+  access:    { bg: "bg-tint-amber",  text: "text-ink-amber" },
+  auth:      { bg: "bg-surface-3",  text: "text-fg-muted"    },
+  settings:  { bg: "bg-surface-3",  text: "text-fg-muted"    },
+  network:   { bg: "bg-tint-rose",  text: "text-ink-rose" },
+  system:    { bg: "bg-tint-green",  text: "text-ink-green" },
 };
 
 // ── Readonly badge ──────────────────────────────────────────────────────────
 function ReadonlyBadge() {
   return (
-    <span className="ml-1.5 text-[9px] font-medium text-[#bbb] bg-[#f5f5f5] border border-[#eaeaea] px-1.5 py-0.5 rounded-full uppercase tracking-wide">
+    <span className="badge badge-neutral ml-1.5">
       Admin only
     </span>
   );
@@ -67,12 +67,12 @@ function PasswordCard() {
   const hasPassword = (authUser?.user.identities ?? []).some((i) => i.provider === "email");
   const viaMicrosoft = (authUser?.user.identities ?? []).some((i) => i.provider === "azure");
   return (
-    <div className="bg-white border border-[#eaeaea] rounded-xl p-6">
+    <div className="card p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-2">Password</p>
-          <p className="text-sm text-[#666] flex items-center gap-2">
-            <KeyRound className="w-3.5 h-3.5 text-[#999]" />
+          <p className="section-title mb-2">Password</p>
+          <p className="text-sm text-fg-muted flex items-center gap-2">
+            <KeyRound className="w-3.5 h-3.5 text-fg-subtle" />
             {hasPassword
               ? "You can sign in with your email and password."
               : viaMicrosoft
@@ -83,7 +83,7 @@ function PasswordCard() {
         {!open && (
           <button
             onClick={() => setOpen(true)}
-            className="shrink-0 border border-[#eaeaea] bg-white text-[13px] font-medium text-[#0a0a0a] px-3 py-1.5 rounded-lg hover:bg-[#fafafa] transition-colors"
+            className="btn btn-sm btn-secondary shrink-0"
           >
             {hasPassword ? "Change password" : "Set a password"}
           </button>
@@ -95,7 +95,7 @@ function PasswordCard() {
             askCurrent={hasPassword}
             onDone={() => { setOpen(false); toast.success(hasPassword ? "Password changed." : "Password set."); }}
           />
-          <button onClick={() => setOpen(false)} className="mt-2 w-full text-[13px] text-[#666] py-1.5 rounded-lg hover:bg-[#fafafa]">
+          <button onClick={() => setOpen(false)} className="btn btn-ghost mt-2 w-full">
             Cancel
           </button>
         </div>
@@ -271,26 +271,26 @@ export default function AccountPage() {
           !editing ? (
             <button
               onClick={handleEdit}
-              className="flex items-center gap-2 bg-[#0a0a0a] text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-[#333] transition-colors"
+              className="btn btn-primary"
             >
-              <Pencil className="w-3.5 h-3.5" />
+              <Pencil />
               Edit Profile
             </button>
           ) : (
             <div className="flex items-center gap-2">
               <button
                 onClick={handleCancel}
-                className="flex items-center gap-2 border border-[#eaeaea] bg-white text-sm font-medium text-[#444] px-4 py-2 rounded-lg hover:bg-[#fafafa] transition-colors"
+                className="btn btn-secondary"
               >
-                <X className="w-3.5 h-3.5" />
+                <X />
                 Cancel
               </button>
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex items-center gap-2 bg-[#0a0a0a] text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-[#333] transition-colors disabled:opacity-50"
+                className="btn btn-primary"
               >
-                <Check className="w-3.5 h-3.5" />
+                <Check />
                 {saving ? "Saving…" : "Save Changes"}
               </button>
             </div>
@@ -299,13 +299,13 @@ export default function AccountPage() {
       />
 
       {saved && (
-        <div className="flex items-center gap-2 bg-[#f0fdf4] border border-[#bbf7d0] text-[#16a34a] text-sm font-medium px-4 py-3 rounded-xl mb-5">
+        <div className="flex items-center gap-2 bg-tint-green border border-ink-green/30 text-ink-green text-sm font-medium px-4 py-3 rounded-lg mb-5">
           <Check className="w-4 h-4" />
           Profile saved successfully
         </div>
       )}
       {error && (
-        <div className="bg-[#fff5f5] border border-[#fecaca] text-[#dc2626] text-sm px-4 py-3 rounded-xl mb-5">
+        <div className="bg-tint-rose border border-ink-rose/30 text-ink-rose text-sm px-4 py-3 rounded-lg mb-5">
           {error}
         </div>
       )}
@@ -316,31 +316,31 @@ export default function AccountPage() {
         <div className="lg:col-span-2 space-y-5">
 
           {/* Identity */}
-          <div className="bg-white border border-[#eaeaea] rounded-xl p-6">
+          <div className="card p-5">
             {/* Avatar row */}
-            <div className="flex items-center gap-4 pb-5 border-b border-[#f5f5f5] mb-5">
-              <div className="w-16 h-16 rounded-full bg-[#0a0a0a] flex items-center justify-center shrink-0">
-                <span className="text-white text-xl font-semibold">{getInitials(authUser.displayName)}</span>
+            <div className="flex items-center gap-4 pb-5 border-b border-line mb-5">
+              <div className="w-16 h-16 rounded-full bg-fg flex items-center justify-center shrink-0">
+                <span className="text-surface text-xl font-semibold">{getInitials(authUser.displayName)}</span>
               </div>
               <div>
-                <p className="text-xl font-semibold text-[#0a0a0a] leading-tight">{authUser.displayName}</p>
+                <p className="text-xl font-semibold text-fg leading-tight">{authUser.displayName}</p>
                 <div className="flex items-center gap-2 mt-1.5">
-                  <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-[#0a0a0a] text-white">
-                    <Shield className="w-2.5 h-2.5" />
+                  <span className="badge badge-neutral">
+                    <Shield className="w-3 h-3" />
                     {displayAccessRole}
                   </span>
                   {displayStatus && (
-                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full capitalize ${
-                      displayStatus === "active"   ? "bg-[#f0fdf4] text-[#16a34a]" :
-                      displayStatus === "on-leave" ? "bg-[#fffbeb] text-[#b45309]" :
-                                                     "bg-[#f0f4ff] text-[#3b5bdb]"
+                    <span className={`badge capitalize ${
+                      displayStatus === "active"   ? "badge-green" :
+                      displayStatus === "on-leave" ? "badge-amber" :
+                                                     "badge-blue"
                     }`}>{displayStatus.replace("-", " ")}</span>
                   )}
                 </div>
               </div>
             </div>
 
-            <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-4">Basic Information</p>
+            <p className="section-title mb-4">Basic Information</p>
 
             {editing ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -352,7 +352,7 @@ export default function AccountPage() {
 
                 {/* Role — read-only even in edit mode */}
                 <div>
-                  <label className="flex items-center text-[10px] text-[#999] uppercase tracking-wider mb-1.5">
+                  <label className="field-label flex items-center">
                     Role <ReadonlyBadge />
                   </label>
                   <input className={`${inputClass} opacity-60 cursor-not-allowed`} value={displayRole} disabled />
@@ -361,7 +361,7 @@ export default function AccountPage() {
                 {/* Department — read-only */}
                 {employee && (
                   <div>
-                    <label className="flex items-center text-[10px] text-[#999] uppercase tracking-wider mb-1.5">
+                    <label className="field-label flex items-center">
                       Department <ReadonlyBadge />
                     </label>
                     <input className={`${inputClass} opacity-60 cursor-not-allowed`} value={displayDept} disabled />
@@ -371,7 +371,7 @@ export default function AccountPage() {
                 {/* Start Date — read-only */}
                 {displayStart && (
                   <div>
-                    <label className="flex items-center text-[10px] text-[#999] uppercase tracking-wider mb-1.5">
+                    <label className="field-label flex items-center">
                       Start Date <ReadonlyBadge />
                     </label>
                     <input className={`${inputClass} opacity-60 cursor-not-allowed`} value={displayStart} disabled />
@@ -381,16 +381,16 @@ export default function AccountPage() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[
-                  { icon: <Shield    className="w-3.5 h-3.5 text-[#666]" />, label: "Full Name",  value: authUser.displayName, always: true },
-                  { icon: <Briefcase className="w-3.5 h-3.5 text-[#666]" />, label: "Role",       value: displayRole,          always: true },
-                  { icon: <Building2 className="w-3.5 h-3.5 text-[#666]" />, label: "Department", value: displayDept,          always: !!displayDept },
-                  { icon: <Calendar  className="w-3.5 h-3.5 text-[#666]" />, label: "Start Date", value: displayStart,         always: !!displayStart },
+                  { icon: <Shield    className="w-3.5 h-3.5 text-fg-muted" />, label: "Full Name",  value: authUser.displayName, always: true },
+                  { icon: <Briefcase className="w-3.5 h-3.5 text-fg-muted" />, label: "Role",       value: displayRole,          always: true },
+                  { icon: <Building2 className="w-3.5 h-3.5 text-fg-muted" />, label: "Department", value: displayDept,          always: !!displayDept },
+                  { icon: <Calendar  className="w-3.5 h-3.5 text-fg-muted" />, label: "Start Date", value: displayStart,         always: !!displayStart },
                 ].filter((r) => r.always).map((row) => (
                   <div key={row.label} className="flex items-start gap-3">
-                    <div className="bg-[#fafafa] border border-[#eaeaea] p-2 rounded-lg shrink-0 mt-0.5">{row.icon}</div>
+                    <div className="bg-surface-2 border border-line p-2 rounded-lg shrink-0 mt-0.5">{row.icon}</div>
                     <div>
-                      <p className="text-[10px] text-[#999] uppercase tracking-wider mb-0.5">{row.label}</p>
-                      <p className="text-sm font-medium text-[#0a0a0a]">{row.value || "-"}</p>
+                      <p className="text-xs font-medium text-fg-subtle mb-0.5">{row.label}</p>
+                      <p className="text-sm font-medium text-fg">{row.value || "-"}</p>
                     </div>
                   </div>
                 ))}
@@ -399,13 +399,13 @@ export default function AccountPage() {
           </div>
 
           {/* Contact */}
-          <div className="bg-white border border-[#eaeaea] rounded-xl p-6">
-            <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-4">Contact Information</p>
+          <div className="card p-5">
+            <p className="section-title mb-4">Contact Information</p>
 
             {editing ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="flex items-center text-[10px] text-[#999] uppercase tracking-wider mb-1.5">
+                  <label className="field-label flex items-center">
                     Login Email <ReadonlyBadge />
                   </label>
                   <input className={`${inputClass} opacity-60 cursor-not-allowed`} value={authUser.email} disabled />
@@ -431,17 +431,17 @@ export default function AccountPage() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[
-                  { icon: <Mail  className="w-3.5 h-3.5 text-[#666]" />, label: "Login Email",      value: authUser.email      },
-                  { icon: <Mail  className="w-3.5 h-3.5 text-[#666]" />, label: "Additional Email",  value: !employee ? extra.altEmail : undefined, skip: !!employee },
-                  { icon: <Phone className="w-3.5 h-3.5 text-[#666]" />, label: "Phone",            value: displayPhone        },
-                  { icon: <MapPin className="w-3.5 h-3.5 text-[#666]" />, label: "Location",        value: displayLocation     },
-                  { icon: <Clock  className="w-3.5 h-3.5 text-[#666]" />, label: "Member Since",    value: memberSince ?? ""   },
+                  { icon: <Mail  className="w-3.5 h-3.5 text-fg-muted" />, label: "Login Email",      value: authUser.email      },
+                  { icon: <Mail  className="w-3.5 h-3.5 text-fg-muted" />, label: "Additional Email",  value: !employee ? extra.altEmail : undefined, skip: !!employee },
+                  { icon: <Phone className="w-3.5 h-3.5 text-fg-muted" />, label: "Phone",            value: displayPhone        },
+                  { icon: <MapPin className="w-3.5 h-3.5 text-fg-muted" />, label: "Location",        value: displayLocation     },
+                  { icon: <Clock  className="w-3.5 h-3.5 text-fg-muted" />, label: "Member Since",    value: memberSince ?? ""   },
                 ].filter((r) => !r.skip).map((row) => (
                   <div key={row.label} className="flex items-start gap-3">
-                    <div className="bg-[#fafafa] border border-[#eaeaea] p-2 rounded-lg shrink-0 mt-0.5">{row.icon}</div>
+                    <div className="bg-surface-2 border border-line p-2 rounded-lg shrink-0 mt-0.5">{row.icon}</div>
                     <div>
-                      <p className="text-[10px] text-[#999] uppercase tracking-wider mb-0.5">{row.label}</p>
-                      <p className="text-sm font-medium text-[#0a0a0a] break-all">{row.value || "-"}</p>
+                      <p className="text-xs font-medium text-fg-subtle mb-0.5">{row.label}</p>
+                      <p className="text-sm font-medium text-fg break-all">{row.value || "-"}</p>
                     </div>
                   </div>
                 ))}
@@ -454,28 +454,28 @@ export default function AccountPage() {
         </div>
 
         {/* ── Right: activity ── */}
-        <div className="bg-white border border-[#eaeaea] rounded-xl p-5 h-fit">
+        <div className="card p-5 h-fit">
           <div className="flex items-center gap-2 mb-4">
-            <Activity className="w-4 h-4 text-[#999]" />
-            <p className="text-sm font-semibold text-[#0a0a0a]">Recent Activity</p>
+            <Activity className="w-4 h-4 text-fg-subtle" />
+            <p className="section-title">Recent Activity</p>
           </div>
           {logs.length === 0 ? (
-            <p className="text-xs text-[#999]">No activity recorded yet.</p>
+            <p className="text-[13px] text-fg-muted">No activity recorded yet.</p>
           ) : (
             <ul className="space-y-4">
               {logs.map((entry, i) => {
                 const style = CAT_COLOR[entry.category] ?? CAT_COLOR.employees;
                 return (
                   <li key={i} className="flex items-start gap-2.5">
-                    <span className={`shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full mt-0.5 ${style.bg} ${style.text}`}>
+                    <span className={`badge shrink-0 mt-0.5 ${style.bg} ${style.text}`}>
                       {entry.category}
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-[#0a0a0a] leading-5">{entry.action}</p>
+                      <p className="text-xs font-medium text-fg leading-5">{entry.action}</p>
                       {entry.detail && (
-                        <p className="text-[11px] text-[#666] leading-4 wrap-break-word">{entry.detail}</p>
+                        <p className="text-[11px] text-fg-muted leading-4 wrap-break-word">{entry.detail}</p>
                       )}
-                      <p className="text-[10px] text-[#bbb] mt-0.5">
+                      <p className="text-[11px] text-fg-subtle mt-0.5">
                         {new Date(entry.timestamp).toLocaleString()}
                       </p>
                     </div>

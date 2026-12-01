@@ -31,7 +31,7 @@ interface Account {
 }
 type Filter = "all" | "access" | "none";
 
-const input = "w-full text-sm bg-surface border border-line rounded-lg px-3 h-9 text-fg placeholder:text-fg-subtle outline-none focus:border-fg transition-colors";
+const input = "input";
 
 export default function AccountsPage() {
   const { authUser } = useAuth();
@@ -101,22 +101,22 @@ export default function AccountsPage() {
         title="Accounts"
         subtitle="Every RingLogix customer is here. Give one access and their people get their own portal: their numbers, texts, calls and team, and nobody else's."
         actions={
-          <button onClick={reload} className="flex items-center gap-2 border border-line bg-surface text-sm font-medium text-fg px-3.5 h-9 rounded-lg hover:bg-surface-3 transition-colors">
-            <RefreshCw className="w-4 h-4" /> Refresh
+          <button onClick={reload} className="btn btn-secondary">
+            <RefreshCw /> Refresh
           </button>
         }
       />
 
       {error && <p className="mb-5 text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
         <StatCard label="Customers" value={total} icon={Building2} tone="bg-tint-indigo text-ink-indigo" loading={!accounts} />
         <StatCard label="With access" value={withAccess} icon={CheckCircle2} tone="bg-tint-green text-ink-green" loading={!accounts} />
         <StatCard label="Suspended" value={suspended} icon={PauseCircle} tone="bg-tint-amber text-ink-amber" loading={!accounts} />
         <StatCard label="Customer users" value={people} icon={Users} tone="bg-tint-blue text-ink-blue" loading={!accounts} />
       </div>
 
-      <div className="bg-surface border border-line rounded-xl overflow-hidden">
+      <div className="card overflow-hidden">
         <div className="p-3 border-b border-line flex items-center gap-2 flex-wrap">
           <label className="relative block flex-1 min-w-48 max-w-sm">
             <Search className="w-4 h-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2" />
@@ -127,7 +127,7 @@ export default function AccountsPage() {
               <button
                 key={k}
                 onClick={() => setFilter(k)}
-                className={`text-xs font-medium px-2.5 h-7 rounded-md transition-colors ${filter === k ? "bg-surface text-fg shadow-sm" : "text-fg-muted hover:text-fg"}`}
+                className={`text-[13px] font-medium px-2.5 h-7 rounded-md transition-colors ${filter === k ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg"}`}
               >
                 {label}
               </button>
@@ -135,7 +135,7 @@ export default function AccountsPage() {
           </span>
         </div>
         {accounts && shown.length === 0 && (
-          <p className="px-4 py-10 text-center text-sm text-fg-subtle">
+          <p className="px-4 py-10 text-center text-sm text-fg-muted">
             {search ? "Nothing matches." : "No customers here."}
           </p>
         )}
@@ -143,15 +143,15 @@ export default function AccountsPage() {
           {shown.map((a) => {
             const current = authUser?.account?.id === a.id;
             return (
-              <li key={a.id} className="flex items-center gap-3 px-4 py-3 flex-wrap sm:flex-nowrap">
-                <span className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-semibold shrink-0 ${colourFor(a.name)}`}>{initialsFor(a.name)}</span>
+              <li key={a.id} className="flex items-center gap-3 px-4 py-3 flex-wrap sm:flex-nowrap hover:bg-surface-2 transition-colors">
+                <span className={`w-9 h-9 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0 ${colourFor(a.name)}`}>{initialsFor(a.name)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-fg truncate">{a.name}</span>
-                    {a.isHome && <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-3 text-fg-muted">Atlantis</span>}
-                    {!a.isHome && a.users === 0 && <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-3 text-fg-subtle">No access</span>}
-                    {a.status === "suspended" && <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-tint-amber text-ink-amber">Suspended</span>}
-                    {current && <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-tint-blue text-ink-blue">Viewing</span>}
+                    {a.isHome && <span className="badge badge-blue">Atlantis</span>}
+                    {!a.isHome && a.users === 0 && <span className="badge badge-neutral">No access</span>}
+                    {a.status === "suspended" && <span className="badge badge-amber">Suspended</span>}
+                    {current && <span className="badge badge-blue">Viewing</span>}
                   </span>
                   <span className="block text-xs text-fg-subtle tabular-nums">Domain {a.domain} · {a.users} {a.users === 1 ? "user" : "users"}</span>
                 </span>
@@ -159,27 +159,27 @@ export default function AccountsPage() {
                   {!current && (
                     <button
                       onClick={() => switchAccount(a.isHome ? null : a.id)}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium border border-line rounded-lg px-2.5 h-8 text-fg hover:bg-surface-3"
+                      className="btn btn-sm btn-secondary"
                       data-tip={a.isHome ? "Back to Atlantis" : "See the portal exactly as they do"}
                     >
-                      <Eye className="w-3.5 h-3.5" /> {a.isHome ? "Back to Atlantis" : "View as"}
+                      <Eye /> {a.isHome ? "Back to Atlantis" : "View as"}
                     </button>
                   )}
                   {!a.isHome && (
                     <>
                       {a.users === 0 ? (
-                        <button onClick={() => setInviteFor(a)} className="inline-flex items-center gap-1.5 text-xs font-medium bg-fg text-surface rounded-lg px-2.5 h-8 hover:opacity-90">
-                          <UserPlus className="w-3.5 h-3.5" /> Give access
+                        <button onClick={() => setInviteFor(a)} className="btn btn-sm btn-primary">
+                          <UserPlus /> Give access
                         </button>
                       ) : (
-                        <button onClick={() => setInviteFor(a)} className="inline-flex items-center gap-1.5 text-xs font-medium border border-line rounded-lg px-2.5 h-8 text-fg hover:bg-surface-3">
-                          <UserPlus className="w-3.5 h-3.5" /> Add admin
+                        <button onClick={() => setInviteFor(a)} className="btn btn-sm btn-secondary">
+                          <UserPlus /> Add admin
                         </button>
                       )}
                       {(a.users > 0 || a.status === "suspended") && <button
                         disabled={busy === a.id}
                         onClick={() => setStatus(a, a.status === "active" ? "suspend" : "resume")}
-                        className={`text-xs font-medium rounded-lg px-2.5 h-8 disabled:opacity-50 ${a.status === "active" ? "text-ink-amber hover:bg-tint-amber" : "text-ink-green hover:bg-tint-green"}`}
+                        className={`btn btn-sm btn-ghost ${a.status === "active" ? "text-ink-amber hover:text-ink-amber hover:bg-tint-amber" : "text-ink-green hover:text-ink-green hover:bg-tint-green"}`}
                       >
                         {a.status === "active" ? "Suspend" : "Resume"}
                       </button>}
@@ -231,9 +231,9 @@ function InviteDrawer({ account, onClose, onDone }: { account: Account | null; o
       subtitle={account.name}
       footer={
         <div className="flex items-center justify-end gap-2">
-          <button onClick={onClose} className="text-sm font-medium text-fg-muted px-3 h-9 rounded-lg hover:bg-surface-3">Cancel</button>
-          <button onClick={invite} disabled={saving || !name.trim() || !email.trim()} className="flex items-center gap-2 bg-fg text-surface text-sm font-medium px-4 h-9 rounded-lg hover:opacity-90 disabled:opacity-50">
-            {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />} Send invite
+          <button onClick={onClose} className="btn btn-secondary">Cancel</button>
+          <button onClick={invite} disabled={saving || !name.trim() || !email.trim()} className="btn btn-primary">
+            {saving ? <RefreshCw className="animate-spin" /> : <UserPlus />} Send invite
           </button>
         </div>
       }
@@ -241,14 +241,14 @@ function InviteDrawer({ account, onClose, onDone }: { account: Account | null; o
       <div className="space-y-4">
         {error && <p className="text-xs rounded-lg px-3 py-2 bg-tint-rose text-ink-rose">{error}</p>}
         <label className="block">
-          <span className="block text-[12px] font-medium text-fg-muted mb-1.5">Name</span>
+          <span className="field-label">Name</span>
           <input className={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Smith" />
         </label>
         <label className="block">
-          <span className="block text-[12px] font-medium text-fg-muted mb-1.5">Email</span>
+          <span className="field-label">Email</span>
           <input className={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jane@company.com" />
         </label>
-        <div className="rounded-xl bg-surface-2 border border-line px-4 py-3 text-xs text-fg-muted leading-relaxed">
+        <div className="rounded-lg bg-surface-2 border border-line px-4 py-3 text-xs text-fg-muted leading-relaxed">
           They get an email to set a password, or can sign in with Microsoft or Google using this address. As the
           account&apos;s administrator they see only {account.name}&apos;s phone system, and decide which pages each of
           their own people can open.

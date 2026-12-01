@@ -14,16 +14,16 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <div className="min-h-screen bg-[#fafafa] flex items-center justify-center px-4">
+    <div className="min-h-screen bg-canvas flex items-center justify-center px-4">
       <div className="text-center max-w-sm">
-        <div className="w-12 h-12 rounded-xl bg-[#0a0a0a] flex items-center justify-center mx-auto mb-6">
-          <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
-            <path d="M8 2L14 13H2L8 2Z" fill="white" fillOpacity="0.9" />
+        <div className="brand-mark w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-6">
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none">
+            <path d="M8 2L14 13H2L8 2Z" fill="currentColor" />
           </svg>
         </div>
-        <p className="text-[80px] font-semibold text-[#eaeaea] leading-none mb-4">500</p>
-        <h1 className="text-xl font-semibold text-[#0a0a0a] mb-2">Something went wrong</h1>
-        <p className="text-sm text-[#666] mb-6">
+        <p className="text-[80px] font-semibold tracking-tight text-fg-faint leading-none mb-4">500</p>
+        <h1 className="text-xl font-semibold text-fg mb-2">Something went wrong</h1>
+        <p className="text-sm text-fg-muted mb-6">
           An unexpected error occurred. Reload the page, or go back to the dashboard.
         </p>
 
@@ -32,16 +32,16 @@ export default function GlobalError({
             shows 500" is all anyone can say about it. The digest is what
             matches a client error to its server-side log entry. */}
         {error.message && (
-          <p className="text-left text-[11px] font-mono text-[#946c00] bg-[#fefce8] border border-[#f7e6a8] rounded-lg px-3 py-2 mb-6 break-words">
+          <p className="text-left text-[11px] font-mono text-ink-amber bg-tint-amber border border-ink-amber/30 rounded-lg px-3 py-2 mb-6 break-words">
             {error.message}
-            {error.digest && <span className="block text-[#bbb] mt-1">digest {error.digest}</span>}
+            {error.digest && <span className="block text-fg-faint mt-1">digest {error.digest}</span>}
           </p>
         )}
 
         <div className="flex items-center justify-center gap-3 flex-wrap">
           <button
             onClick={reset}
-            className="border border-[#eaeaea] bg-white text-sm font-medium text-[#444] px-4 py-2.5 rounded-lg hover:bg-[#fafafa] transition-colors"
+            className="btn btn-secondary"
           >
             Try again
           </button>
@@ -51,7 +51,7 @@ export default function GlobalError({
               deploy holds chunks that no longer match the server. */}
           <button
             onClick={() => window.location.reload()}
-            className="border border-[#eaeaea] bg-white text-sm font-medium text-[#444] px-4 py-2.5 rounded-lg hover:bg-[#fafafa] transition-colors"
+            className="btn btn-secondary"
           >
             Reload
           </button>
@@ -61,7 +61,7 @@ export default function GlobalError({
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
             href="/"
-            className="bg-[#0a0a0a] text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:bg-[#333] transition-colors"
+            className="btn btn-primary"
           >
             Back to dashboard
           </a>

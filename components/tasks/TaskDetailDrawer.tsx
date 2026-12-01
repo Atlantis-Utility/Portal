@@ -25,9 +25,9 @@ const PLATFORM_CONFIG: Record<string, { label: string; color: string; letter: st
 };
 
 const PRIORITY_STYLES = {
-  high:   { dot: "bg-[#ef4444]", text: "text-[#ef4444]", label: "High" },
-  medium: { dot: "bg-[#f59e0b]", text: "text-[#f59e0b]", label: "Medium" },
-  low:    { dot: "bg-[#22c55e]", text: "text-[#22c55e]", label: "Low" },
+  high:   { dot: "bg-ink-rose", text: "text-ink-rose", label: "High" },
+  medium: { dot: "bg-ink-amber", text: "text-ink-amber", label: "Medium" },
+  low:    { dot: "bg-ink-green", text: "text-ink-green", label: "Low" },
 };
 
 const COLUMN_LABELS: Record<KanbanColumn, string> = {
@@ -215,14 +215,14 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
           <>
             <button
               onClick={() => setEditing(false)}
-              className="border border-[#eaeaea] bg-white text-sm font-medium text-[#444] px-4 py-2 rounded-lg hover:bg-[#fafafa] transition-colors"
+              className="btn btn-secondary"
             >
               Cancel
             </button>
             <button
               onClick={handleSave}
               disabled={saving || !form.title.trim()}
-              className="bg-[#0a0a0a] text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-[#333] disabled:opacity-50 transition-colors"
+              className="btn btn-primary"
             >
               {saving ? "Saving…" : "Save Changes"}
             </button>
@@ -231,7 +231,7 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
       >
         <div className="space-y-4">
           {saveError && (
-            <div className="bg-[#fff5f5] border border-[#fecaca] text-[#dc2626] text-sm px-4 py-3 rounded-lg">
+            <div className="bg-tint-rose border border-ink-rose/30 text-ink-rose text-sm px-4 py-3 rounded-xl">
               {saveError}
             </div>
           )}
@@ -281,27 +281,27 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-medium text-[#444]">
+              <span className="text-[13px] font-medium text-fg">
                 Due Date
-                {!form.dueDateTbd && <span className="text-[#f31260] ml-0.5">*</span>}
+                {!form.dueDateTbd && <span className="text-ink-rose ml-0.5">*</span>}
               </span>
               <button
                 type="button"
                 onClick={() => setF("dueDateTbd", !form.dueDateTbd)}
-                className="flex items-center gap-1.5 text-[10px] text-[#999] hover:text-[#555] transition-colors select-none"
+                className="flex items-center gap-1.5 text-xs text-fg-subtle hover:text-fg-muted transition-colors select-none"
               >
                 <div className={`w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors ${
                   form.dueDateTbd
-                    ? "bg-[#0a0a0a] border-[#0a0a0a]"
-                    : "border-[#d4d4d4] hover:border-[#999]"
+                    ? "bg-fg border-fg"
+                    : "border-line-strong hover:border-fg-subtle"
                 }`}>
-                  {form.dueDateTbd && <Check className="w-2.5 h-2.5 text-white" />}
+                  {form.dueDateTbd && <Check className="w-2.5 h-2.5 text-surface" />}
                 </div>
                 To be decided
               </button>
             </div>
             {form.dueDateTbd ? (
-              <div className="flex items-center h-9 px-3 rounded-lg border border-dashed border-[#e0e0e0] bg-[#fafafa] text-sm text-[#bbb]">
+              <div className="flex items-center h-9 px-3 rounded-lg border border-dashed border-line-strong bg-surface-2 text-sm text-fg-subtle">
                 Will be set later
               </div>
             ) : (
@@ -361,11 +361,11 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
             <TagPicker value={form.tagsStr.split(",").map((t) => t.trim()).filter(Boolean)} onChange={(t) => setF("tagsStr", t.join(","))} />
           </FormField>
 
-          <div className="border-t border-[#f7f7f7] pt-4">
-            <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-3">
+          <div className="border-t border-line pt-4">
+            <p className="text-xs font-medium text-fg-subtle mb-3">
               Assign To
               {form.assignees.length > 0 && (
-                <span className="ml-2 normal-case font-normal text-[#0070f3]">
+                <span className="ml-2 font-normal text-brand">
                   {form.assignees.length} selected
                 </span>
               )}
@@ -382,22 +382,22 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
                   onClick={() => toggleAssignee(emp.name)}
                   className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg border text-left transition-colors ${
                     selected
-                      ? "border-[#0070f3] bg-[#e8f2ff]"
-                      : "border-[#eaeaea] hover:border-[#ccc] hover:bg-[#fafafa]"
+                      ? "border-brand bg-brand-tint"
+                      : "border-line hover:border-line-strong hover:bg-surface-2"
                   }`}
                 >
                   <div
                     className={`w-7 h-7 rounded-full ${
-                      selected ? "bg-[#0070f3]" : colors.bg
+                      selected ? "bg-brand" : colors.bg
                     } ${selected ? "text-white" : colors.text} flex items-center justify-center shrink-0`}
                   >
-                    <span className="text-[10px] font-semibold">{getInitials(emp.name)}</span>
+                    <span className="text-[11px] font-semibold">{getInitials(emp.name)}</span>
                   </div>
                   <div className="min-w-0">
-                    <p className={`text-xs font-medium truncate ${selected ? "text-[#0070f3]" : "text-[#0a0a0a]"}`}>
+                    <p className={`text-xs font-medium truncate ${selected ? "text-brand" : "text-fg"}`}>
                       {emp.name}
                     </p>
-                    <p className="text-[10px] text-[#999] truncate">{emp.department}</p>
+                    <p className="text-[11px] text-fg-subtle truncate">{emp.department}</p>
                   </div>
                 </button>
               );
@@ -420,24 +420,24 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
           card.projectId ? (
             <Link
               href={`/projects/${card.projectId}`}
-              className="flex items-center gap-1.5 bg-[#0a0a0a] text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-[#333] transition-colors"
+              className="btn btn-primary"
             >
-              <FolderKanban className="w-3.5 h-3.5" /> View Project
+              <FolderKanban /> View Project
             </Link>
           ) : null
         ) : confirmDelete ? (
           <>
-            <span className="text-xs text-[#666] mr-auto">This cannot be undone.</span>
+            <span className="text-xs text-fg-muted mr-auto">This cannot be undone.</span>
             <button
               onClick={() => setConfirmDelete(false)}
-              className="border border-[#eaeaea] bg-white text-sm font-medium text-[#444] px-4 py-2 rounded-lg hover:bg-[#fafafa] transition-colors"
+              className="btn btn-secondary"
             >
               Cancel
             </button>
             <button
               onClick={handleDelete}
               disabled={saving}
-              className="bg-[#ef4444] text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-[#dc2626] disabled:opacity-50 transition-colors"
+              className="btn btn-danger"
             >
               {saving ? "Deleting…" : "Delete"}
             </button>
@@ -446,15 +446,15 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
           <>
             <button
               onClick={() => setConfirmDelete(true)}
-              className="flex items-center gap-1.5 border border-[#eaeaea] bg-white text-sm font-medium text-[#666] px-4 py-2 rounded-lg hover:bg-[#fef2f2] hover:text-[#ef4444] hover:border-[#fecaca] transition-colors mr-auto"
+              className="btn btn-danger-ghost mr-auto"
             >
-              <Trash2 className="w-3.5 h-3.5" /> Delete
+              <Trash2 /> Delete
             </button>
             <button
               onClick={() => setEditing(true)}
-              className="flex items-center gap-1.5 bg-[#0a0a0a] text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-[#333] transition-colors"
+              className="btn btn-primary"
             >
-              <Pencil className="w-3.5 h-3.5" /> Edit
+              <Pencil /> Edit
             </button>
           </>
         )
@@ -463,27 +463,27 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
       <div className="space-y-5">
         {/* Status badges */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span className={`text-[10px] font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full ${
-            card.type === "meeting" ? "bg-[#eff6ff] text-[#2563eb]" :
-            card.type === "project" ? "bg-[#f0fdf4] text-[#16a34a]" :
-            "bg-[#f5f5f5] text-[#666]"
+          <span className={`badge capitalize ${
+            card.type === "meeting" ? "badge-blue" :
+            card.type === "project" ? "badge-green" :
+            "badge-neutral"
           }`}>
             {card.type}
           </span>
-          <span className="text-[10px] font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full bg-[#f5f5f5] text-[#666]">
+          <span className="badge badge-neutral">
             {COLUMN_LABELS[card.column]}
           </span>
           <div className="flex items-center gap-1.5">
             <span className={`w-2 h-2 rounded-full shrink-0 ${priorityStyle.dot}`} />
-            <span className={`text-[11px] font-medium ${priorityStyle.text}`}>{priorityStyle.label} Priority</span>
+            <span className={`text-xs font-medium ${priorityStyle.text}`}>{priorityStyle.label} Priority</span>
           </div>
           {isOverdue && (
-            <span className="flex items-center gap-1 text-[10px] font-semibold text-[#ef4444] bg-[#fef2f2] px-2.5 py-1 rounded-full">
+            <span className="badge badge-rose">
               <AlertCircle className="w-3 h-3" /> Overdue
             </span>
           )}
           {card.column === "done" && (
-            <span className="flex items-center gap-1 text-[10px] font-semibold text-[#16a34a] bg-[#f0fdf4] px-2.5 py-1 rounded-full">
+            <span className="badge badge-green">
               <CheckCircle2 className="w-3 h-3" /> Complete
             </span>
           )}
@@ -492,35 +492,35 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
         {/* Description */}
         {card.description && (
           <div>
-            <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-2">Description</p>
-            <p className="text-sm text-[#444] leading-relaxed whitespace-pre-wrap">{card.description}</p>
+            <p className="text-xs font-medium text-fg-subtle mb-2">Description</p>
+            <p className="text-sm text-fg-muted leading-relaxed whitespace-pre-wrap">{card.description}</p>
           </div>
         )}
 
         {/* Meeting details */}
         {card.type === "meeting" && (
-          <div className="bg-[#fafafa] border border-[#eaeaea] rounded-xl p-4 space-y-2.5">
-            <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest">Meeting Details</p>
+          <div className="bg-surface-2 border border-line rounded-xl p-4 space-y-2.5">
+            <p className="text-xs font-medium text-fg-subtle">Meeting Details</p>
             {card.company && (
-              <div className="flex items-center gap-2 text-sm text-[#444]">
-                <Building2 className="w-3.5 h-3.5 text-[#999] shrink-0" />
+              <div className="flex items-center gap-2 text-sm text-fg-muted">
+                <Building2 className="w-3.5 h-3.5 text-fg-subtle shrink-0" />
                 <span>{card.company}</span>
               </div>
             )}
             {platformCfg && (
               <div className="flex items-center gap-2">
                 <span
-                  className="w-6 h-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold shrink-0"
+                  className="w-6 h-6 rounded-full flex items-center justify-center text-white text-[11px] font-bold shrink-0"
                   style={{ backgroundColor: platformCfg.color }}
                 >
                   {platformCfg.letter === "📍" ? "📍" : platformCfg.letter}
                 </span>
-                <span className="text-sm font-medium text-[#0a0a0a]">{platformCfg.label}</span>
+                <span className="text-sm font-medium text-fg">{platformCfg.label}</span>
               </div>
             )}
             {card.meetingDate && (
-              <div className="flex items-center gap-2 text-sm text-[#444]">
-                <Clock className="w-3.5 h-3.5 text-[#999] shrink-0" />
+              <div className="flex items-center gap-2 text-sm text-fg-muted">
+                <Clock className="w-3.5 h-3.5 text-fg-subtle shrink-0" />
                 <span>
                   {fmtDate(card.meetingDate)}
                   {card.meetingTime && ` at ${fmtTime(card.meetingTime)}`}
@@ -533,7 +533,7 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
                 href={card.meetingUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0070f3] hover:underline"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline"
               >
                 <Video className="w-3.5 h-3.5" /> Join Meeting <ExternalLink className="w-3 h-3" />
               </a>
@@ -544,28 +544,28 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
         {/* Project progress */}
         {card.type === "project" && card.progress !== undefined && (
           <div>
-            <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-2">Progress</p>
+            <p className="text-xs font-medium text-fg-subtle mb-2">Progress</p>
             <div className="flex items-center gap-3">
-              <div className="flex-1 h-2 bg-[#f1f1f1] rounded-full overflow-hidden">
+              <div className="flex-1 h-2 bg-surface-3 rounded-full overflow-hidden">
                 <div
-                  className={`h-full rounded-full ${card.column === "done" ? "bg-[#22c55e]" : "bg-[#0070f3]"}`}
+                  className={`h-full rounded-full ${card.column === "done" ? "bg-ink-green" : "bg-brand"}`}
                   style={{ width: `${card.progress}%` }}
                 />
               </div>
-              <span className="text-sm font-semibold text-[#0a0a0a] tabular-nums">{card.progress}%</span>
+              <span className="text-sm font-semibold text-fg tabular-nums">{card.progress}%</span>
             </div>
           </div>
         )}
 
         {/* Due date */}
         <div>
-          <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-2">Due Date</p>
+          <p className="text-xs font-medium text-fg-subtle mb-2">Due Date</p>
           {card.dueDateTbd ? (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium bg-[#f5f5f5] text-[#888] px-2.5 py-1 rounded-full">
+            <span className="badge badge-neutral">
               To be decided
             </span>
           ) : (
-            <div className={`flex items-center gap-2 text-sm ${isOverdue ? "text-[#ef4444] font-medium" : "text-[#444]"}`}>
+            <div className={`flex items-center gap-2 text-sm ${isOverdue ? "text-ink-rose font-medium" : "text-fg-muted"}`}>
               <Clock className="w-3.5 h-3.5 shrink-0" />
               {card.dueDate ? fmtDate(card.dueDate) : "No due date set"}
               {isOverdue && " · Overdue"}
@@ -576,30 +576,30 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
         {card.conversation && (
           <a
             href={`/messages?session=${encodeURIComponent(card.conversation.sessionId)}`}
-            className="flex items-center justify-between gap-3 rounded-xl border border-line bg-tint-blue px-4 py-3 hover:opacity-90"
+            className="flex items-center justify-between gap-3 rounded-xl border border-ink-blue/20 bg-tint-blue px-4 py-3 hover:border-ink-blue/40 transition-colors"
           >
             <span className="min-w-0">
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-blue">From a conversation</span>
+              <span className="block text-xs font-medium text-ink-blue">From a conversation</span>
               <span className="block text-sm text-fg truncate">{card.conversation.name}{card.conversation.number ? ` · ${card.conversation.number}` : ""}</span>
-              <span className="block text-[11px] text-fg-muted">Its tags follow the conversation&apos;s.</span>
+              <span className="block text-xs text-fg-muted">Its tags follow the conversation&apos;s.</span>
             </span>
-            <span className="text-xs font-semibold text-ink-blue shrink-0">Open conversation →</span>
+            <span className="text-xs font-medium text-ink-blue shrink-0">Open conversation →</span>
           </a>
         )}
 
         {/* Tags */}
         {card.tags.length > 0 && (
           <div>
-            <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-2">Tags</p>
+            <p className="text-xs font-medium text-fg-subtle mb-2">Tags</p>
             <TagChips tags={card.tags} max={20} />
           </div>
         )}
 
         {/* Assignees */}
         <div>
-          <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-2">Assigned To</p>
+          <p className="text-xs font-medium text-fg-subtle mb-2">Assigned To</p>
           {card.assignees.length === 0 ? (
-            <p className="text-sm text-[#bbb]">Unassigned</p>
+            <p className="text-sm text-fg-subtle">Unassigned</p>
           ) : (
             <div className="space-y-2">
               {card.assignees.map((name) => {
@@ -607,9 +607,9 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
                 return (
                   <div key={name} className="flex items-center gap-2.5">
                     <div className={`w-7 h-7 rounded-full ${colors.bg} ${colors.text} flex items-center justify-center shrink-0`}>
-                      <span className="text-[10px] font-semibold">{getInitials(name)}</span>
+                      <span className="text-[11px] font-semibold">{getInitials(name)}</span>
                     </div>
-                    <span className="text-sm text-[#0a0a0a] font-medium">{name}</span>
+                    <span className="text-sm text-fg font-medium">{name}</span>
                   </div>
                 );
               })}

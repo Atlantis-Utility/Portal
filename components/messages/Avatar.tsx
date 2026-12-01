@@ -37,12 +37,12 @@ export function initialsFor(name: string): string {
  * alone by the theme and read on both.
  */
 const PALETTE = [
-  "bg-[#eff6ff] text-[#0070f3]",
-  "bg-[#f0fdf4] text-[#15803d]",
-  "bg-[#f3e8ff] text-[#7c3aed]",
-  "bg-[#fff7e6] text-[#92400e]",
-  "bg-[#ecfeff] text-[#0070f3]",
-  "bg-[#fef2f2] text-[#b91c1c]",
+  "bg-tint-blue text-brand",
+  "bg-tint-green text-ink-green",
+  "bg-tint-violet text-ink-violet",
+  "bg-tint-amber text-ink-amber",
+  "bg-tint-cyan text-ink-cyan",
+  "bg-tint-rose text-ink-rose",
 ];
 
 /**
@@ -52,7 +52,7 @@ const PALETTE = [
  */
 export function colourFor(name: string): string {
   const key = (name ?? "").trim().toLowerCase();
-  if (!key) return "bg-[#f5f5f5] text-[#666]";
+  if (!key) return "bg-surface-3 text-fg-muted";
   let hash = 0;
   for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
   return PALETTE[hash % PALETTE.length];
@@ -72,7 +72,7 @@ export default function Avatar({
     size === "sm" ? "w-6 h-6 text-[9px]"
     : size === "lg" ? "w-12 h-12 text-base"
     : "w-8 h-8 text-[11px]";
-  const colours = tone === "mono" ? "bg-[#f5f5f5] text-[#666]" : colourFor(name);
+  const colours = tone === "mono" ? "bg-surface-3 text-fg-muted" : colourFor(name);
   return (
     <span
       data-tip={name || undefined}

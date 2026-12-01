@@ -154,13 +154,13 @@ export default function AddTaskDrawer({ open, onClose, onAdd, defaultColumn, ini
         <>
           <button
             onClick={handleClose}
-            className="border border-[#eaeaea] bg-white text-sm font-medium text-[#444] px-4 py-2 rounded-lg hover:bg-[#fafafa] transition-colors"
+            className="btn btn-secondary"
           >
             Cancel
           </button>
           <button
             onClick={handleSubmit}
-            className="bg-[#0a0a0a] text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-[#333] transition-colors"
+            className="btn btn-primary"
           >
             Create Task
           </button>
@@ -168,7 +168,7 @@ export default function AddTaskDrawer({ open, onClose, onAdd, defaultColumn, ini
       }
     >
       <div className="space-y-4">
-        <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest">Task Details</p>
+        <p className="text-xs font-medium text-fg-subtle">Task Details</p>
 
         <FormField label="Title" required error={errors.title}>
           <input
@@ -218,44 +218,44 @@ export default function AddTaskDrawer({ open, onClose, onAdd, defaultColumn, ini
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-medium text-[#444]">
+            <span className="text-[13px] font-medium text-fg">
               Due Date
-              {!form.dueDateTbd && <span className="text-[#f31260] ml-0.5">*</span>}
+              {!form.dueDateTbd && <span className="text-ink-rose ml-0.5">*</span>}
             </span>
             <button
               type="button"
               onClick={() => set("dueDateTbd", !form.dueDateTbd)}
-              className="flex items-center gap-1.5 text-[10px] text-[#999] hover:text-[#555] transition-colors select-none"
+              className="flex items-center gap-1.5 text-xs text-fg-subtle hover:text-fg-muted transition-colors select-none"
             >
               <div
                 className={`w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors ${
-                  form.dueDateTbd ? "bg-[#0a0a0a] border-[#0a0a0a]" : "border-[#d4d4d4] hover:border-[#999]"
+                  form.dueDateTbd ? "bg-fg border-fg" : "border-line-strong hover:border-fg-subtle"
                 }`}
               >
-                {form.dueDateTbd && <Check className="w-2.5 h-2.5 text-white" />}
+                {form.dueDateTbd && <Check className="w-2.5 h-2.5 text-surface" />}
               </div>
               To be decided
             </button>
           </div>
           {form.dueDateTbd ? (
-            <div className="flex items-center h-9 px-3 rounded-lg border border-dashed border-[#e0e0e0] bg-[#fafafa] text-sm text-[#bbb]">
+            <div className="flex items-center h-9 px-3 rounded-lg border border-dashed border-line-strong bg-surface-2 text-sm text-fg-subtle">
               Will be set later
             </div>
           ) : (
             <DateTimePicker dateOnly value={form.dueDate} onChange={(v) => set("dueDate", v)} />
           )}
-          {errors.dueDate && <p className="mt-1 text-[11px] text-[#f31260]">{errors.dueDate}</p>}
+          {errors.dueDate && <p className="mt-1.5 text-xs text-ink-rose">{errors.dueDate}</p>}
         </div>
 
         <FormField label="Tags" hint="The same tags as Messages, so they filter together">
           <TagPicker value={form.tags.split(",").map((t) => t.trim()).filter(Boolean)} onChange={(t) => set("tags", t.join(","))} />
         </FormField>
 
-        <div className="border-t border-[#f7f7f7] pt-4">
-          <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-3">
+        <div className="border-t border-line pt-4">
+          <p className="text-xs font-medium text-fg-subtle mb-3">
             Assign To
             {form.assignees.length > 0 && (
-              <span className="ml-2 normal-case font-normal text-[#0070f3]">{form.assignees.length} selected</span>
+              <span className="ml-2 font-normal text-brand">{form.assignees.length} selected</span>
             )}
           </p>
         </div>
@@ -270,21 +270,21 @@ export default function AddTaskDrawer({ open, onClose, onAdd, defaultColumn, ini
                 type="button"
                 onClick={() => toggleAssignee(emp.name)}
                 className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg border text-left transition-colors ${
-                  selected ? "border-[#0070f3] bg-[#e8f2ff]" : "border-[#eaeaea] hover:border-[#ccc] hover:bg-[#fafafa]"
+                  selected ? "border-brand bg-brand-tint" : "border-line hover:border-line-strong hover:bg-surface-2"
                 }`}
               >
                 <div
-                  className={`w-7 h-7 rounded-full ${selected ? "bg-[#0070f3]" : colors.bg} ${
+                  className={`w-7 h-7 rounded-full ${selected ? "bg-brand" : colors.bg} ${
                     selected ? "text-white" : colors.text
                   } flex items-center justify-center shrink-0`}
                 >
-                  <span className="text-[10px] font-semibold">{getInitials(emp.name)}</span>
+                  <span className="text-[11px] font-semibold">{getInitials(emp.name)}</span>
                 </div>
                 <div className="min-w-0">
-                  <p className={`text-xs font-medium truncate ${selected ? "text-[#0070f3]" : "text-[#0a0a0a]"}`}>
+                  <p className={`text-xs font-medium truncate ${selected ? "text-brand" : "text-fg"}`}>
                     {emp.name}
                   </p>
-                  <p className="text-[10px] text-[#999] truncate">{emp.department}</p>
+                  <p className="text-[11px] text-fg-subtle truncate">{emp.department}</p>
                 </div>
               </button>
             );

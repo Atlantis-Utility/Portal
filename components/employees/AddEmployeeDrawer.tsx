@@ -171,14 +171,14 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
         <>
           <button
             onClick={handleClose}
-            className="border border-[#eaeaea] bg-white text-sm font-medium text-[#444] px-4 py-2 rounded-lg hover:bg-[#fafafa] transition-colors"
+            className="btn btn-secondary"
           >
             Cancel
           </button>
           <button
             onClick={handleSubmit}
             disabled={saving}
-            className="bg-[#0a0a0a] text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-[#333] transition-colors disabled:opacity-50"
+            className="btn btn-primary"
           >
             {saving ? "Saving..." : invite ? "Add and invite" : "Add User"}
           </button>
@@ -188,12 +188,12 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
       <div className="space-y-4">
         <div ref={errorRef} />
         {saveError && (
-          <div className="bg-[#fff5f5] border border-[#fecaca] text-[#dc2626] text-sm px-4 py-3 rounded-lg">
+          <div className="bg-tint-rose border border-ink-rose/30 text-ink-rose text-sm px-4 py-3 rounded-lg">
             {saveError}
           </div>
         )}
 
-        <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-3">Basic Information</p>
+        <p className="text-xs font-medium text-fg-subtle mb-3">Basic Information</p>
 
         <FormField label="Full Name" required error={errors.name}>
           <input
@@ -224,8 +224,8 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
           </FormField>
         </div>
 
-        <div className="border-t border-[#f7f7f7] pt-4">
-          <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-3">Role</p>
+        <div className="border-t border-line pt-4">
+          <p className="text-xs font-medium text-fg-subtle mb-3">Role</p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -275,8 +275,8 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
           </FormField>
         </div>
 
-        <div className="border-t border-[#f7f7f7] pt-4">
-          <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-3">Location</p>
+        <div className="border-t border-line pt-4">
+          <p className="text-xs font-medium text-fg-subtle mb-3">Location</p>
         </div>
 
         <FormField label="Location" required error={errors.location}>
@@ -288,8 +288,8 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
           />
         </FormField>
 
-        <div className="border-t border-[#f7f7f7] pt-4">
-          <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-3">Sign-in</p>
+        <div className="border-t border-line pt-4">
+          <p className="text-xs font-medium text-fg-subtle mb-3">Sign-in</p>
           <div className="space-y-2">
             {([
               ["password", "Set a password now", "For anyone outside our Microsoft account. You pass the password on; no email needed."],
@@ -298,14 +298,14 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
             ] as const).map(([value, title, hint]) => (
               <label
                 key={value}
-                className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition-colors ${
-                  signIn === value ? "border-[#0a0a0a] bg-[#fafafa]" : "border-[#eaeaea] hover:border-[#d4d4d4]"
+                className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition-colors ${
+                  signIn === value ? "border-brand bg-brand-tint" : "border-line hover:border-line-strong hover:bg-surface-2"
                 }`}
               >
-                <input type="radio" className="mt-0.5" checked={signIn === value} onChange={() => setSignInChoice(value)} />
+                <input type="radio" className="mt-0.5 accent-brand" checked={signIn === value} onChange={() => setSignInChoice(value)} />
                 <span>
-                  <span className="block text-sm font-medium text-[#0a0a0a]">{title}</span>
-                  <span className="block text-xs text-[#666] mt-0.5">{hint}</span>
+                  <span className="block text-sm font-medium text-fg">{title}</span>
+                  <span className="block text-xs text-fg-muted mt-0.5">{hint}</span>
                 </span>
               </label>
             ))}
@@ -315,7 +315,7 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
               <PasswordFields password={password} onPassword={setPassword} temporary={temporary} onTemporary={setTemporary} />
             </div>
           )}
-          <p className="text-[11px] text-[#999] mt-2">They show as Pending on the Users page until they first sign in.</p>
+          <p className="field-hint">They show as Pending on the Users page until they first sign in.</p>
         </div>
       </div>
     </Drawer>

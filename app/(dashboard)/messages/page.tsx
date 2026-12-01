@@ -100,7 +100,7 @@ function withLinks(text: string) {
         href={href}
         target="_blank"
         rel="noopener noreferrer nofollow"
-        className="underline underline-offset-2 text-[#0070f3] hover:text-[#0060df]"
+        className="underline underline-offset-2 text-brand hover:text-brand"
       >
         {part}
       </a>
@@ -396,16 +396,16 @@ function Thread({
         className="flex-1 overflow-y-auto px-5 py-5 space-y-4 min-h-0"
       >
         {loading && (
-          <div className="py-10 text-center"><RefreshCw className="w-5 h-5 animate-spin text-[#999] mx-auto" /></div>
+          <div className="py-10 text-center"><RefreshCw className="w-5 h-5 animate-spin text-fg-subtle mx-auto" /></div>
         )}
         {error && !loading && (
           <div className="py-10 text-center">
-            <AlertCircle className="w-5 h-5 text-[#f5a524] mx-auto mb-2" />
-            <p className="text-xs text-[#999]">{error}</p>
+            <AlertCircle className="w-5 h-5 text-ink-amber mx-auto mb-2" />
+            <p className="text-xs text-fg-subtle">{error}</p>
           </div>
         )}
         {!loading && !error && messages.length === 0 && (
-          <p className="py-10 text-center text-xs text-[#999]">Nothing in this conversation yet.</p>
+          <p className="py-10 text-center text-sm text-fg-muted">Nothing in this conversation yet.</p>
         )}
 
         {(() => {
@@ -437,8 +437,8 @@ function Thread({
             <Fragment key={m.id}>
             {m.id === newFrom && (
               <div className="flex items-center gap-3 py-1" role="separator" aria-label="New messages">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#0070f3]">New</span>
-                <span className="h-px flex-1 bg-[#0070f3]/30" />
+                <span className="text-xs font-medium text-brand">New</span>
+                <span className="h-px flex-1 bg-brand/30" />
               </div>
             )}
             <div className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
@@ -451,15 +451,15 @@ function Thread({
                 <Avatar name={who} />
                 <div className="max-w-[min(34rem,calc(100%-2.5rem))] min-w-0">
                 {/* Several people write in a group, so say which one. */}
-                {sender && <p className="text-[11px] font-medium text-[#666] mb-1 ml-1">{sender}</p>}
+                {sender && <p className="text-[11px] font-medium text-fg-muted mb-1 ml-1">{sender}</p>}
                 <div
                   // Ours tinted, theirs neutral, both with the text dark
                   // enough to read for a long time. A solid accent bubble
                   // looks striking in a screenshot and tiring in a thread.
-                  className={`rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
+                  className={`rounded-xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
                     mine
-                      ? "bg-[#eff6ff] text-[#0a0a0a] rounded-br-sm"
-                      : "bg-[#f5f5f5] text-[#0a0a0a] rounded-bl-sm"
+                      ? "bg-tint-blue text-fg rounded-br-sm"
+                      : "bg-surface-3 text-fg rounded-bl-sm"
                   }`}
                 >
                   {m.hasMedia && (() => {
@@ -473,7 +473,7 @@ function Thread({
                     // Just sent, and not a picture: there's nothing to open yet.
                     if (!src) {
                       return (
-                        <span className="mb-1.5 flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs bg-white border border-[#eaeaea]">
+                        <span className="mb-1.5 flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs bg-surface border border-line">
                           <Paperclip className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">{m.mediaType || "Attachment"}{m.mediaSize ? ` · ${fileSize(m.mediaSize)}` : ""}</span>
                         </span>
@@ -488,7 +488,7 @@ function Thread({
                           src={src}
                           alt={m.text || "Attachment"}
                           loading="lazy"
-                          className="rounded-lg max-h-72 w-auto bg-[#f5f5f5]"
+                          className="rounded-lg max-h-72 w-auto bg-surface-3"
                         />
                       </a>
                     ) : (
@@ -496,7 +496,7 @@ function Thread({
                         href={src}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mb-1.5 flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs bg-white hover:bg-[#fafafa] border border-[#eaeaea] transition-colors"
+                        className="mb-1.5 flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs bg-surface hover:bg-surface-2 border border-line transition-colors"
                       >
                         <Paperclip className="w-3.5 h-3.5 shrink-0" />
                         <span className="truncate">
@@ -512,7 +512,7 @@ function Thread({
                 </div>
                 </div>
               </div>
-              <p className={`mt-1 text-[10px] text-[#999] ${mine ? "mr-10" : "ml-10"}`}>
+              <p className={`mt-1 text-[11px] text-fg-subtle ${mine ? "mr-10" : "ml-10"}`}>
                 {fullTime(m.at)}
               </p>
             </div>
@@ -525,26 +525,26 @@ function Thread({
       {/* Replies go back into this conversation, to the number already on
           it - the route looks the destination up rather than trusting the
           browser, so nothing here can text a stranger. */}
-      <div className="border-t border-[#eaeaea] p-3 shrink-0">
+      <div className="border-t border-line p-3 shrink-0">
         {attachment && (
-          <div className="mb-2 flex items-center gap-2.5 rounded-xl border border-[#eaeaea] bg-[#fafafa] p-2 w-fit max-w-full">
+          <div className="mb-2 flex items-center gap-2.5 rounded-lg border border-line bg-surface-2 p-2 w-fit max-w-full">
             {attachment.preview ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={attachment.preview} alt="" className="w-12 h-12 rounded-lg object-cover bg-white" />
+              <img src={attachment.preview} alt="" className="w-12 h-12 rounded-lg object-cover bg-surface" />
             ) : (
-              <span className="w-12 h-12 rounded-lg bg-white border border-[#eaeaea] flex items-center justify-center">
-                <Paperclip className="w-4 h-4 text-[#666]" />
+              <span className="w-12 h-12 rounded-lg bg-surface border border-line flex items-center justify-center">
+                <Paperclip className="w-4 h-4 text-fg-muted" />
               </span>
             )}
             <span className="min-w-0">
-              <span className="block text-[13px] text-[#0a0a0a] truncate max-w-56">{attachment.file.name}</span>
-              <span className="block text-[11px] text-[#999]">{fileSize(attachment.file.size)} · sends as MMS</span>
+              <span className="block text-[13px] text-fg truncate max-w-56">{attachment.file.name}</span>
+              <span className="block text-[11px] text-fg-subtle">{fileSize(attachment.file.size)} · sends as MMS</span>
             </span>
             <button
               onClick={clearAttachment}
               disabled={sending}
               data-tip="Remove"
-              className="ml-1 w-7 h-7 flex items-center justify-center rounded-md text-[#666] hover:bg-[#eaeaea] disabled:opacity-40"
+              className="btn btn-ghost btn-sm btn-icon ml-1"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -562,9 +562,9 @@ function Thread({
             onClick={() => picker.current?.click()}
             disabled={sending || preparing}
             data-tip="Attach a picture or file"
-            className="flex items-center justify-center w-10 h-10 border border-[#eaeaea] bg-white text-[#444] rounded-xl hover:bg-[#fafafa] transition-colors disabled:opacity-40"
+            className="btn btn-secondary btn-icon shrink-0"
           >
-            {preparing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}
+            {preparing ? <RefreshCw className="animate-spin" /> : <Paperclip />}
           </button>
           <textarea
             rows={1}
@@ -582,27 +582,27 @@ function Thread({
               if (pasted) { e.preventDefault(); attach(pasted); }
             }}
             placeholder={attachment ? "Add a message (optional)…" : `Reply to ${them}…`}
-            className="flex-1 resize-none text-sm bg-[#fafafa] border border-[#eaeaea] rounded-xl px-3.5 py-2.5 max-h-32 outline-none focus:border-[#0a0a0a] focus:bg-white transition-colors"
+            className="flex-1 resize-none text-sm text-fg placeholder:text-fg-subtle bg-surface-2 border border-line rounded-lg px-3 py-2 min-h-9 max-h-32 outline-none focus:border-brand focus:bg-input transition-colors"
           />
           {onSchedule && (
             <button
               onClick={() => onSchedule(draft)}
               data-tip="Send later, or on a repeat"
-              className="flex items-center justify-center w-10 h-10 border border-[#eaeaea] bg-white text-[#444] rounded-xl hover:bg-[#fafafa] transition-colors"
+              className="btn btn-secondary btn-icon shrink-0"
             >
-              <CalendarClock className="w-4 h-4" />
+              <CalendarClock />
             </button>
           )}
           <button
             onClick={send}
             disabled={(!draft.trim() && !attachment) || sending || preparing}
             data-tip="Send (Enter)"
-            className="flex items-center justify-center w-10 h-10 bg-[#0070f3] text-white rounded-xl hover:bg-[#0060df] transition-colors disabled:opacity-30"
+            className="btn btn-brand btn-icon shrink-0"
           >
-            {sending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            {sending ? <RefreshCw className="animate-spin" /> : <Send />}
           </button>
         </div>
-        <p className="text-[10px] text-[#bbb] mt-1.5 px-0.5">
+        <p className="text-[11px] text-fg-subtle mt-1.5 px-0.5">
           From extension {conversation.user || "—"}
           {conversation.ourNumber ? ` · ${formatPhone(conversation.ourNumber) || conversation.ourNumber}` : ""}
         </p>
@@ -671,36 +671,36 @@ function SaveContact({
     return (
       <button
         onClick={() => setOpen(true)}
-        className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#d4d4d4] py-1.5 text-[11px] font-medium text-[#666] hover:border-[#0070f3] hover:text-[#0070f3] transition-colors"
+        className="btn btn-secondary btn-sm w-full border-dashed"
       >
-        <UserPlus className="w-3.5 h-3.5" />
+        <UserPlus />
         Save as contact
       </button>
     );
   }
 
-  const field = "w-full text-sm bg-[#fafafa] border border-[#eaeaea] rounded-lg px-2.5 py-1.5 outline-none focus:border-[#0a0a0a] focus:bg-white transition-colors";
+  const field = "input h-8";
   return (
-    <div className="space-y-2 rounded-lg border border-[#eaeaea] p-2.5">
+    <div className="space-y-2 rounded-lg border border-line p-2.5">
       <div className="grid grid-cols-2 gap-2">
         <input className={field} placeholder="First name" value={first} onChange={(e) => setFirst(e.target.value)} autoFocus />
         <input className={field} placeholder="Last name" value={last} onChange={(e) => setLast(e.target.value)} />
       </div>
       <input className={field} placeholder="Company (optional)" value={company} onChange={(e) => setCompany(e.target.value)} />
-      <p className="text-[10px] text-[#bbb]">
+      <p className="text-[11px] text-fg-subtle">
         Saved to the phone system against {formatPhone(conversation.remote) || conversation.remote}.
       </p>
       <div className="flex items-center gap-2">
         <button
           onClick={save}
           disabled={saving}
-          className="flex-1 bg-[#0a0a0a] text-white text-[11px] font-medium rounded-lg py-1.5 hover:bg-[#333] transition-colors disabled:opacity-40"
+          className="btn btn-primary btn-sm flex-1"
         >
           {saving ? "Saving…" : "Save contact"}
         </button>
         <button
           onClick={() => setOpen(false)}
-          className="text-[11px] text-[#999] hover:text-[#444] px-2 transition-colors"
+          className="btn btn-ghost btn-sm"
         >
           Cancel
         </button>
@@ -823,23 +823,23 @@ function NewMessage({
     }
   }
 
-  const field = "w-full text-sm bg-[#fafafa] border border-[#eaeaea] rounded-lg px-3 py-2 outline-none focus:border-[#0070f3] focus:bg-white transition-colors";
+  const field = "input";
   return (
     <div className="h-full min-h-0 flex flex-col">
-      <header className="flex items-center justify-between gap-3 px-5 py-3 border-b border-[#eaeaea] shrink-0">
-        <p className="text-sm font-semibold text-[#0a0a0a]">New message</p>
+      <header className="flex items-center justify-between gap-3 px-5 py-3 border-b border-line shrink-0">
+        <p className="text-sm font-semibold text-fg">New message</p>
         <button
           onClick={onClose}
-          className="flex items-center justify-center w-8 h-8 rounded-lg text-[#666] hover:bg-[#fafafa] transition-colors"
+          className="btn btn-ghost btn-sm btn-icon"
           data-tip="Close"
         >
-          <X className="w-4 h-4" />
+          <X />
         </button>
       </header>
 
       <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-0">
         <div>
-          <label className="block text-[11px] font-medium text-[#666] mb-1.5">To</label>
+          <label className="field-label">To</label>
           <div className="relative">
             <input
               className={field}
@@ -850,18 +850,18 @@ function NewMessage({
               autoFocus
             />
             {showList && matches.length > 0 && (
-              <ul className="absolute z-20 left-0 right-0 mt-1 bg-white border border-[#eaeaea] rounded-lg shadow-lg overflow-hidden max-h-56 overflow-y-auto">
+              <ul className="absolute z-20 left-0 right-0 mt-1 bg-surface border border-line rounded-lg shadow-lg overflow-hidden max-h-56 overflow-y-auto py-1">
                 {matches.map((m) => (
                   <li key={`${m.number}-${m.from}`}>
                     <button
                       type="button"
                       onMouseDown={(e) => { e.preventDefault(); choose(m.number, m.kind); }}
-                      className="w-full text-left px-3 py-2 hover:bg-[#fafafa] transition-colors flex items-center gap-2.5"
+                      className="w-full text-left px-3 py-2 hover:bg-surface-2 transition-colors flex items-center gap-2.5"
                     >
                       <Avatar name={m.label} size="sm" />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm text-[#0a0a0a] truncate">{m.label}</span>
-                        <span className="block text-[11px] text-[#999] tabular-nums">
+                        <span className="block text-sm text-fg truncate">{m.label}</span>
+                        <span className="block text-[11px] text-fg-subtle tabular-nums">
                           {m.kind === "extension" ? `Ext ${m.number}` : formatPhone(m.number) || m.number} · {m.from}
                         </span>
                       </span>
@@ -872,22 +872,22 @@ function NewMessage({
             )}
           </div>
           {to.trim() !== "" && !valid && (
-            <p className="text-[11px] text-[#b91c1c] mt-1">
+            <p className="text-xs text-ink-rose mt-1.5">
               Ten digits each, separated by commas — or one extension for a colleague.
             </p>
           )}
           {valid && asExtension && (
-            <p className="text-[11px] text-[#15803d] mt-1">
+            <p className="text-xs text-ink-green mt-1.5">
               Extension {parsed[0]} · an internal chat, not a text
             </p>
           )}
           {valid && !asExtension && (
-            <p className="text-[11px] text-[#15803d] mt-1">
+            <p className="text-xs text-ink-green mt-1.5">
               {parsed.map((n) => formatPhone(n) || n).join(", ")}
               {isGroup && ` · a group of ${parsed.length}`}
             </p>
           )}
-          <p className="text-[10px] text-[#bbb] mt-1">
+          <p className="field-hint">
             Add more numbers, separated by commas, to start a group. A colleague&apos;s
             extension can only be messaged on its own.
           </p>
@@ -895,8 +895,8 @@ function NewMessage({
 
         {isGroup && !asExtension && (
           <div>
-            <label className="block text-[11px] font-medium text-[#666] mb-1.5">
-              Group name <span className="text-[#bbb] font-normal">optional</span>
+            <label className="field-label">
+              Group name <span className="text-fg-faint font-normal">optional</span>
             </label>
             <input
               className={field}
@@ -905,14 +905,14 @@ function NewMessage({
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
             />
-            <p className="text-[10px] text-[#bbb] mt-1">
+            <p className="field-hint">
               Everyone here sees it, in Teams too. You can change it later.
             </p>
           </div>
         )}
 
         <div className={asExtension ? "hidden" : ""}>
-          <label className="block text-[11px] font-medium text-[#666] mb-1.5">From</label>
+          <label className="field-label">From</label>
           {senders.length > 1 ? (
             <Select
               value={from}
@@ -920,12 +920,12 @@ function NewMessage({
               options={senders.map((sdr) => ({ value: sdr.number, label: formatPhone(sdr.number) || sdr.number }))}
             />
           ) : (
-            <p className="text-sm text-[#0a0a0a]">{formatPhone(from) || from || "—"}</p>
+            <p className="text-sm text-fg">{formatPhone(from) || from || "—"}</p>
           )}
         </div>
 
         <div>
-          <label className="block text-[11px] font-medium text-[#666] mb-1.5">Message</label>
+          <label className="field-label">Message</label>
           <textarea
             className={`${field} resize-none`}
             rows={5}
@@ -938,9 +938,9 @@ function NewMessage({
         <button
           onClick={send}
           disabled={!valid || !text.trim() || sending || (!from && !asExtension)}
-          className="w-full flex items-center justify-center gap-2 bg-[#0070f3] text-white text-sm font-medium rounded-xl py-2.5 hover:bg-[#0060df] transition-colors disabled:opacity-40"
+          className="btn btn-primary w-full"
         >
-          {sending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+          {sending ? <RefreshCw className="animate-spin" /> : <Send />}
           Send
         </button>
       </div>
@@ -999,12 +999,12 @@ function Details({
   return (
     <div className="h-full min-h-0 overflow-y-auto">
       {/* Who this is, before anything about the conversation. */}
-      <div className="px-5 pt-5 pb-4 border-b border-[#f0f0f0]">
+      <div className="px-5 pt-5 pb-4 border-b border-line-soft">
         <div className="flex items-start gap-3">
           <Avatar name={displayName} size="lg" />
           <div className="min-w-0 pt-1 flex-1">
-            <p className="text-[15px] font-semibold text-[#0a0a0a] leading-tight truncate">{displayName}</p>
-            <p className="text-[11px] text-[#999] truncate mt-0.5">
+            <p className="text-[15px] font-semibold text-fg leading-tight truncate">{displayName}</p>
+            <p className="text-[11px] text-fg-subtle truncate mt-0.5">
               {/* When it has a name, say who it actually is underneath. */}
               {conversation.name
                 ? (conversation.isGroup
@@ -1020,18 +1020,18 @@ function Details({
             <CallLink
               number={conversation.remote}
               name={displayName}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#eff6ff] text-[#0070f3] text-[11px] font-semibold py-2 hover:bg-[#e0edff] transition-colors"
+              className="btn btn-brand btn-sm flex-1"
             >
-              <Phone className="w-3.5 h-3.5" /> Call
+              <Phone /> Call
             </CallLink>
           )}
           {customerId && (
             <a
               href={`/customers/${customerId}`}
               data-tip="Open this customer"
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#fafafa] text-[#444] text-[11px] font-semibold py-2 hover:bg-[#f0f0f0] transition-colors"
+              className="btn btn-secondary btn-sm flex-1"
             >
-              <ExternalLink className="w-3.5 h-3.5" /> Customer
+              <ExternalLink /> Customer
             </a>
           )}
         </div>
@@ -1047,8 +1047,8 @@ function Details({
                 const who = contacts[n.slice(-10)]?.name;
                 return (
                   <CallLink key={n} number={n} name={who ?? ""} className="flex flex-col items-end text-right hover:underline">
-                    {who && <span className="text-[#0a0a0a] font-medium">{who}</span>}
-                    <span className={`tabular-nums ${who ? "text-[11px] text-[#999]" : "text-[#0070f3]"}`}>{formatPhone(n) || n}</span>
+                    {who && <span className="text-fg font-medium">{who}</span>}
+                    <span className={`tabular-nums ${who ? "text-[11px] text-fg-subtle" : "text-brand"}`}>{formatPhone(n) || n}</span>
                   </CallLink>
                 );
               })}
@@ -1056,7 +1056,7 @@ function Details({
           </Row>
         ) : conversation.remote ? (
           <Row label="Phone">
-            <CallLink number={conversation.remote} name={displayName} className="text-[#0070f3] hover:underline tabular-nums">
+            <CallLink number={conversation.remote} name={displayName} className="text-brand hover:underline tabular-nums">
               {formatPhone(conversation.remote) || conversation.remote}
             </CallLink>
           </Row>
@@ -1080,8 +1080,8 @@ function Details({
         )}
         <Row label="Status">
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-              conversation.unread ? "bg-[#eff6ff] text-[#0070f3]" : "bg-[#f0fdf4] text-[#15803d]"
+            className={`badge ${
+              conversation.unread ? "badge-blue" : "badge-green"
             }`}
           >
             {conversation.unread ? "Unread" : "Read"}
@@ -1109,10 +1109,10 @@ function Details({
                 key={t.key}
                 onClick={() => toggleTag(t.key)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                  on ? t.className : "bg-white text-[#999] border border-[#eaeaea] hover:border-[#0070f3] hover:text-[#0070f3]"
+                  on ? t.className : "bg-surface text-fg-subtle border border-line hover:border-brand hover:text-brand"
                 }`}
               >
-                <span className={`w-1.5 h-1.5 rounded-full ${on ? t.dot : "bg-[#d4d4d4]"}`} />
+                <span className={`w-1.5 h-1.5 rounded-full ${on ? t.dot : "bg-line-strong"}`} />
                 {t.label}
               </button>
             );
@@ -1129,9 +1129,9 @@ function Details({
       <Section
         title="Notes"
         aside={
-          status === "saving" ? <span className="text-[10px] text-[#999]">saving…</span>
+          status === "saving" ? <span className="text-[11px] text-fg-subtle">saving…</span>
           : status === "saved" ? (
-            <span className="text-[10px] text-[#15803d] flex items-center gap-1">
+            <span className="text-[11px] text-ink-green flex items-center gap-1">
               <Check className="w-3 h-3" /> saved
             </span>
           ) : null
@@ -1143,9 +1143,9 @@ function Details({
           onBlur={commitNotes}
           rows={6}
           placeholder="What this is about, what was promised, who is handling it…"
-          className="w-full resize-none text-sm bg-[#fafafa] border border-[#eaeaea] rounded-xl px-3 py-2.5 outline-none focus:border-[#0070f3] focus:bg-white transition-colors"
+          className="input resize-none"
         />
-        <p className="text-[10px] text-[#bbb] mt-1.5">
+        <p className="field-hint">
           {annotation?.updatedBy
             ? `Saved when you click away. Last noted by ${annotation.updatedBy}.`
             : "Saved when you click away. Everyone here sees it."}
@@ -1164,9 +1164,9 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className="px-5 py-4 border-b border-[#f0f0f0] last:border-0">
+    <div className="px-5 py-4 border-b border-line-soft last:border-0">
       <div className="flex items-center justify-between mb-2.5">
-        <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest">{title}</p>
+        <p className="text-xs font-medium text-fg-subtle">{title}</p>
         {aside}
       </div>
       {children}
@@ -1178,8 +1178,8 @@ function Section({
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-[5px]">
-      <span className="text-[11px] text-[#999] shrink-0">{label}</span>
-      <span className="text-[13px] font-medium text-[#0a0a0a] truncate text-right">{children}</span>
+      <span className="text-[11px] text-fg-subtle shrink-0">{label}</span>
+      <span className="text-[13px] font-medium text-fg truncate text-right">{children}</span>
     </div>
   );
 }
@@ -1465,12 +1465,11 @@ export default function MessagesPage() {
   ];
 
   return (
-    // Exactly the viewport, so the page itself never scrolls: the shell is
-    // 100vh with a 3.5rem bar and 2rem of padding top and bottom.
-    // The viewport exactly, so the page itself never scrolls: the shell
-    // is 100vh with a bar and its own padding. dvh on small screens,
-    // where the browser's own chrome comes and goes as you scroll.
-    <div className="flex flex-col h-[calc(100dvh-13.75rem)] md:h-[calc(100vh-9.75rem)] min-h-125 md:min-h-0">
+    // The viewport exactly, so the page itself never scrolls: the shell is
+    // 100vh with a 3.5rem bar and 1.75rem of padding top and bottom (phones:
+    // a search row too, and 1.5rem). dvh on small screens, where the
+    // browser's own chrome comes and goes as you scroll.
+    <div className="flex flex-col h-[calc(100dvh-11.5rem)] md:h-[calc(100vh-7rem)] min-h-125 md:min-h-0">
       {scheduling && (
         <ScheduledMessages
           conversations={conversations.map((c) => ({
@@ -1484,7 +1483,7 @@ export default function MessagesPage() {
       )}
       <div className="flex items-center justify-between gap-3 mb-3 shrink-0">
         <div className="min-w-0">
-          <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-[#0a0a0a]">Messages</h1>
+          <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-fg">Messages</h1>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {canSchedule && (
@@ -1492,9 +1491,9 @@ export default function MessagesPage() {
               onClick={() => setScheduling({ prefill: null })}
               disabled={state !== "ok"}
               data-tip="Texts set to go out later or on a repeat"
-              className="flex items-center gap-2 border border-[#eaeaea] bg-white text-sm font-medium text-[#0a0a0a] px-3.5 h-9 rounded-lg hover:bg-[#fafafa] transition-colors disabled:opacity-50"
+              className="btn btn-secondary"
             >
-              <CalendarClock className="w-4 h-4" />
+              <CalendarClock />
               <span className="hidden sm:inline">Scheduled</span>
             </button>
           )}
@@ -1502,49 +1501,47 @@ export default function MessagesPage() {
             onClick={reload}
             disabled={state === "loading"}
             data-tip="Fetch the latest conversations"
-            className="flex items-center gap-2 border border-[#eaeaea] bg-white text-sm font-medium text-[#0a0a0a] px-3.5 h-9 rounded-lg hover:bg-[#fafafa] transition-colors disabled:opacity-50"
+            className="btn btn-secondary"
           >
-            <RefreshCw className={`w-4 h-4 ${state === "loading" ? "animate-spin" : ""}`} />
+            <RefreshCw className={state === "loading" ? "animate-spin" : ""} />
             Refresh
           </button>
           <button
             onClick={() => setShowDetails((v) => !v)}
             data-tip={showDetails ? "Hide notes and tags" : "Show notes and tags"}
-            className={`hidden lg:flex items-center justify-center w-9 h-9 rounded-lg border transition-colors ${
-              showDetails
-                ? "border-[#0a0a0a] bg-[#0a0a0a] text-white"
-                : "border-[#eaeaea] bg-white text-[#444] hover:bg-[#fafafa]"
+            className={`btn btn-secondary btn-icon hidden lg:inline-flex ${
+              showDetails ? "bg-surface-3 border-line-strong text-fg" : "text-fg-muted"
             }`}
           >
-            <PanelRight className="w-4 h-4" />
+            <PanelRight />
           </button>
         </div>
       </div>
 
       {state === "loading" && (
-        <div className="bg-white border border-[#eaeaea] rounded-xl p-12 text-center">
-          <RefreshCw className="w-6 h-6 animate-spin text-[#999] mx-auto mb-3" />
-          <p className="text-sm text-[#666]">Reading your conversations…</p>
+        <div className="card p-12 text-center">
+          <RefreshCw className="w-5 h-5 animate-spin text-fg-faint mx-auto mb-3" />
+          <p className="text-sm text-fg-muted">Reading your conversations…</p>
         </div>
       )}
 
       {(state === "unconfigured" || state === "denied" || state === "error") && (
-        <div className="bg-white border border-[#eaeaea] rounded-xl p-12 text-center">
-          <AlertCircle className={`w-6 h-6 mx-auto mb-3 ${state === "error" ? "text-[#f31260]" : "text-[#f5a524]"}`} />
-          <p className="text-sm font-medium text-[#0a0a0a] mb-1">
+        <div className="card p-12 text-center">
+          <AlertCircle className={`w-5 h-5 mx-auto mb-3 ${state === "error" ? "text-ink-rose" : "text-ink-amber"}`} />
+          <p className="text-sm font-medium text-fg mb-1">
             {state === "unconfigured" ? "RingLogix isn't configured"
               : state === "denied" ? "RingLogix won't let us read this"
               : "Couldn't load your messages"}
           </p>
-          <p className="text-xs text-[#999] max-w-md mx-auto">{error}</p>
+          <p className="text-xs text-fg-subtle max-w-md mx-auto">{error}</p>
           {state === "error" && (
-            <button onClick={reload} className="mt-3 text-xs text-[#0070f3] hover:underline">Retry</button>
+            <button onClick={reload} className="btn btn-secondary btn-sm mt-4">Retry</button>
           )}
         </div>
       )}
 
       {state === "ok" && (
-        <div className="flex-1 min-h-0 bg-white border border-[#eaeaea] rounded-xl overflow-hidden">
+        <div className="card flex-1 min-h-0 overflow-hidden">
           <div
             className={`grid h-full min-h-0 grid-cols-1 md:grid-cols-[20rem_1fr] ${
               showDetails && current ? "lg:grid-cols-[20rem_1fr_18rem]" : ""
@@ -1552,21 +1549,21 @@ export default function MessagesPage() {
           >
             {/* ── The list ── */}
             <aside
-              className={`md:border-r border-[#eaeaea] flex-col min-h-0 ${
+              className={`md:border-r border-line flex-col min-h-0 ${
                 pane === "list" ? "flex" : "hidden md:flex"
               }`}
             >
               {/* One row: search, which conversations, start a new one. */}
-              <div className="p-2.5 border-b border-[#eaeaea] shrink-0">
+              <div className="p-2.5 border-b border-line shrink-0">
                 <div className="flex items-center gap-1.5">
                   <div className="relative flex-1 min-w-0">
-                    <Search className="w-3.5 h-3.5 text-[#999] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       placeholder={search.trim() ? "Search" : `Search ${conversations.length}`}
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      className="w-full text-sm bg-[#fafafa] border border-[#eaeaea] rounded-lg pl-8 pr-2 h-8 outline-none focus:border-[#0070f3] focus:bg-white transition-colors"
+                      className="input h-8 pl-8 pr-2"
                     />
                   </div>
                   <div className="w-[6.75rem] shrink-0">
@@ -1580,20 +1577,20 @@ export default function MessagesPage() {
                     onClick={() => { setComposing(true); setPane("thread"); }}
                     disabled={senders.length === 0}
                     data-tip="Text a number we haven't spoken to"
-                    className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#0070f3] text-white hover:bg-[#0060df] transition-colors disabled:opacity-40 shrink-0"
+                    className="btn btn-primary btn-sm btn-icon shrink-0"
                   >
-                    <PenSquare className="w-3.5 h-3.5" />
+                    <PenSquare />
                   </button>
                 </div>
                 {search.trim() && (
-                  <p className="text-[11px] text-[#999] px-1 pt-1.5">{filtered.length} of {conversations.length}</p>
+                  <p className="text-[11px] text-fg-subtle px-1 pt-1.5">{filtered.length} of {conversations.length}</p>
                 )}
               </div>
 
               <div className="flex-1 overflow-y-auto min-h-0">
                 {filtered.length === 0 && (
-                  <div className="p-8 text-center">
-                    <p className="text-xs text-[#999]">
+                  <div className="px-4 py-10 text-center">
+                    <p className="text-sm text-fg-muted">
                       {conversations.length === 0
                         ? "No texts yet."
                         : search.trim()
@@ -1603,7 +1600,7 @@ export default function MessagesPage() {
                     {search.trim() && (
                       <button
                         onClick={() => setSearch("")}
-                        className="mt-2 text-xs text-[#0070f3] hover:underline"
+                        className="btn btn-ghost btn-sm mt-2"
                       >
                         Clear search
                       </button>
@@ -1618,26 +1615,26 @@ export default function MessagesPage() {
                     <button
                       key={c.sessionId}
                       onClick={() => { setSelected(c.sessionId); setPane("thread"); setComposing(false); setRenaming(false); }}
-                      className={`w-full text-left px-3 py-2.5 border-b border-[#f5f5f5] flex gap-2.5 transition-colors ${
-                        active ? "bg-[#fafafa]" : "hover:bg-[#fafafa]"
+                      className={`w-full text-left px-3 py-2.5 border-b border-line-soft flex gap-2.5 transition-colors ${
+                        active ? "bg-surface-3" : "hover:bg-surface-2"
                       }`}
                     >
                       <Avatar name={name} />
                       <span className="min-w-0 flex-1">
-                        <span className={`flex items-center gap-1 text-sm ${c.unread ? "font-semibold text-[#0a0a0a]" : "text-[#444]"}`}>
+                        <span className={`flex items-center gap-1 text-sm ${c.unread ? "font-semibold text-fg" : "text-fg-muted"}`}>
                           <span className="truncate">{name}</span>
                           {restricted.has(c.sessionId) && (
-                            <span data-tip="Only some people can see this" className="shrink-0 text-[#999]"><Lock className="w-3 h-3" /></span>
+                            <span data-tip="Only some people can see this" className="shrink-0 text-fg-subtle"><Lock className="w-3 h-3" /></span>
                           )}
                         </span>
-                        <span className="block text-xs text-[#999] truncate mt-0.5">
+                        <span className="block text-xs text-fg-subtle truncate mt-0.5">
                           {c.theirTurn ? "" : "You: "}
                           {c.lastMessage.replace(/\s+/g, " ") || "(media)"}
                         </span>
                         {tags.length > 0 && (
                           <span className="flex flex-wrap items-center gap-1 mt-1">
                             {tags.map((t) => (
-                              <span key={t.key} className={`rounded px-1.5 py-0.5 text-[9px] font-medium ${t.className}`}>
+                              <span key={t.key} className={`badge ${t.className}`}>
                                 {t.label}
                               </span>
                             ))}
@@ -1648,11 +1645,11 @@ export default function MessagesPage() {
                           every phone shows it, and it leaves the preview
                           a full line rather than sharing one with a dot. */}
                       <span className="flex flex-col items-end gap-1.5 shrink-0 pt-0.5">
-                        <span className="text-[10px] text-[#bbb] whitespace-nowrap">{shortTime(c.lastAt)}</span>
+                        <span className="text-[11px] text-fg-subtle whitespace-nowrap">{shortTime(c.lastAt)}</span>
                         {c.unread && (
                           <span
                             data-tip="Unread"
-                            className="w-2 h-2 rounded-full bg-[#0070f3]"
+                            className="w-2 h-2 rounded-full bg-brand"
                           />
                         )}
                       </span>
@@ -1683,14 +1680,14 @@ export default function MessagesPage() {
                 />
               ) : current ? (
                 <>
-                  <header className="flex items-center justify-between gap-3 px-5 py-3 border-b border-[#eaeaea] shrink-0">
+                  <header className="flex items-center justify-between gap-3 px-5 py-3 border-b border-line shrink-0">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <button
                         onClick={() => { setPane("list"); setMobileDetails(false); }}
                         data-tip="Back to conversations"
-                        className="md:hidden flex items-center justify-center w-8 h-8 -ml-1 rounded-lg text-[#444] hover:bg-[#fafafa] transition-colors shrink-0"
+                        className="btn btn-ghost btn-sm btn-icon md:hidden -ml-1 shrink-0"
                       >
-                        <ChevronLeft className="w-4 h-4" />
+                        <ChevronLeft />
                       </button>
                       <Avatar name={nameFor(current)} />
                       <div className="min-w-0">
@@ -1705,14 +1702,14 @@ export default function MessagesPage() {
                               if (e.key === "Escape") setRenaming(false);
                             }}
                             placeholder={current.isGroup ? "Name this group" : "Name this conversation"}
-                            className="w-full text-sm text-[#0a0a0a] bg-white border border-[#0070f3] rounded-lg px-2.5 py-1.5 outline-none transition-colors"
+                            className="w-full text-sm text-fg placeholder:text-fg-subtle bg-input border border-brand rounded-lg px-2.5 h-8 outline-none ring-3 ring-brand/15"
                           />
                         ) : (
-                          <p className="text-sm font-semibold text-[#0a0a0a] truncate">
+                          <p className="text-sm font-semibold text-fg truncate">
                             {nameFor(current)}
                           </p>
                         )}
-                        <p className={`text-[11px] text-[#999] truncate items-center gap-2 ${renaming ? "hidden" : "flex"}`}>
+                        <p className={`text-[11px] text-fg-subtle truncate items-center gap-2 ${renaming ? "hidden" : "flex"}`}>
                           {current.isGroup && current.remoteNumbers.length > 1
                             ? `Group · ${current.remoteNumbers.length} people`
                             : current.remote
@@ -1729,14 +1726,14 @@ export default function MessagesPage() {
                         <>
                           <button
                             onClick={() => commitName(current)}
-                            className="flex items-center gap-1.5 bg-[#0070f3] text-white text-[11px] font-medium px-2.5 h-8 rounded-lg hover:bg-[#0060df] transition-colors"
+                            className="btn btn-primary btn-sm"
                           >
-                            <Check className="w-3.5 h-3.5" />
+                            <Check />
                             Save
                           </button>
                           <button
                             onClick={() => setRenaming(false)}
-                            className="flex items-center gap-1.5 border border-[#eaeaea] bg-white text-[11px] font-medium text-[#444] px-2.5 h-8 rounded-lg hover:bg-[#fafafa] transition-colors"
+                            className="btn btn-secondary btn-sm"
                           >
                             Cancel
                           </button>
@@ -1744,9 +1741,9 @@ export default function MessagesPage() {
                             <button
                               onClick={() => { setDraftName(""); commitName(current, ""); }}
                               data-tip="Remove the name"
-                              className="flex items-center justify-center w-8 h-8 rounded-lg border border-[#eaeaea] bg-white text-[#b91c1c] hover:bg-[#fef2f2] transition-colors"
+                              className="btn btn-danger-ghost btn-sm btn-icon"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 />
                             </button>
                           )}
                         </>
@@ -1754,9 +1751,9 @@ export default function MessagesPage() {
                         <button
                           onClick={() => { setDraftName(current.name); setRenaming(true); }}
                           data-tip={current.name ? "Rename this conversation" : "Give this conversation a name"}
-                          className="flex items-center justify-center w-8 h-8 rounded-lg border border-[#eaeaea] bg-white text-[#444] hover:bg-[#fafafa] transition-colors"
+                          className="btn btn-secondary btn-sm btn-icon text-fg-muted"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <Pencil />
                         </button>
                       )}
                       {/* Not `hidden`: the attribute sets display:none and
@@ -1766,22 +1763,20 @@ export default function MessagesPage() {
                       <button
                         onClick={() => setRead(current, current.unread)}
                         data-tip={current.unread ? "Mark read, here and in Teams" : "Mark unread, here and in Teams"}
-                        className="flex items-center gap-1.5 border border-[#eaeaea] bg-white text-[11px] font-medium text-[#444] px-2.5 h-8 rounded-lg hover:bg-[#fafafa] transition-colors"
+                        className="btn btn-secondary btn-sm"
                       >
-                        {current.unread ? <MailOpen className="w-3.5 h-3.5" /> : <Mail className="w-3.5 h-3.5" />}
+                        {current.unread ? <MailOpen /> : <Mail />}
                         {current.unread ? "Mark read" : "Mark unread"}
                       </button>
                       )}
                       <button
                         onClick={() => setMobileDetails((v) => !v)}
                         data-tip={mobileDetails ? "Back to the conversation" : "Notes and tags"}
-                        className={`lg:hidden flex items-center justify-center w-8 h-8 border rounded-lg transition-colors ${
-                          mobileDetails
-                            ? "border-[#0a0a0a] bg-[#0a0a0a] text-white"
-                            : "border-[#eaeaea] bg-white text-[#444] hover:bg-[#fafafa]"
+                        className={`btn btn-secondary btn-sm btn-icon lg:hidden ${
+                          mobileDetails ? "bg-surface-3 border-line-strong text-fg" : "text-fg-muted"
                         }`}
                       >
-                        <TagIcon className="w-3.5 h-3.5" />
+                        <TagIcon />
                       </button>
                     </div>
                   </header>
@@ -1827,8 +1822,8 @@ export default function MessagesPage() {
               ) : (
                 <div className="h-full flex items-center justify-center">
                   <div className="text-center">
-                    <MessageSquare className="w-6 h-6 text-[#ccc] mx-auto mb-2" />
-                    <p className="text-xs text-[#999]">Pick a conversation.</p>
+                    <MessageSquare className="w-5 h-5 text-fg-faint mx-auto mb-2" />
+                    <p className="text-sm text-fg-muted">Pick a conversation.</p>
                   </div>
                 </div>
               )}
@@ -1836,7 +1831,7 @@ export default function MessagesPage() {
 
             {/* ── Notes and tags ── */}
             {showDetails && current && (
-              <aside className="hidden lg:block border-l border-[#eaeaea] min-h-0">
+              <aside className="hidden lg:block border-l border-line min-h-0">
                 <Details
                   key={current.sessionId}
                   conversation={current}
@@ -1878,9 +1873,9 @@ function CreateTaskFromConversation({ name, number, sessionId, tags }: { name: s
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-3 w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface py-2 text-[12px] font-semibold text-fg hover:bg-surface-3 transition-colors"
+        className="btn btn-secondary btn-sm mt-3 w-full"
       >
-        <ListPlus className="w-3.5 h-3.5" /> Create task from this conversation
+        <ListPlus /> Create task from this conversation
       </button>
       {open && (
         <AddTaskDrawer

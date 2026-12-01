@@ -34,7 +34,7 @@ const FIELDS = [
 ] as const;
 type FieldKey = (typeof FIELDS)[number][0];
 
-const input = "w-full text-sm bg-surface border border-line rounded-lg px-3 h-9 text-fg placeholder:text-fg-subtle outline-none focus:border-fg transition-colors";
+const input = "input";
 
 export default function ContactDrawer({
   contact, onClose, onSaved, onDelete, canDelete,
@@ -138,9 +138,9 @@ export default function ContactDrawer({
       subtitle={editing ? name : book}
       footer={editing ? (
         <div className="flex items-center justify-end gap-2">
-          <button onClick={() => { setEditing(false); setForm(blank(contact)); setError(""); }} className="text-sm font-medium text-fg-muted px-3 h-9 rounded-lg hover:bg-surface-3">Cancel</button>
-          <button onClick={save} disabled={saving} className="flex items-center gap-2 bg-fg text-surface text-sm font-medium px-4 h-9 rounded-lg hover:opacity-90 disabled:opacity-50">
-            {saving && <RefreshCw className="w-4 h-4 animate-spin" />} Save changes
+          <button onClick={() => { setEditing(false); setForm(blank(contact)); setError(""); }} className="btn btn-secondary">Cancel</button>
+          <button onClick={save} disabled={saving} className="btn btn-primary">
+            {saving && <RefreshCw className="animate-spin" />} Save changes
           </button>
         </div>
       ) : undefined}
@@ -151,7 +151,7 @@ export default function ContactDrawer({
           <div className="grid grid-cols-2 gap-3">
             {FIELDS.map(([k, label]) => (
               <label key={k} className={k === "company" || k === "email" ? "col-span-2" : ""}>
-                <span className="block text-[12px] font-medium text-fg-muted mb-1.5">{label}</span>
+                <span className="field-label">{label}</span>
                 <input
                   className={input}
                   value={form[k]}
@@ -163,19 +163,19 @@ export default function ContactDrawer({
               </label>
             ))}
           </div>
-          <p className="text-[11px] text-fg-subtle">Saved to the {book.toLowerCase()} in RingLogix, so desk phones and the mobile app see it too.</p>
+          <p className="text-xs text-fg-subtle">Saved to the {book.toLowerCase()} in RingLogix, so desk phones and the mobile app see it too.</p>
         </div>
       ) : (
         <div className="space-y-5">
           {/* Who */}
           <div className="flex items-center gap-4">
-            <span className={`w-14 h-14 rounded-2xl flex items-center justify-center text-lg font-semibold shrink-0 ${colourFor(name)}`}>{initialsFor(name)}</span>
+            <span className={`w-14 h-14 rounded-xl flex items-center justify-center text-lg font-semibold shrink-0 ${colourFor(name)}`}>{initialsFor(name)}</span>
             <div className="min-w-0 flex-1">
               <p className="text-lg font-semibold text-fg truncate">{name}</p>
               {contact.company && <p className="text-sm text-fg-muted flex items-center gap-1.5 truncate"><Building2 className="w-3.5 h-3.5 shrink-0" /> {contact.company}</p>}
             </div>
-            <button onClick={() => setEditing(true)} className="shrink-0 inline-flex items-center gap-1.5 text-sm font-medium border border-line rounded-lg px-3 h-9 text-fg hover:bg-surface-3">
-              <Pencil className="w-3.5 h-3.5" /> Edit
+            <button onClick={() => setEditing(true)} className="btn btn-secondary btn-sm shrink-0">
+              <Pencil /> Edit
             </button>
           </div>
 
@@ -185,14 +185,14 @@ export default function ContactDrawer({
             {phones.map(([label, n]) => (
               <div key={label} className="flex items-center gap-3 px-4 py-2.5">
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[11px] text-fg-subtle">{label}</span>
+                  <span className="block text-xs text-fg-subtle">{label}</span>
                   <span className="block text-sm text-fg tabular-nums">{formatPhone(n) || n}</span>
                 </span>
-                <Link href={`/messages?to=${encodeURIComponent((n ?? "").replace(/\D/g, ""))}`} className="w-9 h-9 rounded-full bg-tint-blue text-ink-blue flex items-center justify-center hover:opacity-80" aria-label={`Text ${name}`} title="Text">
-                  <MessageSquare className="w-4 h-4" />
+                <Link href={`/messages?to=${encodeURIComponent((n ?? "").replace(/\D/g, ""))}`} className="btn btn-ghost btn-sm btn-icon" aria-label={`Text ${name}`} title="Text">
+                  <MessageSquare />
                 </Link>
-                <CallLink number={n ?? ""} name={name} tip="Call" className="w-9 h-9 rounded-full bg-tint-green text-ink-green flex items-center justify-center hover:opacity-80">
-                  <Phone className="w-4 h-4" />
+                <CallLink number={n ?? ""} name={name} tip="Call" className="btn btn-ghost btn-sm btn-icon">
+                  <Phone />
                 </CallLink>
               </div>
             ))}
@@ -209,8 +209,8 @@ export default function ContactDrawer({
           {/* Notes */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle flex items-center gap-1.5"><StickyNote className="w-3.5 h-3.5" /> Notes</p>
-              <span className="text-[11px] text-fg-subtle">
+              <p className="text-xs font-medium text-fg-subtle flex items-center gap-1.5"><StickyNote className="w-3.5 h-3.5" /> Notes</p>
+              <span className="text-xs text-fg-subtle">
                 {notesState === "saving" ? "Saving…" : notesState === "saved" ? <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-ink-green" /> Saved</span>
                   : notesMeta.by ? `Last edited by ${notesMeta.by}` : ""}
               </span>
@@ -223,15 +223,15 @@ export default function ContactDrawer({
                 onChange={(e) => setNotes(e.target.value)}
                 rows={6}
                 placeholder="Anything worth remembering: preferences, account details, what was agreed…"
-                className="w-full text-sm bg-surface border border-line rounded-xl px-3 py-2.5 text-fg placeholder:text-fg-subtle outline-none focus:border-fg resize-y leading-relaxed"
+                className="input resize-y"
               />
             )}
-            <p className="text-[11px] text-fg-subtle mt-1">Everyone at Atlantis who can see this contact sees these notes. Saved as you type.</p>
+            <p className="field-hint">Everyone at Atlantis who can see this contact sees these notes. Saved as you type.</p>
           </div>
 
           {canDelete && (
-            <button onClick={() => onDelete(contact)} className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-rose hover:underline">
-              <Trash2 className="w-3.5 h-3.5" /> Delete contact
+            <button onClick={() => onDelete(contact)} className="btn btn-danger-ghost btn-sm">
+              <Trash2 /> Delete contact
             </button>
           )}
         </div>

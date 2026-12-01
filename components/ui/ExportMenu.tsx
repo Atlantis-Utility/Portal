@@ -101,10 +101,10 @@ export default function ExportMenu({
         onClick={() => setOpen((o) => !o)}
         className={
           className ??
-          "flex items-center gap-1.5 border border-[#eaeaea] bg-white text-[13px] font-medium text-[#444] px-3 py-2 rounded-md hover:bg-[#fafafa] transition-colors disabled:opacity-40"
+          "btn btn-secondary"
         }
       >
-        {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+        {busy ? <Loader2 className="animate-spin" /> : <Download />}
         <span className="hidden sm:inline">{label}</span>
       </button>
 
@@ -113,7 +113,7 @@ export default function ExportMenu({
           {/* The layer itself is transparent - every other menu in the app
               brings its own panel, and this one didn't: the list rendered
               straight onto whatever happened to be underneath it. */}
-          <div className="bg-white border border-[#eaeaea] rounded-lg shadow-lg py-1 overflow-hidden">
+          <div className="bg-surface border border-line rounded-xl shadow-lg p-1 overflow-hidden">
           {(Object.keys(LABELS) as ExportFormat[]).map((format) => {
             const Icon = ICONS[format];
             return (
@@ -121,9 +121,9 @@ export default function ExportMenu({
                 key={format}
                 type="button"
                 onClick={() => run(format)}
-                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-[#444] hover:bg-[#fafafa] transition-colors"
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-sm text-left text-fg hover:bg-surface-3 transition-colors"
               >
-                <Icon className="w-3.5 h-3.5 text-[#999] shrink-0" />
+                <Icon className="w-4 h-4 text-fg-subtle shrink-0" />
                 {LABELS[format]}
               </button>
             );

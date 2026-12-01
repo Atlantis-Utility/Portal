@@ -117,8 +117,8 @@ const AudioPlayer = forwardRef<AudioPlayerHandle, {
         {speed}×
       </button>
       {download && (
-        <a href={src} download className="w-8 h-8 rounded-lg flex items-center justify-center text-fg-muted hover:bg-surface-3 hover:text-fg shrink-0" aria-label="Download" title="Download">
-          <Download className="w-4 h-4" />
+        <a href={src} download className="btn btn-ghost btn-sm btn-icon shrink-0" aria-label="Download" title="Download">
+          <Download />
         </a>
       )}
     </div>

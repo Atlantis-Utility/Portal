@@ -36,22 +36,23 @@ export interface NavPage {
 // Deliberately absent: /account, which is the signed-in user's own profile and
 // should never be revocable.
 export const NAV_PAGES: NavPage[] = [
-  { href: "/",           label: "Dashboard", section: "Workspace" },
-  { href: "/messages",   label: "Messages",  section: "Workspace" },
-  { href: "/inbox",      label: "Inbox",     section: "Workspace", impliedBy: "/messages" },
-  { href: "/workflows",  label: "Workflows", section: "Workspace" },
+  { href: "/",           label: "Dashboard", section: "Overview" },
 
-  { href: "/contacts",   label: "Contacts",  section: "People"    },
-  { href: "/employees",  label: "Users", section: "People"    },
+  { href: "/messages",   label: "Messages",  section: "Communications" },
+  { href: "/inbox",      label: "Inbox",     section: "Communications", impliedBy: "/messages" },
+  { href: "/workflows",  label: "Workflows", section: "Communications" },
 
-  { href: "/calendar",   label: "Calendar",  section: "Work"      },
-  { href: "/tasks",      label: "Tasks",     section: "Work"      },
-  { href: "/notes",      label: "Notes",     section: "Work"      },
+  { href: "/contacts",   label: "Contacts",  section: "People" },
+  { href: "/employees",  label: "Users",     section: "People" },
 
-  { href: "/accounts",   label: "Accounts",  section: "Admin", staffOnly: true },
-  { href: "/integrations", label: "Integrations", section: "Admin" },
-  { href: "/logs",       label: "Logs",      section: "Admin"     },
-  { href: "/settings",   label: "Settings",  section: "Admin"     },
+  { href: "/calendar",   label: "Calendar",  section: "Workspace" },
+  { href: "/tasks",      label: "Tasks",     section: "Workspace" },
+  { href: "/notes",      label: "Notes",     section: "Workspace" },
+
+  { href: "/accounts",   label: "Accounts",  section: "Administration", staffOnly: true },
+  { href: "/integrations", label: "Integrations", section: "Administration" },
+  { href: "/logs",       label: "Logs",      section: "Administration" },
+  { href: "/settings",   label: "Settings",  section: "Administration" },
 ];
 
 export const ALL_HREFS = NAV_PAGES.map((p) => p.href);

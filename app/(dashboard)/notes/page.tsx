@@ -33,12 +33,12 @@ type SaveState = "idle" | "saving" | "saved";
 /** Card colours: soft tints the dark theme also darkens. */
 const NOTE_COLORS: Record<string, { card: string; dot: string; label: string }> = {
   default: { card: "bg-surface", dot: "bg-surface-3 border border-line-strong", label: "Plain" },
-  amber: { card: "bg-tint-amber", dot: "bg-[#f5a524]", label: "Yellow" },
-  green: { card: "bg-tint-green", dot: "bg-[#17c964]", label: "Green" },
-  blue: { card: "bg-tint-blue", dot: "bg-[#0070f3]", label: "Blue" },
-  violet: { card: "bg-tint-violet", dot: "bg-[#7c3aed]", label: "Purple" },
-  pink: { card: "bg-tint-pink", dot: "bg-[#ec4899]", label: "Pink" },
-  teal: { card: "bg-tint-teal", dot: "bg-[#14b8a6]", label: "Teal" },
+  amber: { card: "bg-tint-amber", dot: "bg-ink-amber", label: "Yellow" },
+  green: { card: "bg-tint-green", dot: "bg-ink-green", label: "Green" },
+  blue: { card: "bg-tint-blue", dot: "bg-brand", label: "Blue" },
+  violet: { card: "bg-tint-violet", dot: "bg-ink-violet", label: "Purple" },
+  pink: { card: "bg-tint-pink", dot: "bg-ink-pink", label: "Pink" },
+  teal: { card: "bg-tint-teal", dot: "bg-ink-teal", label: "Teal" },
 };
 const colorOf = (n: Note) => NOTE_COLORS[n.color ?? "default"] ?? NOTE_COLORS.default;
 
@@ -60,7 +60,7 @@ function ago(iso: string, now: number): string {
 function Avatar({ name, ring = false }: { name: string; ring?: boolean }) {
   const c = getAvatarColor(name);
   return (
-    <span data-tip={name} className={`w-6 h-6 rounded-full ${c.bg} ${c.text} flex items-center justify-center shrink-0 text-[9px] font-semibold ${ring ? "ring-2 ring-surface" : ""}`}>
+    <span data-tip={name} className={`w-6 h-6 rounded-full ${c.bg} ${c.text} flex items-center justify-center shrink-0 text-[11px] font-semibold ${ring ? "ring-2 ring-surface" : ""}`}>
       {getInitials(name)}
     </span>
   );
@@ -85,7 +85,7 @@ function NoteBody({ body, onToggle, clamp }: { body: string; onToggle?: (line: n
                 checked={done}
                 disabled={!onToggle}
                 onChange={() => onToggle?.(i)}
-                className="mt-0.5 w-3.5 h-3.5 rounded accent-[#0a0a0a] shrink-0"
+                className="mt-0.5 w-3.5 h-3.5 rounded accent-fg shrink-0"
               />
               <span className={done ? "line-through text-fg-subtle" : "text-fg"}>{m[3] || " "}</span>
             </label>
@@ -279,19 +279,19 @@ export default function NotesPage() {
     return (
       <article
         onClick={() => setSelectedId(n.id)}
-        className={`group relative mb-4 break-inside-avoid rounded-2xl border border-line ${colorOf(n).card} p-4 cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5`}
+        className={`group relative mb-4 break-inside-avoid rounded-xl border border-line shadow-xs ${colorOf(n).card} p-4 cursor-pointer transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-sm`}
       >
         {mine && (
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); void save(n.id, { pinned: !n.pinned }); }}
-            className={`absolute top-3 right-3 w-7 h-7 rounded-lg flex items-center justify-center transition-all ${
-              n.pinned ? "text-fg opacity-100" : "text-fg-subtle opacity-0 group-hover:opacity-100 hover:bg-surface-3"
+            className={`btn btn-ghost btn-sm btn-icon absolute top-3 right-3 w-7 h-7 ${
+              n.pinned ? "text-fg opacity-100" : "text-fg-subtle opacity-0 group-hover:opacity-100"
             }`}
             aria-label={n.pinned ? "Unpin" : "Pin"}
             title={n.pinned ? "Unpin" : "Pin to the top"}
           >
-            <Pin className="w-3.5 h-3.5" fill={n.pinned ? "currentColor" : "none"} />
+            <Pin fill={n.pinned ? "currentColor" : "none"} />
           </button>
         )}
         {n.title && <h3 className="text-[15px] font-semibold text-fg pr-8 mb-1.5 break-words">{n.title}</h3>}
@@ -307,7 +307,7 @@ export default function NotesPage() {
           {mine && shared.length > 0 && (
             <span className="flex items-center -space-x-1.5">
               {shared.slice(0, 3).map((e) => <Avatar key={e.id} name={e.name} ring />)}
-              {shared.length > 3 && <span className="text-[10px] text-fg-subtle pl-2.5">+{shared.length - 3}</span>}
+              {shared.length > 3 && <span className="text-[11px] text-fg-subtle pl-2.5">+{shared.length - 3}</span>}
             </span>
           )}
         </div>
@@ -323,15 +323,15 @@ export default function NotesPage() {
         actions={
           <>
             <ExportMenu data={exportData} disabled={visible.length === 0} />
-            <button onClick={createAndOpen} className="flex items-center gap-2 bg-fg text-surface text-sm font-medium px-4 h-9 rounded-lg hover:opacity-90 transition-opacity">
-              <Plus className="w-4 h-4" /> New note
+            <button onClick={createAndOpen} className="btn btn-primary">
+              <Plus /> New note
             </button>
           </>
         }
       />
 
       {error && (
-        <div className="mb-4 flex items-start gap-2.5 px-4 py-3 rounded-xl bg-tint-rose text-ink-rose">
+        <div className="mb-4 flex items-start gap-2.5 px-4 py-3 rounded-xl border border-ink-rose/30 bg-tint-rose text-ink-rose">
           <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
           <p className="text-[13px] flex-1">{error}</p>
           <button onClick={() => setError("")} className="hover:opacity-70 shrink-0" aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button>
@@ -339,7 +339,7 @@ export default function NotesPage() {
       )}
 
       {/* ── Quick capture ── */}
-      <div className={`max-w-2xl mx-auto mb-6 rounded-2xl border border-line ${NOTE_COLORS[capColor].card} shadow-sm transition-shadow ${captureOpen ? "shadow-md" : ""}`}>
+      <div className={`max-w-2xl mx-auto mb-5 rounded-xl border border-line ${NOTE_COLORS[capColor].card} shadow-xs transition-[border-color,box-shadow] ${captureOpen ? "shadow-sm border-line-strong" : ""}`}>
         {captureOpen ? (
           <div className="p-4">
             <input
@@ -370,14 +370,14 @@ export default function NotesPage() {
                   <button key={key} type="button" onClick={() => setCapColor(key)} title={c.label} aria-label={c.label}
                     className={`w-5 h-5 rounded-full ${c.dot} ${capColor === key ? "ring-2 ring-offset-2 ring-fg ring-offset-surface" : ""}`} />
                 ))}
-                <button type="button" onClick={() => setCapBody((b) => `${b}${b && !b.endsWith("\n") ? "\n" : ""}- [ ] `)} className="ml-2 w-7 h-7 rounded-lg flex items-center justify-center text-fg-muted hover:bg-surface-3" title="Add a checklist item" aria-label="Add a checklist item">
-                  <ListChecks className="w-4 h-4" />
+                <button type="button" onClick={() => setCapBody((b) => `${b}${b && !b.endsWith("\n") ? "\n" : ""}- [ ] `)} className="btn btn-ghost btn-sm btn-icon ml-2" title="Add a checklist item" aria-label="Add a checklist item">
+                  <ListChecks />
                 </button>
               </div>
               <div className="flex items-center gap-2">
                 <span className="hidden sm:inline text-[11px] text-fg-subtle">Ctrl+Enter to save</span>
-                <button type="button" onClick={() => { setCapTitle(""); setCapBody(""); setCapColor("default"); setCaptureOpen(false); }} className="text-[13px] text-fg-muted px-2.5 h-8 rounded-lg hover:bg-surface-3">Cancel</button>
-                <button type="button" onClick={() => void capture()} className="text-[13px] font-semibold px-3.5 h-8 rounded-lg bg-fg text-surface hover:opacity-90">Save</button>
+                <button type="button" onClick={() => { setCapTitle(""); setCapBody(""); setCapColor("default"); setCaptureOpen(false); }} className="btn btn-ghost btn-sm">Cancel</button>
+                <button type="button" onClick={() => void capture()} className="btn btn-primary btn-sm">Save</button>
               </div>
             </div>
           </div>
@@ -401,26 +401,26 @@ export default function NotesPage() {
         </div>
         <div className="relative ml-auto w-full sm:w-72">
           <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search notes" className="w-full text-sm bg-surface border border-line rounded-lg pl-8.5 pr-3 h-9 text-fg placeholder:text-fg-subtle outline-none focus:border-fg transition-colors" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search notes" className="input pl-9" />
         </div>
       </div>
 
       {/* ── The board ── */}
       {visible.length === 0 ? (
-        <div className="py-20 text-center">
-          <span className="w-14 h-14 rounded-2xl bg-tint-pink text-ink-pink flex items-center justify-center mx-auto mb-4"><StickyNoteIcon className="w-6 h-6" /></span>
-          <p className="text-sm font-semibold text-fg">{search ? "No notes match" : filter === "mine" ? "No notes yet" : "Nothing shared with you yet"}</p>
+        <div className="py-10 text-center">
+          <span className="flex justify-center mb-3"><StickyNoteIcon className="w-5 h-5 text-fg-faint" /></span>
+          <p className="text-sm text-fg-muted">{search ? "No notes match" : filter === "mine" ? "No notes yet" : "Nothing shared with you yet"}</p>
           <p className="text-xs text-fg-subtle mt-1">{search ? "Try another word." : filter === "mine" ? "Take a note above. Start a line with - [ ] for a checklist." : "Notes teammates share with you show up here."}</p>
         </div>
       ) : (
         <>
           {pinned.length > 0 && (
             <>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle mb-2.5 flex items-center gap-1.5"><Pin className="w-3 h-3" /> Pinned</p>
+              <p className="text-xs font-medium text-fg-subtle mb-2.5 flex items-center gap-1.5"><Pin className="w-3 h-3" /> Pinned</p>
               <div className="columns-1 sm:columns-2 xl:columns-3 2xl:columns-4 gap-4 mb-4">
                 {pinned.map((n) => <Card key={n.id} n={n} />)}
               </div>
-              {others.length > 0 && <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle mb-2.5">Others</p>}
+              {others.length > 0 && <p className="text-xs font-medium text-fg-subtle mb-2.5">Others</p>}
             </>
           )}
           <div className="columns-1 sm:columns-2 xl:columns-3 2xl:columns-4 gap-4">
@@ -432,8 +432,8 @@ export default function NotesPage() {
       {/* ── The editor ── */}
       {selected && (
         <Overlay onDismiss={() => setSelectedId(null)} className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-3 md:p-8">
-          <div className={`w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-line shadow-2xl ${colorOf(selected).card} bg-surface`}>
-            <div className={`flex items-center gap-2 px-5 h-14 border-b border-line shrink-0 rounded-t-2xl ${colorOf(selected).card}`}>
+          <div className={`w-full max-w-2xl max-h-[88vh] flex flex-col rounded-xl border border-line shadow-lg ${colorOf(selected).card} bg-surface`}>
+            <div className={`flex items-center gap-2 px-5 h-14 border-b border-line shrink-0 rounded-t-xl ${colorOf(selected).card}`}>
               <span className="text-xs text-fg-subtle min-w-0 truncate">
                 {isMine ? `Edited ${ago(selected.updatedAt, now)}` : `From ${selected.authorName}`}
               </span>
@@ -445,12 +445,12 @@ export default function NotesPage() {
               <div className="ml-auto flex items-center gap-1 shrink-0">
                 {isMine && (
                   <>
-                    <button type="button" onClick={() => void save(selected.id, { pinned: !selected.pinned })} className="w-8 h-8 rounded-lg flex items-center justify-center text-fg-muted hover:bg-surface-3 hover:text-fg" title={selected.pinned ? "Unpin" : "Pin"} aria-label={selected.pinned ? "Unpin" : "Pin"}>
-                      {selected.pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
+                    <button type="button" onClick={() => void save(selected.id, { pinned: !selected.pinned })} className="btn btn-ghost btn-sm btn-icon" title={selected.pinned ? "Unpin" : "Pin"} aria-label={selected.pinned ? "Unpin" : "Pin"}>
+                      {selected.pinned ? <PinOff /> : <Pin />}
                     </button>
                     <div className="relative">
-                      <button type="button" onClick={() => { setPaletteOpen((v) => !v); setShareOpen(false); }} className="w-8 h-8 rounded-lg flex items-center justify-center text-fg-muted hover:bg-surface-3 hover:text-fg" title="Colour" aria-label="Colour">
-                        <Palette className="w-4 h-4" />
+                      <button type="button" onClick={() => { setPaletteOpen((v) => !v); setShareOpen(false); }} className="btn btn-ghost btn-sm btn-icon" title="Colour" aria-label="Colour">
+                        <Palette />
                       </button>
                       {paletteOpen && (
                         <div className="absolute right-0 top-full mt-2 z-20 flex gap-1.5 bg-surface border border-line rounded-xl shadow-lg p-2">
@@ -463,15 +463,15 @@ export default function NotesPage() {
                       )}
                     </div>
                     <div className="relative">
-                      <button type="button" onClick={() => { setShareOpen((v) => !v); setPaletteOpen(false); }} className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[13px] font-medium text-fg hover:bg-surface-3">
+                      <button type="button" onClick={() => { setShareOpen((v) => !v); setPaletteOpen(false); }} className="btn btn-ghost btn-sm text-fg">
                         {recipients(selected).length > 0
                           ? <span className="flex -space-x-1.5 mr-0.5">{recipients(selected).slice(0, 3).map((e) => <Avatar key={e.id} name={e.name} ring />)}</span>
-                          : <Send className="w-3.5 h-3.5" />}
+                          : <Send />}
                         Share
                       </button>
                       {shareOpen && (
                         <div className="absolute right-0 top-full mt-2 w-64 bg-surface border border-line rounded-xl shadow-lg z-20 p-1.5">
-                          <p className="text-[10px] font-semibold text-fg-subtle uppercase tracking-wider px-2.5 py-2">Share with</p>
+                          <p className="text-xs font-medium text-fg-subtle px-2.5 py-2">Share with</p>
                           <div className="max-h-64 overflow-y-auto space-y-0.5">
                             {teammates.length === 0 ? (
                               <p className="text-xs text-fg-subtle px-2.5 py-3 text-center">No teammates yet</p>
@@ -485,19 +485,19 @@ export default function NotesPage() {
                           </div>
                           {/* Off is a real choice: sharing with someone at the next desk doesn't need an email. */}
                           <label className="flex items-center gap-2 px-2.5 py-2 mt-1 border-t border-line cursor-pointer">
-                            <input type="checkbox" checked={notifyOnShare} onChange={(e) => setNotifyOnShare(e.target.checked)} className="w-3.5 h-3.5 accent-[#0a0a0a]" />
-                            <span className="text-[11px] text-fg-muted">Email them a link</span>
+                            <input type="checkbox" checked={notifyOnShare} onChange={(e) => setNotifyOnShare(e.target.checked)} className="w-3.5 h-3.5 accent-fg" />
+                            <span className="text-xs text-fg-muted">Email them a link</span>
                           </label>
                         </div>
                       )}
                     </div>
-                    <button type="button" onClick={() => setConfirmDelete(true)} className="w-8 h-8 rounded-lg flex items-center justify-center text-fg-muted hover:bg-tint-rose hover:text-ink-rose" title="Delete" aria-label="Delete note">
-                      <Trash2 className="w-4 h-4" />
+                    <button type="button" onClick={() => setConfirmDelete(true)} className="btn btn-ghost btn-sm btn-icon hover:bg-tint-rose hover:text-ink-rose" title="Delete" aria-label="Delete note">
+                      <Trash2 />
                     </button>
                   </>
                 )}
-                <button type="button" onClick={() => setSelectedId(null)} className="w-8 h-8 rounded-lg flex items-center justify-center text-fg-muted hover:bg-surface-3 hover:text-fg" aria-label="Close">
-                  <X className="w-4 h-4" />
+                <button type="button" onClick={() => setSelectedId(null)} className="btn btn-ghost btn-sm btn-icon" aria-label="Close">
+                  <X />
                 </button>
               </div>
             </div>
@@ -526,8 +526,8 @@ export default function NotesPage() {
             </div>
             {isMine && (
               <div className="flex items-center justify-between gap-2 px-5 py-2.5 border-t border-line shrink-0">
-                <button type="button" onClick={addChecklistItem} className="inline-flex items-center gap-1.5 text-xs font-medium text-fg-muted hover:text-fg rounded-lg px-2 py-1.5 hover:bg-surface-3">
-                  <ListChecks className="w-4 h-4" /> Add checklist item
+                <button type="button" onClick={addChecklistItem} className="btn btn-ghost btn-sm">
+                  <ListChecks /> Add checklist item
                 </button>
                 <span className="text-[11px] text-fg-subtle tabular-nums">
                   {draftBody.trim() ? draftBody.trim().split(/\s+/).length : 0} words · saves as you type

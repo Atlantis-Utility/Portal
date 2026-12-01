@@ -21,14 +21,14 @@ const CATEGORY_CONFIG: Record<LogCategory, {
   border: string;
   icon: React.ElementType;
 }> = {
-  auth:      { label: "Auth",      bg: "bg-[#f5f5f5]",   text: "text-[#444]",    border: "border-[#e5e5e5]",   icon: LogIn      },
-  employees: { label: "Users", bg: "bg-[#fafafa]",   text: "text-[#0a0a0a]", border: "border-[#eaeaea]",   icon: Users      },
-  projects:  { label: "Projects",  bg: "bg-[#f0f4ff]",   text: "text-[#3b5bdb]", border: "border-[#c5d2f6]",   icon: FolderKanban },
-  settings:  { label: "Settings",  bg: "bg-[#f5f5f5]",   text: "text-[#666]",    border: "border-[#e0e0e0]",   icon: Settings   },
-  access:    { label: "Access",    bg: "bg-[#fffbeb]",   text: "text-[#b45309]", border: "border-[#fde68a]",   icon: Shield     },
-  network:      { label: "Network",      bg: "bg-[#fef2f2]",   text: "text-[#b91c1c]", border: "border-[#fecaca]",   icon: Wifi       },
-  system:       { label: "System",       bg: "bg-[#f0fdf4]",   text: "text-[#15803d]", border: "border-[#bbf7d0]",   icon: Layers     },
-  notification: { label: "Notification", bg: "bg-[#f5f0ff]",   text: "text-[#7c3aed]", border: "border-[#ddd6fe]",   icon: BellRing   },
+  auth:      { label: "Auth",      bg: "bg-surface-3",   text: "text-fg-muted",    border: "border-line",   icon: LogIn      },
+  employees: { label: "Users", bg: "bg-surface-2",   text: "text-fg", border: "border-line",   icon: Users      },
+  projects:  { label: "Projects",  bg: "bg-tint-blue",   text: "text-ink-indigo", border: "border-ink-indigo/30",   icon: FolderKanban },
+  settings:  { label: "Settings",  bg: "bg-surface-3",   text: "text-fg-muted",    border: "border-line",   icon: Settings   },
+  access:    { label: "Access",    bg: "bg-tint-amber",   text: "text-ink-amber", border: "border-ink-amber/30",   icon: Shield     },
+  network:      { label: "Network",      bg: "bg-tint-rose",   text: "text-ink-rose", border: "border-ink-rose/30",   icon: Wifi       },
+  system:       { label: "System",       bg: "bg-tint-green",   text: "text-ink-green", border: "border-ink-green/30",   icon: Layers     },
+  notification: { label: "Notification", bg: "bg-tint-violet",   text: "text-ink-violet", border: "border-ink-violet/30",   icon: BellRing   },
 };
 
 const ALL_CATEGORIES: LogCategory[] = ["auth", "employees", "projects", "settings", "access", "network", "system"];
@@ -81,8 +81,8 @@ function withinDateFilter(ts: string, filter: DateFilter): boolean {
 function UserAvatar({ name }: { name: string }) {
   const isAdmin = name === "Admin";
   return (
-    <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-[10px] font-bold ${
-      isAdmin ? "bg-[#0a0a0a] text-white" : "bg-[#f1f1f1] text-[#444]"
+    <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-[11px] font-semibold ${
+      isAdmin ? "bg-fg text-surface" : "bg-surface-3 text-fg-muted"
     }`}>
       {getInitials(name)}
     </div>
@@ -99,34 +99,34 @@ function LogRow({ entry }: { entry: ActivityLogEntry }) {
   const { date, time } = fmtTimestamp(entry.timestamp);
 
   return (
-    <tr className="border-b border-[#f8f8f8] last:border-0 hover:bg-[#fafafa] transition-colors">
+    <tr className="hover:bg-surface-2 transition-colors">
       {/* Time */}
       <td className="px-4 py-3.5 w-36 shrink-0">
-        <p className="text-xs font-medium text-[#0a0a0a] tabular-nums">{time}</p>
-        <p className="text-[10px] text-[#bbb] mt-0.5">{date}</p>
-        <p className="text-[10px] text-[#ddd] mt-0.5">{timeAgo(entry.timestamp)}</p>
+        <p className="text-xs font-medium text-fg tabular-nums">{time}</p>
+        <p className="text-[11px] text-fg-subtle mt-0.5">{date}</p>
+        <p className="text-[11px] text-fg-subtle mt-0.5">{timeAgo(entry.timestamp)}</p>
       </td>
 
       {/* User */}
       <td className="px-4 py-3.5 w-36">
         <div className="flex items-center gap-2">
           <UserAvatar name={entry.userName} />
-          <span className="text-xs font-medium text-[#0a0a0a] truncate max-w-24">{entry.userName}</span>
+          <span className="text-xs font-medium text-fg truncate max-w-24">{entry.userName}</span>
         </div>
       </td>
 
       {/* Category */}
       <td className="px-4 py-3.5 w-32">
-        <span className={`inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1 rounded-full border ${cat.bg} ${cat.text} ${cat.border}`}>
-          <CatIcon className="w-2.5 h-2.5 shrink-0" />
+        <span className={`badge border ${cat.bg} ${cat.text} ${cat.border}`}>
+          <CatIcon className="w-3 h-3 shrink-0" />
           {cat.label}
         </span>
       </td>
 
       {/* Action + Detail */}
       <td className="px-4 py-3.5">
-        <p className="text-xs font-semibold text-[#0a0a0a] leading-tight">{entry.action}</p>
-        <p className="text-[11px] text-[#666] mt-0.5 leading-snug">{entry.detail}</p>
+        <p className="text-[13px] font-medium text-fg leading-tight">{entry.action}</p>
+        <p className="text-xs text-fg-muted mt-0.5 leading-snug">{entry.detail}</p>
       </td>
     </tr>
   );
@@ -198,8 +198,8 @@ export default function LogsPage() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-2xl font-semibold text-[#0a0a0a] leading-tight">Activity Log</h1>
-          <p className="text-sm text-[#999] mt-1">
+          <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.015em] text-fg">Activity Log</h1>
+          <p className="text-sm text-fg-muted mt-1">
             {logs.length.toLocaleString()} total entr{logs.length === 1 ? "y" : "ies"}, every change recorded
           </p>
         </div>
@@ -209,14 +209,14 @@ export default function LogsPage() {
             <div className="relative group">
               <button
                 disabled
-                className="flex items-center gap-1.5 border border-[#eaeaea] text-sm font-medium text-[#ccc] px-3 py-2 rounded-lg cursor-not-allowed select-none"
+                className="btn btn-secondary"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Clear logs
+                <Trash2 /> Clear logs
               </button>
-              <div className="absolute right-0 top-full mt-2 w-64 bg-[#0a0a0a] text-white text-xs rounded-lg px-3 py-2.5 opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 leading-relaxed">
-                <div className="absolute right-6 bottom-full w-0 h-0 border-l-[6px] border-r-[6px] border-b-[6px] border-l-transparent border-r-transparent border-b-[#0a0a0a]" />
+              <div className="absolute right-0 top-full mt-2 w-64 bg-fg text-surface text-xs rounded-lg px-3 py-2.5 opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 leading-relaxed">
+                <div className="absolute right-6 bottom-full w-0 h-0 border-l-[6px] border-r-[6px] border-b-[6px] border-l-transparent border-r-transparent border-b-fg" />
                 To clear logs, contact the technical team at{" "}
-                <a className="underline text-[#93c5fd] pointer-events-auto" href="mailto:yash.h@atlantisutility.com">
+                <a className="underline font-medium text-surface pointer-events-auto" href="mailto:yash.h@atlantisutility.com">
                   yash.h@atlantisutility.com
                 </a>
               </div>
@@ -234,17 +234,17 @@ export default function LogsPage() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white border border-[#eaeaea] rounded-xl overflow-hidden mb-5">
-        <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-[#f4f4f4]">
+      <div className="card overflow-hidden mb-5">
+        <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line">
           {/* Search */}
           <div className="relative flex-1 min-w-52">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#bbb]" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-subtle" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search actions, details, or users…"
-              className="w-full pl-8 pr-3 py-2 text-sm border border-[#eaeaea] rounded-lg focus:outline-none focus:border-[#999] transition-colors bg-[#fafafa]"
+              className="input pl-9"
             />
           </div>
 
@@ -258,7 +258,7 @@ export default function LogsPage() {
           </div>
 
           {filtered.length !== logs.length && (
-            <span className="text-xs text-[#999]">
+            <span className="text-xs text-fg-subtle">
               Showing {filtered.length.toLocaleString()} of {logs.length.toLocaleString()}
             </span>
           )}
@@ -266,13 +266,13 @@ export default function LogsPage() {
 
         {/* Category pills */}
         <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-          <Filter className="w-3 h-3 text-[#bbb] shrink-0" />
+          <Filter className="w-3.5 h-3.5 text-fg-subtle shrink-0" />
           <button
             onClick={() => setCatFilter("all")}
             className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${
               catFilter === "all"
-                ? "bg-[#0a0a0a] text-white border-[#0a0a0a]"
-                : "bg-white text-[#666] border-[#eaeaea] hover:border-[#ccc]"
+                ? "bg-fg text-surface border-fg"
+                : "bg-surface text-fg-muted border-line hover:border-line-strong"
             }`}
           >
             All ({logs.length})
@@ -281,11 +281,11 @@ export default function LogsPage() {
             onClick={() => setCatFilter(catFilter === "notifications" ? "all" : "notifications")}
             className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${
               catFilter === "notifications"
-                ? "bg-[#0a0a0a] text-white border-[#0a0a0a]"
-                : "bg-white text-[#999] border-[#eaeaea] hover:border-[#ccc] hover:text-[#444]"
+                ? "bg-fg text-surface border-fg"
+                : "bg-surface text-fg-subtle border-line hover:border-line-strong hover:text-fg-muted"
             }`}
           >
-            <Bell className="w-2.5 h-2.5 shrink-0" />
+            <Bell className="w-3 h-3 shrink-0" />
             Notifications ({notifCount})
           </button>
           {ALL_CATEGORIES.filter((c) => (catCounts[c] ?? 0) > 0).map((cat) => {
@@ -299,10 +299,10 @@ export default function LogsPage() {
                 className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${
                   active
                     ? `${cfg.bg} ${cfg.text} ${cfg.border}`
-                    : "bg-white text-[#999] border-[#eaeaea] hover:border-[#ccc] hover:text-[#444]"
+                    : "bg-surface text-fg-subtle border-line hover:border-line-strong hover:text-fg-muted"
                 }`}
               >
-                <CatIcon className="w-2.5 h-2.5 shrink-0" />
+                <CatIcon className="w-3 h-3 shrink-0" />
                 {cfg.label} ({catCounts[cat] ?? 0})
               </button>
             );
@@ -311,14 +311,14 @@ export default function LogsPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-[#eaeaea] rounded-xl overflow-hidden">
+      <div className="card overflow-hidden">
         {filtered.length === 0 ? (
-          <div className="py-20 text-center">
-            <Layers className="w-8 h-8 text-[#ddd] mx-auto mb-3" />
-            <p className="text-sm font-medium text-[#999]">
+          <div className="py-10 text-center">
+            <Layers className="w-5 h-5 text-fg-faint mx-auto mb-3" />
+            <p className="text-sm text-fg-muted">
               {logs.length === 0 ? "No activity recorded yet" : "No entries match your filters"}
             </p>
-            <p className="text-xs text-[#bbb] mt-1">
+            <p className="text-xs text-fg-subtle mt-1">
               {logs.length === 0
                 ? "Actions like adding users, editing projects, and changing settings will appear here"
                 : "Try adjusting the search or category filter"}
@@ -328,14 +328,14 @@ export default function LogsPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px]">
               <thead>
-                <tr className="border-b border-[#eaeaea] bg-[#fafafa]">
-                  <th className="text-left text-[10px] font-semibold text-[#999] uppercase tracking-wider px-4 py-3 w-36">Time</th>
-                  <th className="text-left text-[10px] font-semibold text-[#999] uppercase tracking-wider px-4 py-3 w-36">User</th>
-                  <th className="text-left text-[10px] font-semibold text-[#999] uppercase tracking-wider px-4 py-3 w-32">Category</th>
-                  <th className="text-left text-[10px] font-semibold text-[#999] uppercase tracking-wider px-4 py-3">Action &amp; Detail</th>
+                <tr className="border-b border-line bg-surface-2">
+                  <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5 w-36">Time</th>
+                  <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5 w-36">User</th>
+                  <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5 w-32">Category</th>
+                  <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">Action &amp; Detail</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-line">
                 {filtered.map((entry) => (
                   <LogRow key={entry.id} entry={entry} />
                 ))}

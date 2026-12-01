@@ -211,12 +211,12 @@ export default function DateTimePicker({
 
   const calendar = (
     <div
-      className={`w-68 bg-white border border-[#eaeaea] rounded-xl shadow-xl shadow-black/8 p-4 ${
+      className={`w-68 bg-surface border border-line rounded-xl shadow-lg p-4 ${
         floating ? "" : "absolute z-50 top-[calc(100%+6px)] left-0"
       }`}
     >
       {quickDates && (
-        <div className="flex items-center gap-1.5 mb-3 pb-3 border-b border-[#f4f4f4]">
+        <div className="flex items-center gap-1.5 mb-3 pb-3 border-b border-line-soft">
           {shortcuts.map((s) => {
             const d = new Date();
             d.setDate(d.getDate() + s.days);
@@ -225,7 +225,7 @@ export default function DateTimePicker({
                 key={s.label}
                 type="button"
                 onClick={() => applyDate(d)}
-                className="flex-1 text-[11px] font-medium text-[#444] bg-[#f5f5f5] rounded-md py-1.5 hover:bg-[#eaeaea] transition-colors"
+                className="flex-1 text-xs font-medium text-fg-muted bg-surface-2 border border-line rounded-lg h-7 hover:bg-surface-3 hover:text-fg transition-colors"
               >
                 {s.label}
               </button>
@@ -239,17 +239,17 @@ export default function DateTimePicker({
         <button
           type="button"
           onClick={prevMonth}
-          className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-[#f5f5f5] transition-colors text-[#666]"
+          className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-surface-3 hover:text-fg transition-colors text-fg-muted"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
-        <p className="text-sm font-semibold text-[#0a0a0a] tracking-tight">
+        <p className="text-sm font-semibold text-fg">
           {MONTH_NAMES[viewMonth]} {viewYear}
         </p>
         <button
           type="button"
           onClick={nextMonth}
-          className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-[#f5f5f5] transition-colors text-[#666]"
+          className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-surface-3 hover:text-fg transition-colors text-fg-muted"
         >
           <ChevronRight className="w-4 h-4" />
         </button>
@@ -258,7 +258,7 @@ export default function DateTimePicker({
       {/* Day-of-week header */}
       <div className="grid grid-cols-7 mb-1">
         {DAY_LABELS.map((d) => (
-          <p key={d} className="text-center text-[10px] font-semibold text-[#bbb] py-0.5 uppercase tracking-wider">
+          <p key={d} className="text-center text-[11px] font-medium text-fg-subtle py-0.5">
             {d}
           </p>
         ))}
@@ -274,12 +274,12 @@ export default function DateTimePicker({
                 onClick={() => selectDay(day)}
                 className={`w-8 h-8 rounded-lg text-xs font-medium transition-colors ${
                   isSelected(day)
-                    ? "bg-[#0a0a0a] text-white"
+                    ? "bg-brand text-white"
                     : isToday(day)
-                      ? "ring-1 ring-[#0a0a0a] text-[#0a0a0a] hover:bg-[#f0f0f0]"
+                      ? "ring-1 ring-brand/40 text-brand font-semibold hover:bg-brand-tint"
                       : isPast(day)
-                        ? "text-[#ccc] hover:bg-[#f5f5f5] cursor-default"
-                        : "text-[#333] hover:bg-[#f5f5f5]"
+                        ? "text-fg-faint hover:bg-surface-3 cursor-default"
+                        : "text-fg-muted hover:bg-surface-3"
                 }`}
               >
                 {day}
@@ -290,7 +290,7 @@ export default function DateTimePicker({
       </div>
 
       {clearable && value && (
-        <div className="mt-2 pt-2 border-t border-[#f4f4f4]">
+        <div className="mt-2 pt-2 border-t border-line-soft">
           <button
             type="button"
             onClick={() => {
@@ -298,7 +298,7 @@ export default function DateTimePicker({
               onChange("");
               setOpen(false);
             }}
-            className="w-full text-[11px] font-medium text-[#999] hover:text-[#f31260] py-1.5 rounded-md hover:bg-[#fef2f2] transition-colors"
+            className="btn btn-danger-ghost btn-sm w-full"
           >
             Clear date
           </button>
@@ -308,24 +308,24 @@ export default function DateTimePicker({
       {/* Time section, hidden in dateOnly mode */}
       {!dateOnly && (
         <>
-          <div className="mt-3 pt-3 border-t border-[#f4f4f4]">
+          <div className="mt-3 pt-3 border-t border-line-soft">
             {/* The time reads as a value until you go to change it. The
                 columns are the same ones TimePicker uses, shown in place
                 rather than as a popover out of a popover. */}
             <button
               type="button"
               onClick={() => setTimeOpen((o) => !o)}
-              className="w-full flex items-center gap-2.5 rounded-lg px-1 py-1 hover:bg-[#fafafa] transition-colors"
+              className="w-full flex items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-surface-3 transition-colors"
             >
               <div className="flex items-center gap-1.5 flex-1">
-                <Clock className="w-3.5 h-3.5 text-[#999] shrink-0" />
-                <span className="text-[10px] font-semibold text-[#999] uppercase tracking-wider">Time</span>
+                <Clock className="w-3.5 h-3.5 text-fg-subtle shrink-0" />
+                <span className="text-xs font-medium text-fg-subtle">Time</span>
               </div>
-              <span className="text-sm font-medium text-[#0a0a0a] bg-[#f5f5f5] rounded-lg px-2.5 py-1">
+              <span className="text-sm font-medium text-fg bg-surface-3 rounded-md px-2.5 py-1">
                 {formatTime12(time) || "Set"}
               </span>
               <ChevronDown
-                className={`w-3.5 h-3.5 text-[#999] transition-transform ${timeOpen ? "rotate-180" : ""}`}
+                className={`w-3.5 h-3.5 text-fg-subtle transition-transform ${timeOpen ? "rotate-180" : ""}`}
               />
             </button>
 
@@ -340,7 +340,7 @@ export default function DateTimePicker({
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="mt-3 w-full text-xs font-semibold bg-[#0a0a0a] text-white py-2 rounded-lg hover:bg-[#333] transition-colors tracking-wide"
+            className="btn btn-primary btn-sm w-full mt-3"
           >
             Confirm
           </button>
@@ -359,13 +359,13 @@ export default function DateTimePicker({
         className={
           isCell
             ? `w-full h-full flex items-center gap-1 px-1 text-[12px] text-left bg-transparent transition-colors focus:outline-none disabled:opacity-60 ${
-                open ? "bg-[#eff6ff]" : "hover:bg-[#f5f5f5]"
+                open ? "bg-tint-blue" : "hover:bg-surface-3"
               }`
-            : "w-full flex items-center gap-2.5 px-3 h-9 text-sm rounded-lg border border-[#eaeaea] bg-white hover:border-[#ccc] transition-colors text-left focus:outline-none focus:ring-2 focus:ring-[#0a0a0a]/10 disabled:opacity-60"
+            : `input flex items-center gap-2.5 text-left ${open ? "border-brand ring-3 ring-brand/15" : "hover:border-line-strong"}`
         }
       >
-        <Calendar className={`${isCell ? "w-3 h-3" : "w-3.5 h-3.5"} text-[#999] shrink-0`} />
-        <span className={value ? "text-[#0a0a0a] flex-1 truncate" : "text-[#bbb] flex-1 truncate"}>
+        <Calendar className={`${isCell ? "w-3 h-3" : "w-3.5 h-3.5"} text-fg-subtle shrink-0`} />
+        <span className={value ? "text-fg flex-1 truncate" : "text-fg-subtle flex-1 truncate"}>
           {value ? formatDisplay(value, dateOnly) : (placeholder ?? defaultPlaceholder)}
         </span>
       </button>

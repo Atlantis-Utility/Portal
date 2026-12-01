@@ -212,46 +212,46 @@ export default function CalendarPage() {
       </div>
 
       {outlookBanner === "connected" && (
-        <div className="shrink-0 mt-4 flex items-center gap-2 bg-[#f0fdf4] border border-[#bbf7d0] text-[#16a34a] text-xs font-medium px-4 py-2.5 rounded-xl">
+        <div className="shrink-0 mt-4 flex items-center gap-2 bg-tint-green border border-ink-green/30 text-ink-green text-xs font-medium px-4 py-2.5 rounded-xl">
           <svg width="14" height="14" viewBox="0 0 18 18" fill="none"><rect x="1" y="1" width="7.5" height="7.5" fill="#F25022"/><rect x="9.5" y="1" width="7.5" height="7.5" fill="#7FBA00"/><rect x="1" y="9.5" width="7.5" height="7.5" fill="#00A4EF"/><rect x="9.5" y="9.5" width="7.5" height="7.5" fill="#FFB900"/></svg>
           Outlook Calendar connected. Your events are now synced.
         </div>
       )}
       {outlookBanner === "error" && (
-        <div className="shrink-0 mt-4 flex items-center gap-2 bg-[#fff0f3] border border-[#fecdd3] text-[#f31260] text-xs font-medium px-4 py-2.5 rounded-xl">
+        <div className="shrink-0 mt-4 flex items-center gap-2 bg-tint-rose border border-ink-rose/30 text-ink-rose text-xs font-medium px-4 py-2.5 rounded-xl">
           Outlook Calendar connection failed. Please try again.
         </div>
       )}
 
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-4 mt-4">
-      <div className="h-115 lg:h-auto lg:flex-1 min-h-0 flex flex-col bg-white border border-[#eaeaea] rounded-xl overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-4 border-b border-[#f4f4f4] shrink-0">
-          <p className="text-sm font-semibold text-[#0a0a0a]">{monthLabel}</p>
+      <div className="h-115 lg:h-auto lg:flex-1 min-h-0 flex flex-col card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-line shrink-0">
+          <p className="section-title">{monthLabel}</p>
           <div className="flex items-center gap-2">
             <button
               onClick={goToday}
-              className="text-xs font-medium text-[#666] hover:text-[#0a0a0a] px-2.5 py-1.5 rounded-lg hover:bg-[#fafafa] transition-colors"
+              className="btn btn-secondary btn-sm"
             >
               Today
             </button>
             <button
               onClick={goPrevMonth}
-              className="p-1.5 rounded-lg border border-[#eaeaea] text-[#666] hover:text-[#0a0a0a] hover:border-[#ccc] transition-colors"
+              className="btn btn-secondary btn-sm btn-icon"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft />
             </button>
             <button
               onClick={goNextMonth}
-              className="p-1.5 rounded-lg border border-[#eaeaea] text-[#666] hover:text-[#0a0a0a] hover:border-[#ccc] transition-colors"
+              className="btn btn-secondary btn-sm btn-icon"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight />
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-7 border-b border-[#f4f4f4] shrink-0">
+        <div className="grid grid-cols-7 border-b border-line shrink-0">
           {WEEKDAYS.map((d) => (
-            <div key={d} className="py-2 text-center text-[10px] font-semibold text-[#999] uppercase tracking-wide">
+            <div key={d} className="py-2 text-center text-xs font-medium text-fg-subtle">
               {d}
             </div>
           ))}
@@ -278,11 +278,11 @@ export default function CalendarPage() {
                 tabIndex={0}
                 onClick={() => setSelectedDate(key)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setSelectedDate(key); }}
-                className={`min-h-0 overflow-hidden flex flex-col cursor-pointer border-b border-r border-[#f4f4f4] px-1.5 py-1 transition-colors ${(i + 1) % 7 === 0 ? "border-r-0" : ""} ${i >= 35 ? "border-b-0" : ""} ${!inMonth ? "bg-[#fafafa]" : isSelected ? "bg-[#f0f7ff]" : "hover:bg-[#fafafa]"}`}
+                className={`min-h-0 overflow-hidden flex flex-col cursor-pointer border-b border-r border-line-soft px-1.5 py-1 transition-colors ${(i + 1) % 7 === 0 ? "border-r-0" : ""} ${i >= 35 ? "border-b-0" : ""} ${!inMonth ? "bg-surface-2" : isSelected ? "bg-brand-tint" : "hover:bg-surface-2"}`}
               >
                 <span
                   className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-medium leading-none shrink-0 ${
-                    isToday ? "bg-[#0a0a0a] text-white" : isSelected ? "ring-2 ring-[#0070f3] text-[#0070f3]" : inMonth ? "text-[#0a0a0a]" : "text-[#bbb]"
+                    isToday ? "bg-brand text-white" : isSelected ? "ring-2 ring-brand text-brand" : inMonth ? "text-fg" : "text-fg-faint"
                   }`}
                 >
                   {d.getDate()}
@@ -298,7 +298,7 @@ export default function CalendarPage() {
                         className={`w-1.5 h-1.5 rounded-full ${item.kind === "meeting" ? "bg-ink-blue" : "bg-ink-indigo"}`}
                       />
                     ))}
-                    {allItems.length > 3 && <span className="text-[8px] text-[#999] leading-none ml-0.5">+{allItems.length - 3}</span>}
+                    {allItems.length > 3 && <span className="text-[11px] text-fg-subtle leading-none ml-0.5">+{allItems.length - 3}</span>}
                   </div>
                 )}
                 <div className="hidden sm:block mt-0.5 space-y-0.5 min-h-0 overflow-hidden">
@@ -307,22 +307,22 @@ export default function CalendarPage() {
                       <button
                         key={item.card.id}
                         onClick={(e) => { e.stopPropagation(); setSelectedCard(item.card); setDetailOpen(true); }}
-                        className="w-full flex items-center px-1.5 py-1 rounded bg-[#e8f2ff] hover:bg-[#d8eaff] transition-colors text-left leading-none"
+                        className="w-full flex items-center px-1.5 py-1 rounded-md bg-tint-blue hover:bg-ink-blue/15 transition-colors text-left leading-none"
                       >
-                        <span className="text-[10px] font-medium text-[#0a0a0a] truncate">{item.card.title}</span>
+                        <span className="text-[11px] font-medium text-ink-blue truncate">{item.card.title}</span>
                       </button>
                     ) : (
                       <button
                         key={item.event.id}
                         onClick={(e) => { e.stopPropagation(); setSelectedOutlookEvent(item.event); setOutlookDetailOpen(true); }}
-                        className="w-full flex items-center px-1.5 py-1 rounded bg-[#eef2ff] hover:bg-[#e0e7ff] transition-colors text-left leading-none"
+                        className="w-full flex items-center px-1.5 py-1 rounded-md bg-tint-indigo hover:bg-ink-indigo/15 transition-colors text-left leading-none"
                       >
-                        <span className="text-[10px] font-medium text-[#4338ca] truncate">{item.event.title}</span>
+                        <span className="text-[11px] font-medium text-ink-indigo truncate">{item.event.title}</span>
                       </button>
                     )
                   )}
                   {overflow > 0 && (
-                    <p className="text-[9px] text-[#999] px-1 leading-none">+{overflow} more</p>
+                    <p className="text-[11px] text-fg-subtle px-1 leading-none">+{overflow} more</p>
                   )}
                 </div>
               </div>
@@ -331,13 +331,13 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      <div className="w-full lg:w-80 shrink-0 flex flex-col max-h-96 lg:max-h-none bg-white border border-[#eaeaea] rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#f4f4f4] shrink-0">
-          <p className="text-sm font-semibold text-[#0a0a0a]">{selectedDateLabel}</p>
+      <div className="w-full lg:w-80 shrink-0 flex flex-col max-h-96 lg:max-h-none card overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-line shrink-0">
+          <p className="section-title">{selectedDateLabel}</p>
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           {selectedMeetings.length === 0 && selectedOutlook.length === 0 ? (
-            <div className="min-h-24 h-full flex items-center justify-center text-sm text-[#999] text-center px-4">
+            <div className="min-h-24 h-full flex items-center justify-center text-sm text-fg-muted text-center px-4 py-10">
               No meetings scheduled this day
             </div>
           ) : (
@@ -352,31 +352,31 @@ export default function CalendarPage() {
                     tabIndex={0}
                     onClick={openDetail}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openDetail(); }}
-                    className="w-full border border-[#eaeaea] rounded-lg px-3 py-2.5 hover:border-[#ccc] transition-colors text-left cursor-pointer"
+                    className="w-full card px-3 py-2.5 hover:border-line-strong hover:shadow-sm transition-[border-color,box-shadow] text-left cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <p className="text-sm font-semibold text-[#0a0a0a] truncate">{m.title}</p>
+                        <p className="text-sm font-semibold text-fg truncate">{m.title}</p>
                       </div>
                       <button
                         onClick={(e) => { e.stopPropagation(); openDetail(); }}
-                        className="flex items-center justify-center shrink-0 w-6 h-6 rounded-md bg-[#0a0a0a] text-white hover:bg-[#333] transition-colors"
+                        className="btn btn-ghost btn-sm btn-icon shrink-0 w-7 h-7"
                         aria-label="Edit"
                       >
-                        <Pencil className="w-3 h-3" />
+                        <Pencil />
                       </button>
                     </div>
                     {m.meetingTime && (
-                      <p className="text-xs text-[#999] mt-1.5">{formatMeetingTimeRange(m.meetingTime, m.duration)}</p>
+                      <p className="text-xs text-fg-subtle mt-1.5">{formatMeetingTimeRange(m.meetingTime, m.duration)}</p>
                     )}
                     <div className="flex items-center gap-1.5 mt-1.5">
-                      <Building2 className="w-3 h-3 text-[#bbb] shrink-0" />
-                      <p className="flex-1 min-w-0 text-xs text-[#666] truncate">{company}</p>
+                      <Building2 className="w-3 h-3 text-fg-faint shrink-0" />
+                      <p className="flex-1 min-w-0 text-xs text-fg-muted truncate">{company}</p>
                     </div>
                     {m.assignees && m.assignees.length > 0 && (
                       <div className="flex items-start gap-1.5 mt-1.5">
-                        <Users className="w-3 h-3 text-[#bbb] shrink-0 mt-0.5" />
-                        <p className="text-xs text-[#666] leading-snug">{m.assignees.join(", ")}</p>
+                        <Users className="w-3 h-3 text-fg-faint shrink-0 mt-0.5" />
+                        <p className="text-xs text-fg-muted leading-snug">{m.assignees.join(", ")}</p>
                       </div>
                     )}
                   </div>
@@ -393,29 +393,29 @@ export default function CalendarPage() {
                     tabIndex={0}
                     onClick={openDetail}
                     onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") openDetail(); }}
-                    className="w-full border border-[#eaeaea] rounded-lg px-3 py-2.5 hover:border-[#ccc] transition-colors text-left cursor-pointer"
+                    className="w-full card px-3 py-2.5 hover:border-line-strong hover:shadow-sm transition-[border-color,box-shadow] text-left cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <p className="text-sm font-semibold text-[#0a0a0a] truncate">{e.title}</p>
+                        <p className="text-sm font-semibold text-fg truncate">{e.title}</p>
                       </div>
                       <button
                         onClick={(ev) => { ev.stopPropagation(); openDetail(); }}
-                        className="flex items-center justify-center shrink-0 w-6 h-6 rounded-md bg-[#0a0a0a] text-white hover:bg-[#333] transition-colors"
+                        className="btn btn-ghost btn-sm btn-icon shrink-0 w-7 h-7"
                         aria-label="Edit"
                       >
-                        <Pencil className="w-3 h-3" />
+                        <Pencil />
                       </button>
                     </div>
-                    <p className="text-xs text-[#999] mt-1.5">{outlookTimeRange(e.start, e.end, e.isAllDay)}</p>
+                    <p className="text-xs text-fg-subtle mt-1.5">{outlookTimeRange(e.start, e.end, e.isAllDay)}</p>
                     <div className="flex items-center gap-1.5 mt-1.5">
-                      <Building2 className="w-3 h-3 text-[#bbb] shrink-0" />
-                      <p className="flex-1 min-w-0 text-xs text-[#666] truncate">{company}</p>
+                      <Building2 className="w-3 h-3 text-fg-faint shrink-0" />
+                      <p className="flex-1 min-w-0 text-xs text-fg-muted truncate">{company}</p>
                     </div>
                     {people.length > 0 && (
                       <div className="flex items-start gap-1.5 mt-1.5">
-                        <Users className="w-3 h-3 text-[#bbb] shrink-0 mt-0.5" />
-                        <p className="text-xs text-[#666] leading-snug">{people.map((p) => p.name || p.email).join(", ")}</p>
+                        <Users className="w-3 h-3 text-fg-faint shrink-0 mt-0.5" />
+                        <p className="text-xs text-fg-muted leading-snug">{people.map((p) => p.name || p.email).join(", ")}</p>
                       </div>
                     )}
                   </div>

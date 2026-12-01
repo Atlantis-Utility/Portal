@@ -21,16 +21,16 @@ import { Plus, Search, RefreshCw, MessageSquare } from "lucide-react";
  * most of that page was the machinery for merging the three.
  */
 const COLUMNS: Array<{ key: KanbanColumn; label: string; tone: string }> = [
-  { key: "backlog", label: "Backlog", tone: "bg-[#f5f5f5] text-[#666]" },
-  { key: "in-progress", label: "In progress", tone: "bg-[#eff6ff] text-[#0070f3]" },
-  { key: "review", label: "Review", tone: "bg-[#fff7e6] text-[#92400e]" },
-  { key: "done", label: "Done", tone: "bg-[#f0fdf4] text-[#15803d]" },
+  { key: "backlog", label: "Backlog", tone: "bg-surface-3 text-fg-muted" },
+  { key: "in-progress", label: "In progress", tone: "bg-tint-blue text-ink-blue" },
+  { key: "review", label: "Review", tone: "bg-tint-amber text-ink-amber" },
+  { key: "done", label: "Done", tone: "bg-tint-green text-ink-green" },
 ];
 
 const PRIORITY: Record<string, string> = {
-  high: "bg-[#fef2f2] text-[#b91c1c]",
-  medium: "bg-[#fff7e6] text-[#92400e]",
-  low: "bg-[#f5f5f5] text-[#666]",
+  high: "bg-tint-rose text-ink-rose",
+  medium: "bg-tint-amber text-ink-amber",
+  low: "bg-surface-3 text-fg-muted",
 };
 
 function dueLabel(card: KanbanCard): { text: string; late: boolean } {
@@ -111,9 +111,9 @@ export default function TasksPage() {
         actions={
           <button
             onClick={() => setAdding("backlog")}
-            className="flex items-center gap-2 bg-[#0a0a0a] text-white text-sm font-medium px-4 h-9 rounded-lg hover:bg-[#333] transition-colors"
+            className="btn btn-primary"
           >
-            <Plus className="w-4 h-4" />
+            <Plus />
             New task
           </button>
         }
@@ -121,20 +121,20 @@ export default function TasksPage() {
 
       <div className="flex flex-wrap items-center gap-2 mb-5">
         <div className="relative flex-1 min-w-56 max-w-sm">
-          <Search className="w-3.5 h-3.5 text-[#999] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search tasks"
-            className="w-full text-sm bg-white border border-[#eaeaea] rounded-lg pl-9 pr-3 h-9 outline-none focus:border-[#0070f3] transition-colors"
+            className="input pl-9"
           />
         </div>
         <button
           onClick={() => setMineOnly((v) => !v)}
-          className={`text-xs font-medium px-3 h-9 rounded-lg border transition-colors ${
+          className={`btn ${
             mineOnly
-              ? "border-[#0070f3] bg-[#eff6ff] text-[#0070f3]"
-              : "border-[#eaeaea] bg-white text-[#444] hover:bg-[#fafafa]"
+              ? "border border-brand bg-brand-tint text-brand"
+              : "btn-secondary"
           }`}
         >
           Only mine
@@ -143,7 +143,7 @@ export default function TasksPage() {
 
       {/* The same tags as Messages: one click shows only those tasks. */}
       <div className="flex items-center gap-1.5 mb-5 -mt-2 overflow-x-auto pb-1">
-        <span className="text-[11px] font-medium text-fg-subtle mr-1 shrink-0">Tags</span>
+        <span className="text-xs font-medium text-fg-subtle mr-1 shrink-0">Tags</span>
         {MESSAGE_TAGS.map((t) => {
           const on = tag === t.key;
           return (
@@ -162,74 +162,74 @@ export default function TasksPage() {
           );
         })}
         {tag && (
-          <button onClick={() => setTag("")} className="shrink-0 text-xs text-fg-subtle hover:text-fg px-2">Clear</button>
+          <button onClick={() => setTag("")} className="btn btn-ghost btn-sm shrink-0">Clear</button>
         )}
       </div>
 
       {loading ? (
-        <div className="bg-white border border-[#eaeaea] rounded-xl p-12 text-center">
-          <RefreshCw className="w-5 h-5 animate-spin text-[#999] mx-auto mb-3" />
-          <p className="text-sm text-[#666]">Loading the board…</p>
+        <div className="card py-10 text-center">
+          <RefreshCw className="w-5 h-5 animate-spin text-fg-subtle mx-auto mb-3" />
+          <p className="text-sm text-fg-muted">Loading the board…</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
           {COLUMNS.map((col) => {
             const inColumn = visible.filter((c) => c.column === col.key);
             return (
-              <section key={col.key} className="bg-white border border-[#eaeaea] rounded-xl flex flex-col min-h-40">
-                <header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#f0f0f0]">
+              <section key={col.key} className="bg-surface-2 border border-line rounded-xl flex flex-col min-h-40">
+                <header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-line">
                   <div className="flex items-center gap-2">
-                    <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${col.tone}`}>
+                    <span className={`badge ${col.tone}`}>
                       {col.label}
                     </span>
-                    <span className="text-[11px] text-[#bbb]">{inColumn.length}</span>
+                    <span className="text-xs text-fg-subtle tabular-nums">{inColumn.length}</span>
                   </div>
                   <button
                     onClick={() => setAdding(col.key)}
                     data-tip={`Add to ${col.label}`}
-                    className="flex items-center justify-center w-6 h-6 rounded-md text-[#bbb] hover:text-[#0070f3] hover:bg-[#fafafa] transition-colors"
+                    className="btn btn-ghost btn-sm btn-icon w-7 h-7"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus />
                   </button>
                 </header>
 
                 <div className="p-2.5 space-y-2">
                   {inColumn.length === 0 && (
-                    <p className="text-[11px] text-[#bbb] text-center py-6">Nothing here.</p>
+                    <p className="text-xs text-fg-subtle text-center py-6">Nothing here.</p>
                   )}
                   {inColumn.map((card) => {
                     const due = dueLabel(card);
                     return (
                       <article
                         key={card.id}
-                        className="rounded-lg border border-[#eaeaea] p-3 hover:border-[#d4d4d4] transition-colors"
+                        className="card p-3 hover:border-line-strong hover:shadow-sm transition-[border-color,box-shadow]"
                       >
                         <button onClick={() => setOpen(card)} className="w-full text-left">
-                          <p className="text-sm font-medium text-[#0a0a0a] leading-snug">{card.title}</p>
+                          <p className="text-sm font-medium text-fg leading-snug">{card.title}</p>
                           {card.description && (
-                            <p className="text-[11px] text-[#999] mt-1 line-clamp-2">{card.description}</p>
+                            <p className="text-xs text-fg-subtle mt-1 line-clamp-2">{card.description}</p>
                           )}
                           {(card.tags ?? []).length > 0 && <div className="mt-2"><TagChips tags={card.tags} /></div>}
                         </button>
 
                         <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-                          <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${PRIORITY[card.priority] ?? PRIORITY.low}`}>
+                          <span className={`badge ${PRIORITY[card.priority] ?? PRIORITY.low}`}>
                             {card.priority}
                           </span>
-                          <span className={`text-[10px] ${due.late ? "text-[#b91c1c] font-medium" : "text-[#999]"}`}>
+                          <span className={`text-[11px] ${due.late ? "text-ink-rose font-medium" : "text-fg-subtle"}`}>
                             {due.text}
                           </span>
                           {card.conversation && (
                             <Link
                               href={`/messages?session=${encodeURIComponent(card.conversation.sessionId)}`}
-                              className="inline-flex items-center gap-1 text-[10px] font-medium text-ink-blue bg-tint-blue rounded px-1.5 py-0.5 hover:opacity-80"
+                              className="badge badge-blue hover:opacity-80"
                               title={`Open the conversation with ${card.conversation.name}`}
                             >
                               <MessageSquare className="w-2.5 h-2.5" /> Conversation
                             </Link>
                           )}
                           {card.assignees.slice(0, 2).map((a) => (
-                            <span key={a} className="text-[10px] text-[#666] bg-[#fafafa] rounded px-1.5 py-0.5">
+                            <span key={a} className="badge badge-neutral">
                               {a}
                             </span>
                           ))}

@@ -14,8 +14,7 @@ export function passwordProblem(password: string): string | null {
   return null;
 }
 
-const input =
-  "w-full text-sm border border-[#eaeaea] rounded-lg px-3 py-2.5 outline-none focus:border-[#0070f3] transition-colors bg-white";
+const input = "input";
 
 /**
  * Sets the signed-in person's own password through app/api/auth/my-password,
@@ -69,13 +68,13 @@ export default function ChangePasswordForm({
   return (
     <form onSubmit={save} className="space-y-3">
       {askCurrent && (
-        <div className="space-y-1.5">
-          <label htmlFor="pw-current" className="text-[11px] font-medium text-[#666]">Current password</label>
+        <div>
+          <label htmlFor="pw-current" className="field-label">Current password</label>
           <input id="pw-current" type={type} autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={input} />
         </div>
       )}
-      <div className="space-y-1.5">
-        <label htmlFor="pw-new" className="text-[11px] font-medium text-[#666]">New password</label>
+      <div>
+        <label htmlFor="pw-new" className="field-label">New password</label>
         <div className="relative">
           <input
             id="pw-new"
@@ -91,21 +90,21 @@ export default function ChangePasswordForm({
             type="button"
             onClick={() => setShow((s) => !s)}
             data-tip={show ? "Hide" : "Show"}
-            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#999] hover:text-[#0a0a0a]"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-fg-subtle hover:text-fg hover:bg-surface-3 transition-colors"
           >
             {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         </div>
       </div>
-      <div className="space-y-1.5">
-        <label htmlFor="pw-confirm" className="text-[11px] font-medium text-[#666]">Type it again</label>
+      <div>
+        <label htmlFor="pw-confirm" className="field-label">Type it again</label>
         <input id="pw-confirm" type={type} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={input} />
       </div>
-      {error && <p className="text-xs text-[#f31260] bg-[#fff0f3] border border-[#fecdd3] rounded-lg px-3 py-2">{error}</p>}
+      {error && <p className="text-xs text-ink-rose bg-tint-rose border border-ink-rose/30 rounded-lg px-3 py-2">{error}</p>}
       <button
         type="submit"
         disabled={busy}
-        className="w-full bg-[#0a0a0a] text-white text-sm font-medium px-4 py-2.5 rounded-lg hover:bg-[#333] transition-colors disabled:opacity-50"
+        className="btn btn-primary w-full"
       >
         {busy ? "Saving…" : submitLabel}
       </button>

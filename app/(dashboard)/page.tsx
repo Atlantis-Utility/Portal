@@ -63,20 +63,18 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="bg-surface border border-line rounded-2xl overflow-hidden flex flex-col h-full">
-      <header className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-line">
+    <section className="card overflow-hidden flex flex-col h-full">
+      <header className="flex items-center justify-between gap-2 pl-5 pr-3 h-13 border-b border-line">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${tone}`}>{icon}</span>
-          <p className="text-sm font-semibold text-fg truncate">{title}</p>
-          {count !== undefined && count > 0 && (
-            <span className="text-[11px] font-semibold tabular-nums px-1.5 rounded-full bg-surface-3 text-fg-muted">{count}</span>
-          )}
+          <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 [&>svg]:w-3.5 [&>svg]:h-3.5 ${tone}`}>{icon}</span>
+          <h2 className="section-title truncate">{title}</h2>
+          {count !== undefined && count > 0 && <span className="badge badge-neutral tabular-nums">{count}</span>}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           {action}
           {href && (
-            <Link href={href} className="text-xs font-medium text-fg-muted hover:text-fg inline-flex items-center gap-1">
-              View all <ArrowRight className="w-3 h-3" />
+            <Link href={href} className="btn btn-ghost btn-sm">
+              View all <ArrowRight />
             </Link>
           )}
         </div>
@@ -88,9 +86,9 @@ function Panel({
 
 function Empty({ icon: Icon, text }: { icon: typeof Inbox; text: string }) {
   return (
-    <div className="px-5 py-8 text-center">
-      <Icon className="w-5 h-5 text-fg-subtle mx-auto mb-2" />
-      <p className="text-xs text-fg-subtle">{text}</p>
+    <div className="px-5 py-10 text-center">
+      <Icon className="w-5 h-5 text-fg-faint mx-auto mb-2" />
+      <p className="text-sm text-fg-muted">{text}</p>
     </div>
   );
 }
@@ -213,61 +211,58 @@ export default function DashboardPage() {
     !phone && { label: "Notes", value: notes.length, href: "/notes", Icon: StickyNote, tone: "bg-tint-pink text-ink-pink", alert: false },
   ].filter(Boolean) as Array<{ label: string; value: number | string; href?: string; onClick?: () => void; Icon: typeof Inbox; tone: string; alert: boolean }>;
 
+  // The service's everyday actions, the phone first.
   const actions = [
-    canMessages && { label: "New text", Icon: PenSquare, href: "/messages", tone: "text-ink-blue" },
-    phone && { label: "Call", Icon: Phone, onClick: () => phone.setOpen(true), tone: "text-ink-green" },
-    canTasks && { label: "New task", Icon: Plus, onClick: () => setAdding(true), tone: "text-ink-violet" },
-    hasPageAccess("/notes", access) && { label: "New note", Icon: StickyNote, href: "/notes", tone: "text-ink-pink" },
-  ].filter(Boolean) as Array<{ label: string; Icon: typeof Inbox; href?: string; onClick?: () => void; tone: string }>;
+    phone && { label: "Call", Icon: Phone, onClick: () => phone.setOpen(true) },
+    canMessages && { label: "New text", Icon: PenSquare, href: "/messages" },
+    canTasks && { label: "New task", Icon: Plus, onClick: () => setAdding(true) },
+    hasPageAccess("/notes", access) && { label: "New note", Icon: StickyNote, href: "/notes" },
+  ].filter(Boolean) as Array<{ label: string; Icon: typeof Inbox; href?: string; onClick?: () => void }>;
 
   return (
     <div className="max-w-7xl">
       {/* ── Hello, and what today looks like ── */}
-      <div className="relative overflow-hidden rounded-2xl border border-line bg-surface p-6 md:p-7 mb-5">
-        <div className="absolute -right-16 -top-20 w-72 h-72 rounded-full bg-tint-indigo opacity-70 blur-2xl pointer-events-none" aria-hidden />
-        <div className="absolute right-24 -bottom-24 w-56 h-56 rounded-full bg-tint-blue opacity-60 blur-2xl pointer-events-none" aria-hidden />
-        <div className="relative flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
-          <div>
-            <p className="text-xs font-medium text-fg-subtle">
-              {new Date(now).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
-            </p>
-            <h1 className="text-2xl md:text-[28px] font-semibold tracking-tight text-fg mt-1">
-              {greeting(new Date(now).getHours())}{first ? `, ${first}` : ""}
-            </h1>
-            <p className="text-sm text-fg-muted mt-1.5 flex items-center gap-1.5 flex-wrap">
-              {summary.length ? (
-                <>
-                  <Sparkles className="w-3.5 h-3.5 text-ink-indigo shrink-0" />
-                  {summary.join(" · ")}
-                </>
-              ) : (
-                "You're all caught up. Nothing is waiting on you."
-              )}
-            </p>
-          </div>
-          {actions.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {actions.map((a) => {
-                const inner = (
-                  <>
-                    <a.Icon className={`w-4 h-4 ${a.tone}`} />
-                    {a.label}
-                  </>
-                );
-                const cls = "inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-sm font-medium text-fg hover:bg-surface-3 hover:border-line-strong transition-colors";
-                return a.href
-                  ? <Link key={a.label} href={a.href} className={cls}>{inner}</Link>
-                  : <button key={a.label} type="button" onClick={a.onClick} className={cls}>{inner}</button>;
-              })}
-            </div>
-          )}
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-6">
+        <div className="min-w-0">
+          <p className="text-[13px] text-fg-subtle">
+            {new Date(now).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
+          </p>
+          <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.015em] text-fg mt-0.5">
+            {greeting(new Date(now).getHours())}{first ? `, ${first}` : ""}
+          </h1>
+          <p className="text-sm text-fg-muted mt-1 flex items-center gap-1.5 flex-wrap">
+            {summary.length ? (
+              <>
+                <Sparkles className="w-3.5 h-3.5 text-brand shrink-0" />
+                {summary.join(" · ")}
+              </>
+            ) : (
+              "You're all caught up. Nothing is waiting on you."
+            )}
+          </p>
         </div>
+        {actions.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {actions.map((a, i) => {
+              const inner = (
+                <>
+                  <a.Icon />
+                  {a.label}
+                </>
+              );
+              const cls = `btn ${i === 0 ? "btn-primary" : "btn-secondary"}`;
+              return a.href
+                ? <Link key={a.label} href={a.href} className={cls}>{inner}</Link>
+                : <button key={a.label} type="button" onClick={a.onClick} className={cls}>{inner}</button>;
+            })}
+          </div>
+        )}
       </div>
 
       {/* ── At a glance ── */}
       {stats.length > 0 && (
         // auto-fit: however many cards this person gets, they fill the row.
-        <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3 mb-5">
+        <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-4 mb-5">
           {stats.map((st) => (
             <StatCard key={st.label} label={st.label} value={st.value} icon={st.Icon} tone={st.tone} href={st.href} onClick={st.onClick} alert={st.alert} />
           ))}
@@ -297,23 +292,23 @@ export default function DashboardPage() {
                     const who = person(t);
                     return (
                       <li key={t.sessionId}>
-                        <Link href={`/messages?session=${encodeURIComponent(t.sessionId)}`} className="group flex items-center gap-3 px-5 py-3 hover:bg-surface-3 transition-colors">
+                        <Link href={`/messages?session=${encodeURIComponent(t.sessionId)}`} className="group flex items-center gap-3 px-5 py-3 hover:bg-surface-2 transition-colors">
                           <span className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 ${colourFor(who)}`}>{initialsFor(who)}</span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2">
                               <span className="text-sm font-semibold text-fg truncate">{who}</span>
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#0070f3] shrink-0" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-brand shrink-0" />
                             </span>
                             <span className="block text-[13px] text-fg-muted truncate">{t.lastMessage || (t.hasMedia ? "Picture" : "")}</span>
                           </span>
                           <span className="text-[11px] text-fg-subtle shrink-0 tabular-nums">{ago(t.lastAt, now)}</span>
-                          <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-ink-blue opacity-0 group-hover:opacity-100 transition-opacity shrink-0">Reply <ArrowRight className="w-3 h-3" /></span>
+                          <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-brand opacity-0 group-hover:opacity-100 transition-opacity shrink-0">Reply <ArrowRight className="w-3 h-3" /></span>
                         </Link>
                       </li>
                     );
                   })}
                   {waiting.length > 5 && (
-                    <li><Link href="/messages" className="block px-5 py-2.5 text-xs font-medium text-fg-muted hover:text-fg hover:bg-surface-3">+{waiting.length - 5} more waiting</Link></li>
+                    <li><Link href="/messages" className="block px-5 py-2.5 text-xs font-medium text-fg-muted hover:text-fg hover:bg-surface-2">+{waiting.length - 5} more waiting</Link></li>
                   )}
                 </ul>
               )}
@@ -325,10 +320,10 @@ export default function DashboardPage() {
               icon={<Phone className="w-4 h-4" />}
               tone="bg-tint-green text-ink-green"
               count={missed.length + voicemails.length}
-              action={<button type="button" onClick={() => phone.setOpen(true)} className="text-xs font-medium text-fg-muted hover:text-fg inline-flex items-center gap-1">Open phone <ArrowRight className="w-3 h-3" /></button>}
+              action={<button type="button" onClick={() => phone.setOpen(true)} className="btn btn-ghost btn-sm">Open phone <ArrowRight /></button>}
             >
               {!recents ? (
-                <p className="px-5 py-6 text-xs text-fg-subtle text-center">Loading your calls…</p>
+                <p className="px-5 py-10 text-sm text-fg-subtle text-center">Loading your calls…</p>
               ) : missed.length === 0 && voicemails.length === 0 ? (
                 <Empty icon={Phone} text="No missed calls or voicemail." />
               ) : (
@@ -344,7 +339,7 @@ export default function DashboardPage() {
                           <span className="block text-[11px] text-fg-subtle">Missed · {ago(c.at, now)} ago{c.voicemail ? " · left voicemail" : ""}</span>
                         </span>
                         {number && (
-                          <CallLink number={number} name={c.fromName} className="text-xs font-semibold rounded-lg px-2.5 py-1 bg-tint-green text-ink-green hover:opacity-80">Call back</CallLink>
+                          <CallLink number={number} name={c.fromName} className="btn btn-secondary btn-sm">Call back</CallLink>
                         )}
                       </li>
                     );
@@ -379,8 +374,8 @@ export default function DashboardPage() {
               tone="bg-tint-violet text-ink-violet"
               count={mine.length}
               action={
-                <button type="button" onClick={() => setAdding(true)} className="w-7 h-7 rounded-lg flex items-center justify-center text-fg-muted hover:bg-surface-3 hover:text-fg" aria-label="New task" title="New task">
-                  <Plus className="w-4 h-4" />
+                <button type="button" onClick={() => setAdding(true)} className="btn btn-ghost btn-sm btn-icon" aria-label="New task" title="New task">
+                  <Plus />
                 </button>
               }
             >
@@ -411,8 +406,8 @@ export default function DashboardPage() {
                             {(c.tags ?? []).length > 0 && <TagChips tags={c.tags} max={2} />}
                           </span>
                         </Link>
-                        <span className={`text-[11px] font-medium shrink-0 px-2 py-0.5 rounded-full ${
-                          late ? "bg-tint-rose text-ink-rose" : isToday ? "bg-tint-amber text-ink-amber" : "text-fg-subtle"
+                        <span className={`badge shrink-0 ${
+                          late ? "badge-rose" : isToday ? "badge-amber" : "badge-neutral"
                         }`}>
                           {c.dueDateTbd || !c.dueDate ? "No date" : late ? "Overdue" : isToday ? "Today" : new Date(`${c.dueDate}T12:00`).toLocaleDateString([], { month: "short", day: "numeric" })}
                         </span>
@@ -441,7 +436,7 @@ export default function DashboardPage() {
                     <Link
                       key={n.id}
                       href={`/notes?note=${encodeURIComponent(n.id)}`}
-                      className={`block rounded-xl border border-line p-3.5 hover:shadow-sm hover:-translate-y-0.5 transition-all ${NOTE_TINT[n.color ?? ""] ?? "bg-surface"}`}
+                      className={`block rounded-lg border border-line p-3.5 hover:border-line-strong hover:shadow-sm transition-[border-color,box-shadow] ${NOTE_TINT[n.color ?? ""] ?? "bg-surface"}`}
                     >
                       <p className="text-sm font-semibold text-fg truncate">{n.title || "Untitled"}</p>
                       <p className="text-[12px] text-fg-muted line-clamp-3 mt-1 whitespace-pre-line">{n.body || "No text"}</p>

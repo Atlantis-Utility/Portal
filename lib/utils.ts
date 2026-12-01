@@ -20,11 +20,11 @@ export function getErrorMessage(err: unknown, fallback: string): string {
 
 export function getAvatarColor(name: string): { bg: string; text: string } {
   const colors = [
-    { bg: 'bg-[#e8f2ff]', text: 'text-[#0070f3]' },
-    { bg: 'bg-[#e8fdf0]', text: 'text-[#17c964]' },
-    { bg: 'bg-[#fff0f5]', text: 'text-[#f31260]' },
-    { bg: 'bg-[#fff8e6]', text: 'text-[#f5a524]' },
-    { bg: 'bg-[#f1f1f1]', text: 'text-[#666]' },
+    { bg: 'bg-tint-blue', text: 'text-brand' },
+    { bg: 'bg-[#e8fdf0]', text: 'text-ink-green' },
+    { bg: 'bg-[#fff0f5]', text: 'text-ink-rose' },
+    { bg: 'bg-tint-amber', text: 'text-ink-amber' },
+    { bg: 'bg-surface-3', text: 'text-fg-muted' },
   ];
   // A blank name (a person saved without one, an attendee with only an
   // address) used to give charCodeAt(0) = NaN, colors[NaN] = undefined, and

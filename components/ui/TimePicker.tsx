@@ -91,8 +91,8 @@ export function TimeColumns({
   }, []);
 
   const cell = (active: boolean) =>
-    `w-full rounded-md py-1.5 text-[13px] font-medium transition-colors ${
-      active ? "bg-[#0a0a0a] text-white" : "text-[#444] hover:bg-[#f5f5f5]"
+    `w-full rounded-lg py-1.5 text-[13px] font-medium transition-colors ${
+      active ? "bg-brand-tint text-brand" : "text-fg-muted hover:bg-surface-3 hover:text-fg"
     }`;
 
   return (
@@ -162,9 +162,9 @@ export default function TimePicker({
   const display = formatTime12(value);
 
   const panel = (
-    <div className="w-60 bg-white border border-[#eaeaea] rounded-xl shadow-xl shadow-black/8 p-3">
+    <div className="w-60 bg-surface border border-line rounded-xl shadow-lg p-3">
       <div className="flex items-center justify-between mb-2.5">
-        <span className="text-[10px] font-semibold text-[#999] uppercase tracking-wider">Time</span>
+        <span className="text-xs font-medium text-fg-subtle">Time</span>
         <button
           type="button"
           onClick={() => {
@@ -174,7 +174,7 @@ export default function TimePicker({
             const carry = rounded === 60;
             onChange(`${pad((now.getHours() + (carry ? 1 : 0)) % 24)}:${pad(carry ? 0 : rounded)}`);
           }}
-          className="text-[11px] font-medium text-[#0070f3] px-1.5 py-0.5 rounded hover:bg-[#eff6ff] transition-colors"
+          className="text-xs font-medium text-brand px-2 py-1 rounded-md hover:bg-brand-tint transition-colors"
         >
           Now
         </button>
@@ -182,7 +182,7 @@ export default function TimePicker({
 
       <TimeColumns value={value} onChange={onChange} minuteStep={minuteStep} />
 
-      <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-[#f4f4f4]">
+      <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-line-soft">
         {clearable && value && (
           <button
             type="button"
@@ -190,7 +190,7 @@ export default function TimePicker({
               onChange("");
               setOpen(false);
             }}
-            className="text-[11px] font-medium text-[#999] hover:text-[#f31260] px-2 py-1.5 rounded-md hover:bg-[#fef2f2] transition-colors"
+            className="btn btn-danger-ghost btn-sm"
           >
             Clear
           </button>
@@ -198,7 +198,7 @@ export default function TimePicker({
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="flex-1 text-xs font-semibold bg-[#0a0a0a] text-white py-2 rounded-lg hover:bg-[#333] transition-colors tracking-wide"
+          className="btn btn-primary btn-sm flex-1"
         >
           Done
         </button>
@@ -213,10 +213,10 @@ export default function TimePicker({
         type="button"
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center gap-2.5 px-3 h-9 text-sm rounded-lg border border-[#eaeaea] bg-white hover:border-[#ccc] transition-colors text-left focus:outline-none focus:ring-2 focus:ring-[#0a0a0a]/10 disabled:opacity-60"
+        className={`input flex items-center gap-2.5 text-left ${open ? "border-brand ring-3 ring-brand/15" : "hover:border-line-strong"}`}
       >
-        <Clock className="w-3.5 h-3.5 text-[#999] shrink-0" />
-        <span className={display ? "text-[#0a0a0a] flex-1 truncate" : "text-[#bbb] flex-1 truncate"}>
+        <Clock className="w-3.5 h-3.5 text-fg-subtle shrink-0" />
+        <span className={display ? "text-fg flex-1 truncate" : "text-fg-subtle flex-1 truncate"}>
           {display || placeholder}
         </span>
       </button>

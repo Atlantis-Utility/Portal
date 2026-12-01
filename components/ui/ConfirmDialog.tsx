@@ -37,36 +37,32 @@ export default function ConfirmDialog({
       dismissable={!loading}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4"
     >
-      <div className="bg-white rounded-2xl border border-[#eaeaea] shadow-2xl w-full max-w-sm p-6">
+      <div className="bg-surface rounded-xl border border-line shadow-lg w-full max-w-sm p-5">
         {/* Icon */}
-        <div className={`w-11 h-11 rounded-xl flex items-center justify-center mb-4 ${
-          isDanger ? "bg-[#fff0f0] border border-[#fecaca]" : "bg-[#fffbeb] border border-[#fde68a]"
+        <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-4 ${
+          isDanger ? "bg-tint-rose" : "bg-tint-amber"
         }`}>
           {isDanger
-            ? <Trash2 className="w-5 h-5 text-[#dc2626]" />
-            : <AlertTriangle className="w-5 h-5 text-[#b45309]" />
+            ? <Trash2 className="w-5 h-5 text-ink-rose" />
+            : <AlertTriangle className="w-5 h-5 text-ink-amber" />
           }
         </div>
 
-        <h2 className="text-base font-semibold text-[#0a0a0a] mb-1.5">{title}</h2>
-        <p className="text-sm text-[#666] leading-relaxed mb-6">{description}</p>
+        <h2 className="text-[15px] font-semibold text-fg mb-1">{title}</h2>
+        <p className="text-sm text-fg-muted leading-relaxed mb-5">{description}</p>
 
-        <div className="flex gap-2">
+        <div className="flex justify-end gap-2">
           <button
             onClick={onCancel}
             disabled={loading}
-            className="flex-1 border border-[#eaeaea] bg-white text-sm font-medium text-[#444] py-2.5 rounded-xl hover:bg-[#fafafa] transition-colors disabled:opacity-50"
+            className="btn btn-secondary"
           >
             Cancel
           </button>
           <button
             onClick={onConfirm}
             disabled={loading}
-            className={`flex-1 text-white text-sm font-medium py-2.5 rounded-xl transition-colors disabled:opacity-50 ${
-              isDanger
-                ? "bg-[#dc2626] hover:bg-[#b91c1c]"
-                : "bg-[#b45309] hover:bg-[#92400e]"
-            }`}
+            className={`btn ${isDanger ? "btn-danger" : "bg-ink-amber text-white shadow-xs hover:bg-ink-amber/90"}`}
           >
             {loading ? "Please wait…" : confirmLabel}
           </button>

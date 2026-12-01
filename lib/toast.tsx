@@ -39,9 +39,9 @@ const ToastContext = createContext<ToastApi | null>(null);
 const DURATION: Record<ToastKind, number> = { success: 4000, info: 5000, error: 8000 };
 
 const STYLES: Record<ToastKind, { ring: string; icon: string; Icon: typeof Check }> = {
-  success: { ring: "border-[#bbf7d0]", icon: "text-[#17c964]", Icon: Check },
-  error: { ring: "border-[#fecdd3]", icon: "text-[#f31260]", Icon: AlertCircle },
-  info: { ring: "border-[#eaeaea]", icon: "text-[#666]", Icon: Info },
+  success: { ring: "bg-tint-green", icon: "text-ink-green", Icon: Check },
+  error: { ring: "bg-tint-rose", icon: "text-ink-rose", Icon: AlertCircle },
+  info: { ring: "bg-tint-blue", icon: "text-ink-blue", Icon: Info },
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -83,14 +83,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <div
                   key={t.id}
                   role="status"
-                  className={`pointer-events-auto flex items-start gap-2.5 bg-white border ${style.ring} rounded-lg shadow-lg px-3.5 py-3 animate-[toast-in_140ms_ease-out]`}
+                  className="pointer-events-auto flex items-start gap-3 bg-surface border border-line rounded-xl shadow-lg pl-3 pr-2.5 py-2.5 animate-[toast-in_140ms_ease-out]"
                 >
-                  <style.Icon className={`w-4 h-4 shrink-0 mt-0.5 ${style.icon}`} />
-                  <p className="text-[13px] text-[#0a0a0a] leading-snug flex-1 wrap-break-word">{t.message}</p>
+                  <span className={`flex items-center justify-center w-6 h-6 rounded-full shrink-0 ${style.ring}`}>
+                    <style.Icon className={`w-3.5 h-3.5 ${style.icon}`} />
+                  </span>
+                  <p className="text-[13px] text-fg leading-snug flex-1 pt-0.5 wrap-break-word">{t.message}</p>
                   <button
                     onClick={() => dismiss(t.id)}
                     aria-label="Dismiss"
-                    className="shrink-0 p-0.5 rounded text-[#bbb] hover:text-[#666] hover:bg-[#f5f5f5] transition-colors"
+                    className="shrink-0 p-1 rounded-md text-fg-subtle hover:text-fg hover:bg-surface-3 transition-colors"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>

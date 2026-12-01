@@ -55,10 +55,10 @@ export function PasswordFields({
             value={password}
             onChange={(e) => onPassword(e.target.value)}
             placeholder={PASSWORD_HINT}
-            className="w-full text-sm border border-[#eaeaea] rounded-lg pl-3 pr-16 py-2 outline-none focus:border-[#0070f3] transition-colors bg-white font-mono"
+            className="input pr-16 font-mono"
           />
           <span className="absolute right-1.5 top-1/2 -translate-y-1/2 flex">
-            <button type="button" onClick={() => setShow((s) => !s)} data-tip={show ? "Hide" : "Show"} className="p-1 text-[#999] hover:text-[#0a0a0a]">
+            <button type="button" onClick={() => setShow((s) => !s)} data-tip={show ? "Hide" : "Show"} className="p-1 rounded-md text-fg-subtle hover:text-fg hover:bg-surface-3 transition-colors">
               {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
             <button
@@ -70,7 +70,7 @@ export function PasswordFields({
                 setTimeout(() => setCopied(false), 1500);
               }}
               data-tip={copied ? "Copied" : "Copy"}
-              className="p-1 text-[#999] hover:text-[#0a0a0a] disabled:opacity-30"
+              className="p-1 rounded-md text-fg-subtle hover:text-fg hover:bg-surface-3 transition-colors disabled:opacity-30"
             >
               <Copy className="w-4 h-4" />
             </button>
@@ -79,17 +79,17 @@ export function PasswordFields({
         <button
           type="button"
           onClick={() => { onPassword(generatePassword()); setShow(true); }}
-          className="shrink-0 flex items-center gap-1.5 border border-[#eaeaea] bg-white text-[13px] font-medium text-[#0a0a0a] px-3 py-2 rounded-lg hover:bg-[#fafafa] transition-colors"
+          className="btn btn-secondary shrink-0"
         >
-          <Wand2 className="w-3.5 h-3.5" /> Generate
+          <Wand2 /> Generate
         </button>
       </div>
-      {problem && <p className="text-[11px] text-[#f31260]">{problem}</p>}
+      {problem && <p className="text-xs text-ink-rose">{problem}</p>}
       <label className="flex items-start gap-2 cursor-pointer">
-        <input type="checkbox" className="mt-0.5" checked={temporary} onChange={(e) => onTemporary(e.target.checked)} />
-        <span className="text-xs text-[#666]">
+        <input type="checkbox" className="mt-0.5 accent-brand" checked={temporary} onChange={(e) => onTemporary(e.target.checked)} />
+        <span className="text-[13px] text-fg-muted">
           Make them choose their own password when they first sign in
-          <span className="block text-[11px] text-[#999]">Recommended, so only they know it.</span>
+          <span className="block text-xs text-fg-subtle">Recommended, so only they know it.</span>
         </span>
       </label>
     </div>
@@ -122,9 +122,9 @@ export default function SetPasswordPanel({ email, onDone }: { email: string; onD
             setBusy(false);
           }
         }}
-        className="flex items-center gap-1.5 bg-[#0a0a0a] text-white text-[13px] font-medium px-3.5 py-1.5 rounded-lg hover:bg-[#333] transition-colors disabled:opacity-40"
+        className="btn btn-sm btn-secondary"
       >
-        {busy && <RefreshCw className="w-3.5 h-3.5 animate-spin" />} Set password
+        {busy && <RefreshCw className="animate-spin" />} Set password
       </button>
     </div>
   );

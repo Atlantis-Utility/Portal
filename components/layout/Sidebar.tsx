@@ -4,8 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X, Sun, Moon } from "lucide-react";
 import { NAV_PAGES } from "@/lib/nav-pages";
-import { ACCENT, areaFor } from "@/lib/areas";
+import { areaFor } from "@/lib/areas";
 import { useTheme } from "@/lib/theme-context";
+import BrandMark from "@/components/ui/BrandMark";
 
 interface NavItem {
   label: string;
@@ -17,13 +18,10 @@ interface SidebarProps {
   mobileOpen?: boolean;
   onMobileClose?: () => void;
   allowedHrefs?: string[]; // undefined = admin, show all
-  userDisplayName?: string;
-  userInitials?: string;
-  userSubtext?: string;
   /** Unread texts, shown on Messages. */
   unreadMessages?: number;
-  /** A customer's name, under the brand, when the portal is theirs. */
-  accountName?: string;
+  /** Whose portal this is: the customer's name, or Atlantis's own. */
+  accountName: string;
 }
 
 // Built from NAV_PAGES rather than kept as its own list, so a page can't be
@@ -40,7 +38,7 @@ for (const page of NAV_PAGES) {
 /** The floating label a collapsed rail shows on hover. */
 function RailTip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="pointer-events-none absolute left-full ml-3 px-2 py-1.5 bg-[#111] text-white text-xs font-medium rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-lg">
+    <span className="pointer-events-none absolute left-full ml-3 px-2 py-1.5 bg-[#111] text-white text-xs font-medium rounded-md opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-lg">
       {children}
     </span>
   );
@@ -49,37 +47,31 @@ function RailTip({ children }: { children: React.ReactNode }) {
 function NavLink({
   href, label, active, collapsed, onClick, badge = 0,
 }: { href: string; label: string; active: boolean; collapsed: boolean; onClick?: () => void; badge?: number }) {
-  const area = areaFor(href);
-  const Icon = area.icon;
-  const tone = ACCENT[area.accent];
+  const Icon = areaFor(href).icon;
   return (
     <Link
       href={href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={`group relative flex items-center rounded-lg transition-colors ${
-        collapsed ? "w-10 h-10 mx-auto justify-center" : "gap-2.5 px-2 py-1.5 w-full"
-      } ${active ? "bg-surface-3 text-fg font-semibold" : "text-fg font-medium hover:bg-surface-2"}`}
+        collapsed ? "w-9 h-9 mx-auto justify-center" : "gap-2.5 h-8 px-2.5 w-full"
+      } ${active ? "bg-surface-3 text-fg font-medium" : "text-fg-muted hover:bg-surface-3/70 hover:text-fg"}`}
     >
-      {/* Each area's own colour, softly: a tinted tile behind the icon. */}
-      <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${tone.tile} ${active ? "ring-1 " + tone.ring : ""}`}>
-        <Icon className="w-[15px] h-[15px]" />
-      </span>
-      {!collapsed && <span className="text-[13.5px] leading-none whitespace-nowrap flex-1">{label}</span>}
+      <Icon className={`w-4 h-4 shrink-0 ${active ? "text-brand" : "text-fg-subtle group-hover:text-fg-muted"}`} strokeWidth={active ? 2.2 : 1.9} />
+      {!collapsed && <span className="text-[13.5px] whitespace-nowrap flex-1 truncate">{label}</span>}
       {!collapsed && badge > 0 && (
-        <span className="min-w-5 h-5 px-1.5 rounded-full bg-fg text-surface text-[10px] font-semibold flex items-center justify-center tabular-nums">
+        <span className="min-w-5 h-5 px-1.5 rounded-full bg-brand text-white text-[10.5px] font-semibold flex items-center justify-center tabular-nums">
           {badge > 99 ? "99+" : badge}
         </span>
       )}
-      {collapsed && badge > 0 && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-fg ring-2 ring-surface" />}
+      {collapsed && badge > 0 && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-brand ring-2 ring-surface" />}
       {collapsed && <RailTip>{badge > 0 ? `${label} · ${badge} unread` : label}</RailTip>}
     </Link>
   );
 }
 
 export default function Sidebar({
-  collapsed, mobileOpen = false, onMobileClose, allowedHrefs,
-  userDisplayName = "", userInitials = "", userSubtext = "", unreadMessages = 0, accountName = "",
+  collapsed, mobileOpen = false, onMobileClose, allowedHrefs, unreadMessages = 0, accountName,
 }: SidebarProps) {
   const pathname = usePathname();
   const { isDark, toggleTheme } = useTheme();
@@ -100,47 +92,46 @@ export default function Sidebar({
     <div
       className={[
         "fixed top-0 left-0 h-full z-40 w-64 transition-[width,transform] duration-200 ease-in-out",
-        collapsed ? "md:w-17" : "md:w-64",
+        collapsed ? "md:w-16" : "md:w-60",
         "md:translate-x-0",
         mobileOpen ? "translate-x-0" : "-translate-x-full",
       ].join(" ")}
     >
       <aside className="h-full w-full bg-surface border-r border-line flex flex-col overflow-hidden">
-        {/* Brand */}
-        <div className="relative h-14 flex items-center justify-center shrink-0 px-4">
-          <Link href="/" onClick={onMobileClose} className="min-w-0" data-tip={collapsed ? "Atlantis Portal" : undefined}>
-            {collapsed ? (
-              <span className="text-base font-bold text-fg">AP</span>
-            ) : (
-              <span className="block text-center">
-                <span className="block text-lg font-bold tracking-tight text-fg whitespace-nowrap leading-tight">Atlantis Portal</span>
-                {accountName && <span className="block text-[11px] font-medium text-fg-muted truncate max-w-48 leading-tight">{accountName}</span>}
+        {/* Whose portal this is */}
+        <div className={`relative h-14 flex items-center shrink-0 border-b border-line ${collapsed ? "justify-center" : "px-4"}`}>
+          <Link href="/" onClick={onMobileClose} className="flex items-center gap-2.5 min-w-0" data-tip={collapsed ? accountName : undefined}>
+            <BrandMark size={28} />
+            {!collapsed && (
+              <span className="min-w-0">
+                <span className="block text-[13.5px] font-semibold text-fg truncate leading-tight">{accountName}</span>
+                <span className="block text-[11.5px] text-fg-subtle truncate leading-tight mt-0.5">Atlantis Portal</span>
               </span>
             )}
           </Link>
           {!collapsed && (
             <button
               onClick={onMobileClose}
-              className="md:hidden absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg hover:bg-surface-3 transition-colors text-fg-muted"
+              className="md:hidden absolute right-3 top-1/2 -translate-y-1/2 btn btn-ghost btn-sm btn-icon"
               aria-label="Close navigation"
             >
-              <X className="w-4 h-4" />
+              <X />
             </button>
           )}
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3">
+        <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-3 space-y-4">
           {visibleSections.map((section, i) => (
-            <div key={section.label || i} className="pt-3">
+            <div key={section.label || i}>
               {!collapsed ? (
-                <p className="text-[10px] font-semibold text-fg-muted uppercase tracking-[0.14em] px-2 mb-1.5">
-                  {section.label}
-                </p>
+                section.label !== "Overview" && (
+                  <p className="text-[11px] font-medium text-fg-subtle px-2.5 mb-1">{section.label}</p>
+                )
               ) : (
-                i > 0 && <div className="h-px bg-line mx-3 mb-2" />
+                i > 0 && <div className="h-px bg-line mx-2 mb-3" />
               )}
-              <ul className="space-y-0.5">
+              <ul className="space-y-px">
                 {section.items.map((item) => (
                   <li key={item.href}>
                     <NavLink
@@ -158,40 +149,21 @@ export default function Sidebar({
           ))}
         </nav>
 
-        {/* Footer: settings, theme, you */}
-        <div className="border-t border-line p-2 space-y-0.5 shrink-0">
+        {/* Footer: settings and the theme */}
+        <div className="border-t border-line px-2.5 py-2.5 space-y-px shrink-0">
           <NavLink href="/settings" label="Settings" active={isActive("/settings")} collapsed={collapsed} onClick={onMobileClose} />
           <button
             onClick={toggleTheme}
-            className={`group relative flex items-center rounded-lg transition-colors text-fg hover:bg-surface-2 ${
-              collapsed ? "w-10 h-10 mx-auto justify-center" : "gap-2.5 px-2.5 py-2 w-full"
+            className={`group relative flex items-center rounded-lg transition-colors text-fg-muted hover:bg-surface-3/70 hover:text-fg ${
+              collapsed ? "w-9 h-9 mx-auto justify-center" : "gap-2.5 h-8 px-2.5 w-full"
             }`}
           >
-            <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-tint-slate text-ink-slate">
-              {isDark ? <Sun className="w-[15px] h-[15px]" /> : <Moon className="w-[15px] h-[15px]" />}
-            </span>
-            {!collapsed && <span className="text-[13px] font-medium">{isDark ? "Light mode" : "Dark mode"}</span>}
+            {isDark
+              ? <Sun className="w-4 h-4 shrink-0 text-fg-subtle group-hover:text-fg-muted" strokeWidth={1.9} />
+              : <Moon className="w-4 h-4 shrink-0 text-fg-subtle group-hover:text-fg-muted" strokeWidth={1.9} />}
+            {!collapsed && <span className="text-[13.5px]">{isDark ? "Light mode" : "Dark mode"}</span>}
             {collapsed && <RailTip>{isDark ? "Light mode" : "Dark mode"}</RailTip>}
           </button>
-
-          <Link
-            href="/account"
-            onClick={onMobileClose}
-            className={`group relative flex items-center rounded-xl transition-colors hover:bg-surface-2 mt-1 ${
-              collapsed ? "w-10 h-10 mx-auto justify-center" : "gap-2.5 p-2 w-full border border-line bg-surface-2"
-            }`}
-          >
-            <span className="w-8 h-8 rounded-full bg-fg flex items-center justify-center shrink-0">
-              <span className="text-[11px] font-semibold text-surface">{userInitials || "?"}</span>
-            </span>
-            {!collapsed && (
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-medium text-fg truncate leading-tight">{userDisplayName}</span>
-                <span className="block text-[11px] text-fg-subtle truncate leading-tight mt-0.5">{userSubtext}</span>
-              </span>
-            )}
-            {collapsed && <RailTip>My profile</RailTip>}
-          </Link>
         </div>
       </aside>
     </div>

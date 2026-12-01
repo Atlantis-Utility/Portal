@@ -14,19 +14,19 @@ import { adminDashboardWidgets, availableWidgets, defaultDashboardWidgets, isGra
 import EditEmployeeDrawer from "@/components/employees/EditEmployeeDrawer";
 
 const statusConfig: Record<EmployeeStatus, { label: string; bg: string; text: string; dot: string }> = {
-  active:     { label: "Active",   bg: "bg-[#e8fdf0]", text: "text-[#17c964]", dot: "bg-[#17c964]" },
-  remote:     { label: "Remote",   bg: "bg-[#e8f2ff]", text: "text-[#0070f3]", dot: "bg-[#0070f3]" },
-  "on-leave": { label: "On Leave", bg: "bg-[#fff8e6]", text: "text-[#f5a524]", dot: "bg-[#f5a524]" },
+  active:     { label: "Active",   bg: "bg-tint-green", text: "text-ink-green", dot: "bg-ink-green" },
+  remote:     { label: "Remote",   bg: "bg-tint-blue", text: "text-brand", dot: "bg-brand" },
+  "on-leave": { label: "On Leave", bg: "bg-tint-amber", text: "text-ink-amber", dot: "bg-ink-amber" },
 };
 
 const CATEGORY_STYLE: Record<string, { bg: string; text: string }> = {
-  employees: { bg: "bg-[#f5f5f5]",   text: "text-[#444]"    },
-  projects:  { bg: "bg-[#f0f4ff]",   text: "text-[#3b5bdb]" },
-  access:    { bg: "bg-[#fffbeb]",   text: "text-[#b45309]" },
-  auth:      { bg: "bg-[#f5f5f5]",   text: "text-[#444]"    },
-  settings:  { bg: "bg-[#f5f5f5]",   text: "text-[#666]"    },
-  network:   { bg: "bg-[#fef2f2]",   text: "text-[#b91c1c]" },
-  system:    { bg: "bg-[#f0fdf4]",   text: "text-[#15803d]" },
+  employees: { bg: "bg-surface-3",   text: "text-fg-muted"    },
+  projects:  { bg: "bg-tint-indigo", text: "text-ink-indigo" },
+  access:    { bg: "bg-tint-amber",   text: "text-ink-amber" },
+  auth:      { bg: "bg-surface-3",   text: "text-fg-muted"    },
+  settings:  { bg: "bg-surface-3",   text: "text-fg-muted"    },
+  network:   { bg: "bg-tint-rose",   text: "text-ink-rose" },
+  system:    { bg: "bg-tint-green",   text: "text-ink-green" },
 };
 
 function calculateTenure(startDate: string): string {
@@ -104,9 +104,9 @@ export default function EmployeeProfilePage() {
   if (notFound) {
     return (
       <div className="flex flex-col items-center justify-center py-24">
-        <p className="text-lg font-semibold text-[#0a0a0a] mb-2">User not found</p>
-        <Link href="/employees" className="flex items-center gap-2 text-sm text-[#0070f3] hover:underline">
-          <ArrowLeft className="w-4 h-4" />
+        <p className="text-lg font-semibold text-fg mb-2">User not found</p>
+        <Link href="/employees" className="btn btn-secondary">
+          <ArrowLeft />
           Back to Users
         </Link>
       </div>
@@ -116,7 +116,7 @@ export default function EmployeeProfilePage() {
   if (!employee) {
     return (
       <div className="flex items-center justify-center py-24">
-        <div className="w-5 h-5 border-2 border-[#0a0a0a] border-t-transparent rounded-full animate-spin" />
+        <div className="w-5 h-5 border-2 border-fg border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -129,24 +129,24 @@ export default function EmployeeProfilePage() {
     <div>
       <Link
         href="/employees"
-        className="inline-flex items-center gap-2 text-sm text-[#666] hover:text-[#0a0a0a] mb-6 transition-colors"
+        className="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-fg mb-5 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
         Back to Users
       </Link>
 
       {/* Profile Header */}
-      <div className="bg-white border border-[#eaeaea] rounded-xl p-6 mb-6">
+      <div className="card p-5 mb-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-5">
             <div className={`w-16 h-16 rounded-full ${colors.bg} ${colors.text} flex items-center justify-center shrink-0`}>
               <span className="text-xl font-semibold">{getInitials(employee.name)}</span>
             </div>
             <div>
-              <h1 className="text-2xl font-semibold text-[#0a0a0a] leading-tight">{employee.name}</h1>
-              <p className="text-sm text-[#666] mt-1">{employee.role}</p>
+              <h1 className="text-xl font-semibold text-fg leading-tight">{employee.name}</h1>
+              <p className="text-sm text-fg-muted mt-1">{employee.role}</p>
               <div className="flex items-center gap-2 mt-2">
-                <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${status.bg} ${status.text}`}>
+                <span className={`badge gap-1.5 ${status.bg} ${status.text}`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
                   {status.label}
                 </span>
@@ -156,46 +156,46 @@ export default function EmployeeProfilePage() {
           <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={() => setEditOpen(true)}
-              className="flex items-center gap-2 bg-[#0a0a0a] text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-[#333] transition-colors"
+              className="btn btn-primary"
             >
-              <Pencil className="w-4 h-4" />
+              <Pencil />
               Edit Profile
             </button>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Left column */}
         <div className="lg:col-span-2 space-y-5">
           {/* Work Information */}
-          <div className="bg-white border border-[#eaeaea] rounded-xl p-5">
-            <p className="text-sm font-semibold text-[#0a0a0a] mb-4">Work Information</p>
+          <div className="card p-5">
+            <p className="section-title mb-4">Work Information</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
-                <p className="text-xs text-[#999] uppercase tracking-wider mb-1">Job Title</p>
-                <p className="text-sm font-medium text-[#0a0a0a]">{employee.role}</p>
+                <p className="text-xs font-medium text-fg-subtle mb-1">Job Title</p>
+                <p className="text-sm font-medium text-fg">{employee.role}</p>
               </div>
               <div>
-                <p className="text-xs text-[#999] uppercase tracking-wider mb-1">Access Role</p>
-                <span className="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-[#f5f5f5] text-[#444]">
+                <p className="text-xs font-medium text-fg-subtle mb-1">Access Role</p>
+                <span className="badge badge-neutral">
                   {employee.accessRole ?? "Contributor"}
                 </span>
               </div>
               <div>
-                <p className="text-xs text-[#999] uppercase tracking-wider mb-1">Start Date</p>
-                <p className="text-sm font-medium text-[#0a0a0a]">{formatDate(employee.startDate)}</p>
+                <p className="text-xs font-medium text-fg-subtle mb-1">Start Date</p>
+                <p className="text-sm font-medium text-fg">{formatDate(employee.startDate)}</p>
               </div>
               <div>
-                <p className="text-xs text-[#999] uppercase tracking-wider mb-1">Location</p>
-                <p className="text-sm font-medium text-[#0a0a0a]">{employee.location}</p>
+                <p className="text-xs font-medium text-fg-subtle mb-1">Location</p>
+                <p className="text-sm font-medium text-fg">{employee.location}</p>
               </div>
               {employee.skills && employee.skills.length > 0 && (
                 <div className="sm:col-span-2">
-                  <p className="text-xs text-[#999] uppercase tracking-wider mb-2">Skills</p>
+                  <p className="text-xs font-medium text-fg-subtle mb-2">Skills</p>
                   <div className="flex flex-wrap gap-1.5">
                     {employee.skills.map((s) => (
-                      <span key={s} className="text-xs font-medium px-2.5 py-1 bg-[#f5f5f5] text-[#444] rounded-full">
+                      <span key={s} className="badge badge-neutral">
                         {s}
                       </span>
                     ))}
@@ -208,11 +208,11 @@ export default function EmployeeProfilePage() {
           {/* Dashboard panels (read-only). Beside Page Access because they
               are the same kind of grant, and because an admin looking for
               "what does this person see" looks here. */}
-          <div className="bg-white border border-[#eaeaea] rounded-xl p-5">
+          <div className="card p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <p className="text-sm font-semibold text-[#0a0a0a]">Dashboard</p>
-                <p className="text-xs text-[#999] mt-0.5">
+                <p className="section-title">Dashboard</p>
+                <p className="text-xs text-fg-subtle mt-0.5">
                   {isAdministrator
                     ? grantedToAdmin.length > 0
                       ? `Every panel, ${grantedToAdmin.map((w) => w.label).join(" and ")} included`
@@ -222,20 +222,20 @@ export default function EmployeeProfilePage() {
               </div>
               <button
                 onClick={() => setEditOpen(true)}
-                className="text-xs font-medium text-[#0070f3] hover:underline"
+                className="btn btn-sm btn-ghost"
               >
                 Edit
               </button>
             </div>
             {isAdministrator ? (
-              <p className="text-xs text-[#999]">
+              <p className="text-xs text-fg-subtle">
                 Everything on the dashboard, by access role
                 {grantedToAdmin.length > 0
                   ? `, plus ${grantedToAdmin.map((w) => w.label).join(", ")}.`
                   : `. ${withheldFromAdmin.map((w) => w.label).join(" and ")} stay off until ticked, same as for anybody else.`}
               </p>
             ) : panels.length === 0 ? (
-              <p className="text-xs text-[#999]">No panels shown. Their dashboard will be empty.</p>
+              <p className="text-[13px] text-fg-muted">No panels shown. Their dashboard will be empty.</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {offerablePanels
@@ -244,7 +244,7 @@ export default function EmployeeProfilePage() {
                     <span
                       key={w.key}
                       data-tip={w.hint}
-                      className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-[#f5f5f5] text-[#666]"
+                      className="badge badge-neutral"
                     >
                       <Check className="w-3 h-3 shrink-0" />
                       {w.label}
@@ -255,27 +255,27 @@ export default function EmployeeProfilePage() {
           </div>
 
           {/* Page Access (read-only) */}
-          <div className="bg-white border border-[#eaeaea] rounded-xl p-5">
+          <div className="card p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <p className="text-sm font-semibold text-[#0a0a0a]">Page Access</p>
-                <p className="text-xs text-[#999] mt-0.5">{access.length} of {EVERY_PAGE.filter((p) => !p.staffOnly).length} pages granted</p>
+                <p className="section-title">Page Access</p>
+                <p className="text-xs text-fg-subtle mt-0.5">{access.length} of {EVERY_PAGE.filter((p) => !p.staffOnly).length} pages granted</p>
               </div>
               <button
                 onClick={() => setEditOpen(true)}
-                className="text-xs font-medium text-[#0070f3] hover:underline"
+                className="btn btn-sm btn-ghost"
               >
                 Edit
               </button>
             </div>
             {access.length === 0 ? (
-              <p className="text-xs text-[#999]">No pages granted yet.</p>
+              <p className="text-[13px] text-fg-muted">No pages granted yet.</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {EVERY_PAGE.filter((p) => access.includes(p.href)).map((page) => (
                   <span
                     key={page.href}
-                    className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-[#f0f7ff] text-[#0070f3]"
+                    className="badge badge-blue"
                   >
                     <Check className="w-3 h-3 shrink-0" />
                     {page.label}
@@ -289,7 +289,7 @@ export default function EmployeeProfilePage() {
                   <span
                     key={o.key}
                     data-tip={o.hint}
-                    className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-[#fffbeb] text-[#b45309]"
+                    className="badge badge-amber"
                   >
                     <Check className="w-3 h-3 shrink-0" />
                     {EVERY_PAGE.find((p) => p.href === o.page)?.label ?? o.page}: {o.label}
@@ -300,27 +300,27 @@ export default function EmployeeProfilePage() {
           </div>
 
           {/* Contact Information */}
-          <div className="bg-white border border-[#eaeaea] rounded-xl p-5">
-            <p className="text-sm font-semibold text-[#0a0a0a] mb-4">Contact Information</p>
+          <div className="card p-5">
+            <p className="section-title mb-4">Contact Information</p>
             <div className="space-y-3">
               <div className="flex items-center gap-3">
-                <div className="bg-[#fafafa] p-2 rounded-lg border border-[#eaeaea]">
-                  <Mail className="w-4 h-4 text-[#666]" />
+                <div className="bg-surface-2 p-2 rounded-lg border border-line">
+                  <Mail className="w-4 h-4 text-fg-muted" />
                 </div>
                 <div>
-                  <p className="text-xs text-[#999] uppercase tracking-wider mb-0.5">Email</p>
-                  <a href={`mailto:${employee.email}`} className="text-sm font-medium text-[#0070f3] hover:underline">
+                  <p className="text-xs font-medium text-fg-subtle mb-0.5">Email</p>
+                  <a href={`mailto:${employee.email}`} className="text-sm font-medium text-brand hover:underline">
                     {employee.email}
                   </a>
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <div className="bg-[#fafafa] p-2 rounded-lg border border-[#eaeaea]">
-                  <Phone className="w-4 h-4 text-[#666]" />
+                <div className="bg-surface-2 p-2 rounded-lg border border-line">
+                  <Phone className="w-4 h-4 text-fg-muted" />
                 </div>
                 <div>
-                  <p className="text-xs text-[#999] uppercase tracking-wider mb-0.5">Phone</p>
-                  <p className="text-sm font-medium text-[#0a0a0a]">{employee.phone ? formatPhone(employee.phone) : "Not provided"}</p>
+                  <p className="text-xs font-medium text-fg-subtle mb-0.5">Phone</p>
+                  <p className="text-sm font-medium text-fg">{employee.phone ? formatPhone(employee.phone) : "Not provided"}</p>
                 </div>
               </div>
             </div>
@@ -329,35 +329,35 @@ export default function EmployeeProfilePage() {
 
         {/* Right column */}
         <div className="lg:col-span-1 space-y-5">
-          <div className="bg-white border border-[#eaeaea] rounded-xl p-5">
-            <p className="text-sm font-semibold text-[#0a0a0a] mb-4">Quick Stats</p>
+          <div className="card p-5">
+            <p className="section-title mb-4">Quick Stats</p>
             <div className="space-y-4">
               <div>
-                <p className="text-xs text-[#999] uppercase tracking-wider mb-1">Tenure</p>
-                <p className="text-sm font-semibold text-[#0a0a0a]">{tenure}</p>
+                <p className="text-xs font-medium text-fg-subtle mb-1">Tenure</p>
+                <p className="section-title">{tenure}</p>
               </div>
             </div>
           </div>
 
-          <div className="bg-white border border-[#eaeaea] rounded-xl p-5">
-            <p className="text-sm font-semibold text-[#0a0a0a] mb-4">Activity</p>
+          <div className="card p-5">
+            <p className="section-title mb-4">Activity</p>
             {logs.length === 0 ? (
-              <p className="text-xs text-[#999]">No recent activity for this employee.</p>
+              <p className="text-[13px] text-fg-muted">No recent activity for this employee.</p>
             ) : (
               <ul className="space-y-3">
                 {logs.map((entry, i) => {
                   const style = CATEGORY_STYLE[entry.category] ?? CATEGORY_STYLE.employees;
                   return (
                     <li key={i} className="flex items-start gap-2">
-                      <span className={`shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full mt-0.5 ${style.bg} ${style.text}`}>
+                      <span className={`badge shrink-0 mt-0.5 ${style.bg} ${style.text}`}>
                         {entry.category}
                       </span>
                       <div>
-                        <p className="text-xs font-medium text-[#0a0a0a] leading-5">{entry.action}</p>
+                        <p className="text-xs font-medium text-fg leading-5">{entry.action}</p>
                         {entry.detail && (
-                          <p className="text-xs text-[#666] leading-4">{entry.detail}</p>
+                          <p className="text-xs text-fg-muted leading-4">{entry.detail}</p>
                         )}
-                        <p className="text-[10px] text-[#999] mt-0.5">
+                        <p className="text-[11px] text-fg-subtle mt-0.5">
                           {new Date(entry.timestamp).toLocaleString()}
                         </p>
                       </div>

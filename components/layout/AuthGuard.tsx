@@ -41,8 +41,8 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#fafafa]">
-        <div className="w-5 h-5 border-2 border-[#0a0a0a] border-t-transparent rounded-full animate-spin" />
+      <div className="flex items-center justify-center min-h-screen bg-canvas">
+        <div className="w-5 h-5 border-2 border-fg border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -53,10 +53,10 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   // they've chosen their own. The API refuses them too (lib/api-auth.ts).
   if (authUser.user.app_metadata?.must_change_password) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#fafafa] p-4">
-        <div className="w-full max-w-sm bg-white border border-[#eaeaea] rounded-2xl p-8 shadow-sm">
-          <h1 className="text-xl font-semibold text-[#0a0a0a] mb-1">Choose your own password</h1>
-          <p className="text-sm text-[#666] mb-6">
+      <div className="flex items-center justify-center min-h-screen bg-canvas p-4">
+        <div className="card w-full max-w-sm p-8">
+          <h1 className="text-lg font-semibold text-fg mb-1">Choose your own password</h1>
+          <p className="text-sm text-fg-muted mb-6">
             The one you signed in with was set for you. Pick a new one only you know; you&apos;ll use it from now on.
           </p>
           {/* A full reload, so every part of the app starts from the
@@ -64,11 +64,11 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
           <ChangePasswordForm submitLabel="Save and continue" onDone={() => window.location.replace("/")} />
           <button
             onClick={() => logout()}
-            className="mt-3 w-full text-[13px] text-[#666] py-1.5 rounded-lg hover:bg-[#fafafa] transition-colors"
+            className="btn btn-ghost btn-sm w-full mt-3"
           >
             Sign out
           </button>
-          <p className="text-[11px] text-[#bbb] mt-3 text-center">{authUser.email}</p>
+          <p className="text-xs text-fg-subtle mt-3 text-center">{authUser.email}</p>
         </div>
       </div>
     );
@@ -89,8 +89,8 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     // up for a moment and then vanishes.
     if (fallback && fallback !== "/") {
       return (
-        <div className="flex items-center justify-center min-h-screen bg-[#fafafa]">
-          <div className="w-5 h-5 border-2 border-[#0a0a0a] border-t-transparent rounded-full animate-spin" />
+        <div className="flex items-center justify-center min-h-screen bg-canvas">
+          <div className="w-5 h-5 border-2 border-fg border-t-transparent rounded-full animate-spin" />
         </div>
       );
     }
@@ -99,17 +99,17 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     // yet, and leaves them with nowhere to go and nothing to read.
     if (firstAllowedPage(authUser.access) === null) {
       return (
-        <div className="flex items-center justify-center min-h-screen bg-[#fafafa] p-4">
-          <div className="w-full max-w-sm bg-white border border-[#eaeaea] rounded-2xl p-8 shadow-sm text-center">
-            <p className="text-base font-semibold text-[#0a0a0a] mb-1">You&apos;re signed in</p>
-            <p className="text-sm text-[#666]">
+        <div className="flex items-center justify-center min-h-screen bg-canvas p-4">
+          <div className="card w-full max-w-sm p-8 text-center">
+            <p className="text-lg font-semibold text-fg mb-1">You&apos;re signed in</p>
+            <p className="text-sm text-fg-muted">
               Nobody has given this account access to any pages yet. Ask an administrator to grant them on the
               Users page.
             </p>
-            <p className="text-[11px] text-[#bbb] mt-4">{authUser.email}</p>
+            <p className="text-xs text-fg-subtle mt-4">{authUser.email}</p>
             <button
               onClick={() => logout()}
-              className="mt-5 w-full border border-[#eaeaea] bg-white text-sm font-medium text-[#0a0a0a] px-4 py-2.5 rounded-lg hover:bg-[#fafafa] transition-colors"
+              className="btn btn-secondary w-full mt-5"
             >
               Sign out
             </button>

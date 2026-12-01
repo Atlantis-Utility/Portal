@@ -139,7 +139,7 @@ export default function TodaySchedule({ cards }: { cards: KanbanCard[] }) {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between px-3 py-3 border-b border-[#f4f4f4] shrink-0">
+      <div className="flex items-center justify-between px-3 py-3 border-b border-line shrink-0">
         {days.map((d) => {
           const key = ymd(d);
           const isSelected = key === selected;
@@ -151,21 +151,21 @@ export default function TodaySchedule({ cards }: { cards: KanbanCard[] }) {
               onClick={() => setSelected(key)}
               className={`relative flex flex-col items-center gap-0.5 w-9 py-1.5 rounded-lg transition-colors ${
                 isSelected
-                  ? "bg-[#0a0a0a] text-white"
+                  ? "bg-brand text-white"
                   : isToday
-                    ? "text-[#0070f3] hover:bg-[#fafafa]"
-                    : "text-[#666] hover:bg-[#fafafa]"
+                    ? "text-brand hover:bg-surface-3"
+                    : "text-fg-muted hover:bg-surface-3"
               }`}
             >
               <span className="text-sm font-semibold">{d.getDate()}</span>
-              <span className="text-[9px] uppercase tracking-wide">
+              <span className="text-[11px]">
                 {d.toLocaleDateString("en-US", { weekday: "short" })}
               </span>
               {/* A day with something on it, so the week reads at a glance
                   rather than needing a click each. */}
               {count > 0 && (
                 <span
-                  className={`absolute bottom-0.5 w-1 h-1 rounded-full ${isSelected ? "bg-white" : "bg-[#0070f3]"}`}
+                  className={`absolute bottom-0.5 w-1 h-1 rounded-full ${isSelected ? "bg-surface" : "bg-brand"}`}
                 />
               )}
             </button>
@@ -175,12 +175,12 @@ export default function TodaySchedule({ cards }: { cards: KanbanCard[] }) {
 
       <div className="flex-1 overflow-y-auto p-3 space-y-2">
         {meetings.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center gap-2 text-center px-4">
-            <p className="text-sm text-[#999]">No meetings scheduled</p>
+          <div className="h-full flex flex-col items-center justify-center gap-1 text-center px-4 py-10">
+            <p className="text-sm text-fg-muted">No meetings scheduled</p>
             {/* "Nothing today" and "your calendar isn't connected" are
                 different answers, and the second one is actionable. */}
             {!connected && (
-              <Link href="/calendar" className="text-xs text-[#0070f3] hover:underline">
+              <Link href="/calendar" className="text-xs text-brand hover:underline">
                 Connect your Outlook calendar
               </Link>
             )}
@@ -189,25 +189,25 @@ export default function TodaySchedule({ cards }: { cards: KanbanCard[] }) {
           meetings.map((m) => (
             <div
               key={m.key}
-              className="border border-[#eaeaea] rounded-lg px-4 py-3 hover:border-[#ccc] transition-colors"
+              className="card px-4 py-3 hover:border-line-strong hover:shadow-sm transition-[border-color,box-shadow]"
             >
               <div className="flex items-center gap-2">
                 {m.fromOutlook ? (
-                  <CalendarPlus className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" />
+                  <CalendarPlus className="w-3.5 h-3.5 text-ink-violet shrink-0" />
                 ) : (
-                  <Video className="w-3.5 h-3.5 text-[#0070f3] shrink-0" />
+                  <Video className="w-3.5 h-3.5 text-brand shrink-0" />
                 )}
-                <p className="text-sm font-semibold text-[#0a0a0a] truncate">{m.title}</p>
+                <p className="text-sm font-medium text-fg truncate">{m.title}</p>
               </div>
               <div className="flex items-center gap-3 mt-1.5 flex-wrap">
                 {m.timeLabel && (
-                  <p className="text-xs text-[#999] flex items-center gap-1">
+                  <p className="text-xs text-fg-subtle flex items-center gap-1">
                     <Clock className="w-3 h-3" />
                     {m.timeLabel}
                   </p>
                 )}
                 {m.location && (
-                  <p className="text-xs text-[#999] flex items-center gap-1 min-w-0">
+                  <p className="text-xs text-fg-subtle flex items-center gap-1 min-w-0">
                     <MapPin className="w-3 h-3 shrink-0" />
                     <span className="truncate max-w-40">{m.location}</span>
                   </p>
@@ -217,7 +217,7 @@ export default function TodaySchedule({ cards }: { cards: KanbanCard[] }) {
                     href={m.joinUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-xs text-[#0070f3] hover:underline"
+                    className="text-xs font-medium text-brand hover:underline"
                   >
                     Join
                   </a>

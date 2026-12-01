@@ -202,9 +202,9 @@ export default function ContactsPage() {
             <ExportMenu data={exportData} disabled={state !== "ok" || filtered.length === 0} />
             <button
               onClick={() => setShowModal(true)}
-              className="flex items-center gap-2 bg-[#0070f3] text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-[#005fcc] transition-colors"
+              className="btn btn-primary"
             >
-              <Plus className="w-4 h-4" />
+              <Plus />
               Add Contact
             </button>
           </>
@@ -212,29 +212,29 @@ export default function ContactsPage() {
       />
 
       {/* Extension selector */}
-      <div className="bg-white border border-[#eaeaea] rounded-xl p-4 mb-5 flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-[#999] uppercase tracking-wider">Extension</label>
+      <div className="card p-4 mb-5 flex flex-wrap items-end gap-3">
+        <div>
+          <label className="field-label">Extension</label>
           <input
             type="text"
             placeholder="All extensions"
             value={user}
             onChange={(e) => setUser(e.target.value)}
-            className="text-sm border border-[#eaeaea] rounded-lg px-3 py-1.5 outline-none focus:border-[#0070f3] transition-colors w-36"
+            className="input w-36"
           />
         </div>
         <button
           onClick={() => load()}
           disabled={state === "loading"}
-          className="flex items-center gap-2 border border-[#eaeaea] bg-white text-sm font-medium text-[#0a0a0a] px-4 py-1.5 rounded-lg hover:bg-[#fafafa] transition-colors disabled:opacity-50"
+          className="btn btn-secondary"
         >
-          <RefreshCw className={`w-4 h-4 ${state === "loading" ? "animate-spin" : ""}`} />
+          <RefreshCw className={`${state === "loading" ? "animate-spin" : ""}`} />
           Load
         </button>
       </div>
 
       {/* KPI strip */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
         <StatCard label="Contacts" hint="Across every book" value={real.length} loading={state !== "ok"} icon={BookUser} tone="bg-tint-blue text-ink-blue" />
         <StatCard label="With email" hint="Address on file" value={withEmail} loading={state !== "ok"} icon={Mail} tone="bg-tint-green text-ink-green" />
         <StatCard label="With mobile" hint="Cell number on file" value={withMobile} loading={state !== "ok"} icon={Smartphone} tone="bg-tint-violet text-ink-violet" />
@@ -242,53 +242,53 @@ export default function ContactsPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-[#eaeaea] rounded-xl">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-[#eaeaea]">
-          <p className="text-sm font-semibold text-[#0a0a0a]">All Contacts</p>
+      <div className="card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-line">
+          <p className="section-title">All Contacts</p>
           <input
             type="text"
             placeholder="Search by name or email…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="text-sm border border-[#eaeaea] rounded-lg px-3 py-1.5 w-full sm:w-64 outline-none focus:border-[#0070f3] transition-colors"
+            className="input h-8 sm:w-64"
           />
         </div>
 
         {state === "idle" && (
-          <div className="p-12 text-center">
-            <BookUser className="w-6 h-6 text-[#999] mx-auto mb-3" />
-            <p className="text-sm text-[#666]">Enter an extension, then click Load.</p>
+          <div className="py-10 px-6 text-center">
+            <BookUser className="w-5 h-5 text-fg-faint mx-auto mb-3" />
+            <p className="text-sm text-fg-muted">Enter an extension, then click Load.</p>
           </div>
         )}
 
         {state === "loading" && (
-          <div className="p-12 text-center">
-            <RefreshCw className="w-6 h-6 animate-spin text-[#999] mx-auto mb-3" />
-            <p className="text-sm text-[#666]">Loading contacts…</p>
+          <div className="py-10 px-6 text-center">
+            <RefreshCw className="w-5 h-5 animate-spin text-fg-faint mx-auto mb-3" />
+            <p className="text-sm text-fg-muted">Loading contacts…</p>
           </div>
         )}
 
         {state === "unconfigured" && (
-          <div className="p-12 text-center">
-            <AlertCircle className="w-6 h-6 text-[#f5a524] mx-auto mb-3" />
-            <p className="text-sm font-medium text-[#0a0a0a] mb-1">API not configured</p>
-            <p className="text-xs text-[#999]">Add your key to <code className="bg-[#f1f1f1] px-1 rounded">.env.local</code> as <code className="bg-[#f1f1f1] px-1 rounded">RINGLOGIX_API_ID & RINGLOGIX_API_SECRET</code>, then restart the server.</p>
+          <div className="py-10 px-6 text-center">
+            <AlertCircle className="w-5 h-5 text-ink-amber mx-auto mb-3" />
+            <p className="text-sm font-medium text-fg mb-1">API not configured</p>
+            <p className="text-xs text-fg-subtle">Add your key to <code className="bg-surface-3 px-1 rounded">.env.local</code> as <code className="bg-surface-3 px-1 rounded">RINGLOGIX_API_ID & RINGLOGIX_API_SECRET</code>, then restart the server.</p>
           </div>
         )}
 
         {state === "error" && (
-          <div className="p-12 text-center">
-            <AlertCircle className="w-6 h-6 text-[#f31260] mx-auto mb-3" />
-            <p className="text-sm font-medium text-[#0a0a0a] mb-1">Failed to load</p>
-            <p className="text-xs text-[#999] mb-4">{error}</p>
-            <button onClick={() => load()} className="text-xs text-[#0070f3] hover:underline">Retry</button>
+          <div className="py-10 px-6 text-center">
+            <AlertCircle className="w-5 h-5 text-ink-rose mx-auto mb-3" />
+            <p className="text-sm font-medium text-fg mb-1">Failed to load</p>
+            <p className="text-xs text-fg-subtle mb-4">{error}</p>
+            <button onClick={() => load()} className="btn btn-secondary btn-sm">Retry</button>
           </div>
         )}
 
         {state === "ok" && filtered.length === 0 && (
-          <div className="p-12 text-center">
-            <BookUser className="w-6 h-6 text-[#999] mx-auto mb-3" />
-            <p className="text-sm text-[#999]">No contacts found{search ? " for that search" : ""}.</p>
+          <div className="py-10 px-6 text-center">
+            <BookUser className="w-5 h-5 text-fg-faint mx-auto mb-3" />
+            <p className="text-sm text-fg-muted">No contacts found{search ? " for that search" : ""}.</p>
           </div>
         )}
 
@@ -296,7 +296,7 @@ export default function ContactsPage() {
           <div className="overflow-x-auto">
             <div className="min-w-[44rem]">
               {/* One line per contact. */}
-              <div className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_6.5rem] gap-4 px-5 py-2.5 border-b border-line bg-surface-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+              <div className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_6.5rem] gap-4 px-5 py-2.5 border-b border-line bg-surface-2 text-xs font-medium text-fg-subtle">
                 <span>Name</span><span>Company</span><span>Phone</span><span>Email</span><span />
               </div>
               <ul className="divide-y divide-line">
@@ -306,20 +306,20 @@ export default function ContactsPage() {
                   const [primaryLabel, primary] = phones[0] ?? ["", ""];
                   const book = !c.user || c.user === "*" ? "Shared" : `Ext ${c.user}`;
                   return (
-                    <li key={(c.contact_id ?? "") + i} onClick={() => c.contact_id && setOpenId(c.contact_id)} className="cursor-pointer group grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_6.5rem] gap-4 items-center px-5 py-2.5 hover:bg-surface-3 transition-colors">
+                    <li key={(c.contact_id ?? "") + i} onClick={() => c.contact_id && setOpenId(c.contact_id)} className="cursor-pointer group grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_6.5rem] gap-4 items-center px-5 py-2.5 hover:bg-surface-2 transition-colors">
                       <span className="flex items-center gap-2.5 min-w-0">
                         <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 ${colourFor(name)}`}>{initialsFor(name)}</span>
                         <span className="text-sm font-medium text-fg truncate">{name}</span>
-                        <span className="shrink-0 text-[10.5px] font-medium px-1.5 py-0.5 rounded bg-surface-3 text-fg-muted">{book}</span>
+                        <span className="badge badge-neutral shrink-0">{book}</span>
                       </span>
                       <span className="text-sm text-fg-muted truncate">{c.company || "—"}</span>
                       <span className="flex items-center gap-1.5 min-w-0 text-sm" onClick={(e) => e.stopPropagation()}>
                         {primary ? (
                           <>
-                            <span className="text-[10.5px] text-fg-subtle shrink-0">{primaryLabel}</span>
-                            <CallLink number={primary} name={name} className="text-fg tabular-nums truncate hover:text-[#0070f3] hover:underline" >{formatPhone(primary) || primary}</CallLink>
+                            <span className="text-[11px] text-fg-subtle shrink-0">{primaryLabel}</span>
+                            <CallLink number={primary} name={name} className="text-fg tabular-nums truncate hover:text-brand hover:underline" >{formatPhone(primary) || primary}</CallLink>
                             {phones.length > 1 && (
-                              <span className="shrink-0 text-[10.5px] font-medium px-1.5 py-0.5 rounded bg-surface-3 text-fg-muted" title={phones.slice(1).map(([l, n]) => `${l}: ${formatPhone(n) || n}`).join(", ")}>
+                              <span className="badge badge-neutral shrink-0" title={phones.slice(1).map(([l, n]) => `${l}: ${formatPhone(n) || n}`).join(", ")}>
                                 +{phones.length - 1}
                               </span>
                             )}
@@ -333,24 +333,24 @@ export default function ContactsPage() {
                             href={`/messages?to=${encodeURIComponent(primary.replace(/\D/g, ""))}`}
                             data-tip={`Text ${name}`}
                             aria-label={`Text ${name}`}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center text-fg-subtle hover:bg-tint-blue hover:text-ink-blue transition-colors"
+                            className="btn btn-ghost btn-sm btn-icon"
                           >
-                            <MessageSquare className="w-3.5 h-3.5" />
+                            <MessageSquare />
                           </Link>
                         )}
                         {primary && (
-                          <CallLink number={primary} name={name} tip={`Call ${name}`} className="w-8 h-8 rounded-lg flex items-center justify-center text-fg-subtle hover:bg-tint-green hover:text-ink-green transition-colors">
-                            <Phone className="w-3.5 h-3.5" />
+                          <CallLink number={primary} name={name} tip={`Call ${name}`} className="btn btn-ghost btn-sm btn-icon">
+                            <Phone />
                           </CallLink>
                         )}
                         {/* Only administrators remove contacts: the books are shared with every phone. */}
                         {isAdmin && <button
                           onClick={() => deleteContact(c)}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-fg-subtle opacity-0 group-hover:opacity-100 hover:text-[#f31260] hover:bg-[#fff0f3] transition-all"
+                          className="btn btn-danger-ghost btn-sm btn-icon opacity-0 group-hover:opacity-100"
                           data-tip="Delete contact"
                           aria-label={`Delete ${name}`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 />
                         </button>}
                       </span>
                     </li>
@@ -363,7 +363,7 @@ export default function ContactsPage() {
         {state === "ok" && hiddenTests > 0 && (
           <div className="px-5 py-2.5 border-t border-line text-xs text-fg-subtle flex items-center justify-between">
             <span>{showTests ? `Showing ${hiddenTests} test entr${hiddenTests === 1 ? "y" : "ies"}.` : `${hiddenTests} test entr${hiddenTests === 1 ? "y is" : "ies are"} hidden.`}</span>
-            <button onClick={() => setShowTests((v) => !v)} className="font-medium text-fg-muted hover:text-fg">{showTests ? "Hide them" : "Show them"}</button>
+            <button onClick={() => setShowTests((v) => !v)} className="btn btn-ghost btn-sm">{showTests ? "Hide them" : "Show them"}</button>
           </div>
         )}
       </div>
@@ -379,59 +379,59 @@ export default function ContactsPage() {
       {/* Add Contact Modal */}
       {showModal && (
         <Overlay onDismiss={() => setShowModal(false)} className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4">
-          <div className="bg-white border border-[#eaeaea] rounded-xl shadow-xl w-full max-w-md">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#eaeaea]">
-              <p className="text-sm font-semibold text-[#0a0a0a]">Add Contact</p>
-              <button onClick={() => { setShowModal(false); setSaveError(""); }} className="p-1 rounded-lg hover:bg-[#f5f5f5] transition-colors text-[#999]">
-                <X className="w-4 h-4" />
+          <div className="card shadow-lg w-full max-w-md">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-line">
+              <p className="section-title">Add Contact</p>
+              <button onClick={() => { setShowModal(false); setSaveError(""); }} className="btn btn-ghost btn-sm btn-icon">
+                <X />
               </button>
             </div>
             <div className="p-5 space-y-3">
               {!user.trim() && (
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-semibold text-[#999] uppercase tracking-wider">Save to extension *</label>
+                <div>
+                  <label className="field-label">Save to extension *</label>
                   <input
                     type="text"
                     placeholder="e.g. 100"
                     value={saveTo}
                     onChange={(e) => setSaveTo(e.target.value)}
-                    className="text-sm border border-[#eaeaea] rounded-lg px-3 py-1.5 outline-none focus:border-[#0070f3] transition-colors w-full"
+                    className="input"
                   />
-                  <p className="text-[10px] text-[#999]">Whose contact book it goes in. Every extension&apos;s book shows here and names numbers in Messages.</p>
+                  <p className="field-hint">Whose contact book it goes in. Every extension&apos;s book shows here and names numbers in Messages.</p>
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-semibold text-[#999] uppercase tracking-wider">First Name *</label>
-                  <input type="text" value={form.first_name} onChange={(e) => setForm((f) => ({ ...f, first_name: e.target.value }))} className="text-sm border border-[#eaeaea] rounded-lg px-3 py-1.5 outline-none focus:border-[#0070f3] transition-colors" />
+                <div>
+                  <label className="field-label">First Name *</label>
+                  <input type="text" value={form.first_name} onChange={(e) => setForm((f) => ({ ...f, first_name: e.target.value }))} className="input" />
                 </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-semibold text-[#999] uppercase tracking-wider">Last Name *</label>
-                  <input type="text" value={form.last_name} onChange={(e) => setForm((f) => ({ ...f, last_name: e.target.value }))} className="text-sm border border-[#eaeaea] rounded-lg px-3 py-1.5 outline-none focus:border-[#0070f3] transition-colors" />
+                <div>
+                  <label className="field-label">Last Name *</label>
+                  <input type="text" value={form.last_name} onChange={(e) => setForm((f) => ({ ...f, last_name: e.target.value }))} className="input" />
                 </div>
               </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold text-[#999] uppercase tracking-wider">Company</label>
-                <input type="text" value={form.company} onChange={(e) => setForm((f) => ({ ...f, company: e.target.value }))} className="text-sm border border-[#eaeaea] rounded-lg px-3 py-1.5 outline-none focus:border-[#0070f3] transition-colors w-full" />
+              <div>
+                <label className="field-label">Company</label>
+                <input type="text" value={form.company} onChange={(e) => setForm((f) => ({ ...f, company: e.target.value }))} className="input" />
               </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold text-[#999] uppercase tracking-wider">Work Phone</label>
-                <input type="text" value={form.work_phone} onChange={(e) => setForm((f) => ({ ...f, work_phone: e.target.value }))} className="text-sm border border-[#eaeaea] rounded-lg px-3 py-1.5 outline-none focus:border-[#0070f3] transition-colors w-full" />
+              <div>
+                <label className="field-label">Work Phone</label>
+                <input type="text" value={form.work_phone} onChange={(e) => setForm((f) => ({ ...f, work_phone: e.target.value }))} className="input" />
               </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold text-[#999] uppercase tracking-wider">Cell Phone</label>
-                <input type="text" value={form.cell_phone} onChange={(e) => setForm((f) => ({ ...f, cell_phone: e.target.value }))} className="text-sm border border-[#eaeaea] rounded-lg px-3 py-1.5 outline-none focus:border-[#0070f3] transition-colors w-full" />
+              <div>
+                <label className="field-label">Cell Phone</label>
+                <input type="text" value={form.cell_phone} onChange={(e) => setForm((f) => ({ ...f, cell_phone: e.target.value }))} className="input" />
               </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold text-[#999] uppercase tracking-wider">Email</label>
-                <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} className="text-sm border border-[#eaeaea] rounded-lg px-3 py-1.5 outline-none focus:border-[#0070f3] transition-colors w-full" />
+              <div>
+                <label className="field-label">Email</label>
+                <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} className="input" />
               </div>
-              {saveError && <p className="text-xs text-[#f31260]">{saveError}</p>}
+              {saveError && <p className="text-xs text-ink-rose">{saveError}</p>}
             </div>
-            <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-[#eaeaea]">
-              <button onClick={() => { setShowModal(false); setSaveError(""); }} className="text-sm border border-[#eaeaea] bg-white text-[#0a0a0a] font-medium px-4 py-1.5 rounded-lg hover:bg-[#fafafa] transition-colors">Cancel</button>
-              <button onClick={addContact} disabled={saving} className="text-sm bg-[#0070f3] text-white font-medium px-4 py-1.5 rounded-lg hover:bg-[#005fcc] transition-colors disabled:opacity-50 flex items-center gap-2">
-                {saving && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+            <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-line">
+              <button onClick={() => { setShowModal(false); setSaveError(""); }} className="btn btn-secondary">Cancel</button>
+              <button onClick={addContact} disabled={saving} className="btn btn-primary">
+                {saving && <RefreshCw className="animate-spin" />}
                 Add Contact
               </button>
             </div>

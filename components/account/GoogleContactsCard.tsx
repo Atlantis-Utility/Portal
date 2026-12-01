@@ -64,7 +64,7 @@ function GoogleMark() {
   );
 }
 
-const btn = "shrink-0 border border-[#eaeaea] bg-white text-[13px] font-medium text-[#0a0a0a] px-3 py-1.5 rounded-lg hover:bg-[#fafafa] transition-colors disabled:opacity-50";
+const btn = "btn btn-sm btn-secondary shrink-0";
 
 export default function GoogleContactsCard() {
   const toast = useToast();
@@ -135,8 +135,8 @@ export default function GoogleContactsCard() {
   const back = returned ? RETURNS[returned] : null;
 
   return (
-    <div className="bg-white border border-[#eaeaea] rounded-xl p-6">
-      <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-2">Google contacts</p>
+    <div className="card p-5">
+      <p className="section-title mb-2">Google contacts</p>
 
       {back && (
         <p className={`mb-3 text-xs rounded-lg px-3 py-2 ${back.ok ? "bg-tint-green text-ink-green" : "bg-tint-rose text-ink-rose"}`}>
@@ -145,20 +145,20 @@ export default function GoogleContactsCard() {
       )}
 
       {error ? (
-        <p className="text-sm text-[#666] flex items-center gap-2">
-          <AlertCircle className="w-3.5 h-3.5 text-[#f31260] shrink-0" /> {error}
+        <p className="text-sm text-fg-muted flex items-center gap-2">
+          <AlertCircle className="w-3.5 h-3.5 text-ink-rose shrink-0" /> {error}
         </p>
       ) : !data ? (
-        <p className="text-sm text-[#999]">Loading…</p>
+        <p className="text-sm text-fg-muted">Loading…</p>
       ) : !data.configured ? (
-        <p className="text-sm text-[#666]">
+        <p className="text-sm text-fg-muted">
           Syncing Google contacts isn&apos;t switched on for this site yet. An administrator needs to add the Google
           sign-in keys.
         </p>
       ) : !status ? (
         // ── Not connected ──
         <>
-          <p className="text-sm text-[#666] mb-4">
+          <p className="text-sm text-fg-muted mb-4">
             Sign in with Google and the contacts you save there appear in your extension&apos;s phone contact book,
             and stay up to date. Google is only read, never changed.
           </p>
@@ -170,15 +170,15 @@ export default function GoogleContactsCard() {
               type="button"
               disabled={!chosen}
               onClick={() => { window.location.href = `/api/google-contacts/connect?ext=${encodeURIComponent(chosen)}`; }}
-              className={`${btn} flex items-center gap-2`}
+              className={btn}
             >
               <GoogleMark /> Connect Google
             </button>
           </div>
         </>
       ) : status.removing ? (
-        <p className="text-sm text-[#666] flex items-center gap-2">
-          <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#999]" />
+        <p className="text-sm text-fg-muted flex items-center gap-2">
+          <RefreshCw className="w-3.5 h-3.5 animate-spin text-fg-subtle" />
           Removing the contacts Google sync added. This can take a few minutes.
         </p>
       ) : (
@@ -186,19 +186,19 @@ export default function GoogleContactsCard() {
         <>
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-sm text-[#0a0a0a] flex items-center gap-2">
+              <p className="text-sm text-fg flex items-center gap-2">
                 <GoogleMark />
                 <span className="truncate">{status.googleEmail || "Your Google account"}</span>
-                <span className="text-[#999]">→</span>
+                <span className="text-fg-subtle">→</span>
                 <span className="whitespace-nowrap">extension {status.extension}</span>
               </p>
-              <p className="text-xs text-[#999] mt-1">
+              <p className="text-xs text-fg-subtle mt-1">
                 {working ? "Copying your contacts…" : `Last checked ${ago(status.lastSyncAt)}`}
                 {" · checks for changes every 5 minutes"}
               </p>
             </div>
-            <button type="button" disabled={Boolean(busy) || !status.enabled} onClick={() => call("POST", "sync")} className={`${btn} flex items-center gap-1.5`}>
-              <RefreshCw className={`w-3.5 h-3.5 ${busy === "sync" ? "animate-spin" : ""}`} /> Sync now
+            <button type="button" disabled={Boolean(busy) || !status.enabled} onClick={() => call("POST", "sync")} className={btn}>
+              <RefreshCw className={busy === "sync" ? "animate-spin" : ""} /> Sync now
             </button>
           </div>
 
@@ -217,34 +217,34 @@ export default function GoogleContactsCard() {
             <p className="mt-4 text-xs bg-tint-amber text-ink-amber rounded-lg px-3 py-2">Last sync: {status.lastError}</p>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
-            <span className="px-2 py-0.5 rounded-full bg-tint-green text-ink-green">{status.counts.synced} in your contact book</span>
-            {status.counts.pending > 0 && <span className="px-2 py-0.5 rounded-full bg-tint-blue text-ink-blue">{status.counts.pending} on the way</span>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <span className="badge badge-green">{status.counts.synced} in your contact book</span>
+            {status.counts.pending > 0 && <span className="badge badge-blue">{status.counts.pending} on the way</span>}
             {status.counts.clash + status.counts.error > 0 && (
-              <button type="button" onClick={() => setShowProblems((v) => !v)} className="px-2 py-0.5 rounded-full bg-tint-amber text-ink-amber flex items-center gap-1">
+              <button type="button" onClick={() => setShowProblems((v) => !v)} className="badge badge-amber hover:bg-ink-amber/15 transition-colors">
                 {status.counts.clash + status.counts.error} not added
                 <ChevronDown className={`w-3 h-3 transition-transform ${showProblems ? "rotate-180" : ""}`} />
               </button>
             )}
-            {status.counts.skipped > 0 && <span className="px-2 py-0.5 rounded-full bg-tint-slate text-ink-slate">{status.counts.skipped} without a phone number</span>}
+            {status.counts.skipped > 0 && <span className="badge badge-neutral">{status.counts.skipped} without a phone number</span>}
           </div>
 
           {showProblems && status.problems.length > 0 && (
-            <div className="mt-3 border border-[#eaeaea] rounded-lg divide-y divide-[#eaeaea] max-h-56 overflow-y-auto">
-              <p className="px-3 py-2 text-[11px] text-[#666]">
+            <div className="mt-3 border border-line rounded-lg divide-y divide-line max-h-56 overflow-y-auto">
+              <p className="px-3 py-2 text-xs text-fg-muted">
                 RingLogix keeps one contact per name, so these were left out rather than overwrite a contact that was
                 already there. Rename one of them and it goes in on the next sync.
               </p>
               {status.problems.map((p, i) => (
                 <div key={i} className="px-3 py-1.5 flex items-center justify-between gap-3 text-xs">
-                  <span className="text-[#0a0a0a] truncate">{p.name || "(no name)"}</span>
-                  <span className="text-[#999] text-right">{p.note}</span>
+                  <span className="text-fg truncate">{p.name || "(no name)"}</span>
+                  <span className="text-fg-subtle text-right">{p.note}</span>
                 </div>
               ))}
             </div>
           )}
 
-          <div className="mt-5 pt-4 border-t border-[#eaeaea] flex flex-wrap items-center gap-2">
+          <div className="mt-5 pt-4 border-t border-line flex flex-wrap items-center gap-2">
             {changing ? (
               <>
                 <div className="w-56">
@@ -263,18 +263,18 @@ export default function GoogleContactsCard() {
                 >
                   Move them
                 </button>
-                <button type="button" onClick={() => { setChanging(false); setExt(""); }} className="text-[13px] text-[#666] px-2">Cancel</button>
+                <button type="button" onClick={() => { setChanging(false); setExt(""); }} className="btn btn-sm btn-ghost">Cancel</button>
               </>
             ) : leaving ? (
               <>
-                <span className="text-xs text-[#666] mr-1">Disconnect Google. The {status.counts.synced} contacts it added:</span>
+                <span className="text-xs text-fg-muted mr-1">Disconnect Google. The {status.counts.synced} contacts it added:</span>
                 <button type="button" disabled={Boolean(busy)} onClick={async () => { if (await call("DELETE", "disconnect")) { setLeaving(false); toast.success("Google disconnected. Your contacts were kept."); } }} className={btn}>
                   Keep them
                 </button>
-                <button type="button" disabled={Boolean(busy)} onClick={async () => { if (await call("DELETE", "disconnect", { query: "?remove=1" })) setLeaving(false); }} className={`${btn} text-[#f31260]`}>
+                <button type="button" disabled={Boolean(busy)} onClick={async () => { if (await call("DELETE", "disconnect", { query: "?remove=1" })) setLeaving(false); }} className={`${btn} text-ink-rose`}>
                   Remove them
                 </button>
-                <button type="button" onClick={() => setLeaving(false)} className="text-[13px] text-[#666] px-2">Cancel</button>
+                <button type="button" onClick={() => setLeaving(false)} className="btn btn-sm btn-ghost">Cancel</button>
               </>
             ) : (
               <>

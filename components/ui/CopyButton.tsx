@@ -62,11 +62,11 @@ export default function CopyButton({
       onClick={handleCopy}
       data-tip={copied ? "Copied" : label ? `Copy ${label}` : "Copy"}
       aria-label={copied ? "Copied" : label ? `Copy ${label}` : "Copy"}
-      className={`inline-flex items-center justify-center w-5 h-5 rounded-md text-[#999] hover:text-[#0070f3] hover:bg-[#f1f5f9] transition-colors shrink-0 ${
+      className={`inline-flex items-center justify-center w-5 h-5 rounded-md text-fg-subtle hover:text-brand hover:bg-surface-3 transition-colors shrink-0 ${
         revealOnHover ? "opacity-0 group-hover:opacity-100 focus:opacity-100" : ""
       } ${className}`}
     >
-      {copied ? <Check className="w-3 h-3 text-[#17c964]" /> : <Copy className="w-3 h-3" />}
+      {copied ? <Check className="w-3 h-3 text-ink-green" /> : <Copy className="w-3 h-3" />}
     </button>
   );
 }

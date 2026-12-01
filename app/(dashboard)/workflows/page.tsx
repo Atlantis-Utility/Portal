@@ -70,22 +70,22 @@ export default function WorkflowsPage() {
       />
 
       {!canSchedule ? (
-        <div className="bg-white border border-[#eaeaea] rounded-xl p-10 text-center">
-          <Lock className="w-6 h-6 text-[#bbb] mx-auto mb-3" />
-          <p className="text-sm font-medium text-[#0a0a0a] mb-1">You can&apos;t set up workflows yet</p>
-          <p className="text-xs text-[#999] max-w-sm mx-auto">
+        <div className="card py-10 px-5 text-center">
+          <Lock className="w-5 h-5 text-fg-faint mx-auto mb-3" />
+          <p className="text-sm text-fg-muted mb-1">You can&apos;t set up workflows yet</p>
+          <p className="text-xs text-fg-subtle max-w-sm mx-auto">
             Ask an administrator to tick <strong>Schedule messages</strong> under Messages in your profile.
           </p>
         </div>
       ) : error ? (
-        <div className="bg-white border border-[#eaeaea] rounded-xl p-10 text-center">
-          <AlertCircle className="w-6 h-6 text-[#f31260] mx-auto mb-3" />
-          <p className="text-sm text-[#0a0a0a] mb-1">Couldn&apos;t load what workflows need</p>
-          <p className="text-xs text-[#999]">{error}</p>
+        <div className="card py-10 px-5 text-center">
+          <AlertCircle className="w-5 h-5 text-ink-rose mx-auto mb-3" />
+          <p className="text-sm text-fg-muted mb-1">Couldn&apos;t load what workflows need</p>
+          <p className="text-xs text-fg-subtle">{error}</p>
         </div>
       ) : !data ? (
-        <div className="bg-white border border-[#eaeaea] rounded-xl p-10 text-center">
-          <RefreshCw className="w-5 h-5 animate-spin text-[#999] mx-auto" />
+        <div className="card py-10 px-5 text-center">
+          <RefreshCw className="w-5 h-5 animate-spin text-fg-subtle mx-auto" />
         </div>
       ) : (
         <ScheduledMessages inline {...data} />

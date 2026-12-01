@@ -9,19 +9,18 @@ interface FormFieldProps {
 export default function FormField({ label, required, error, children, hint }: FormFieldProps) {
   return (
     <div>
-      <label className="block text-xs font-medium text-[#444] uppercase tracking-wider mb-1.5">
+      <label className="field-label">
         {label}
-        {required && <span className="text-[#f31260] ml-0.5">*</span>}
+        {required && <span className="text-ink-rose ml-0.5">*</span>}
       </label>
       {children}
-      {hint && !error && <p className="text-[10px] text-[#999] mt-1">{hint}</p>}
-      {error && <p className="text-[10px] text-[#f31260] mt-1">{error}</p>}
+      {hint && !error && <p className="field-hint">{hint}</p>}
+      {error && <p className="text-xs text-ink-rose mt-1.5">{error}</p>}
     </div>
   );
 }
 
-export const inputClass =
-  "w-full border border-[#eaeaea] rounded-lg px-3 py-2 text-sm text-[#0a0a0a] placeholder:text-[#bbb] focus:outline-none focus:border-[#0070f3] transition-colors bg-white";
+/** The app's text field (see .input in globals.css). */
+export const inputClass = "input";
 
-export const selectClass =
-  "w-full border border-[#eaeaea] rounded-lg px-3 py-2 text-sm text-[#0a0a0a] focus:outline-none focus:border-[#0070f3] transition-colors bg-white cursor-pointer appearance-none";
+export const selectClass = "input";

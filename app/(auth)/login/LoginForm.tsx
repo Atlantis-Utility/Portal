@@ -136,8 +136,8 @@ export default function LoginForm() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="w-5 h-5 border-2 border-[#0a0a0a] border-t-transparent rounded-full animate-spin" />
+      <div className="flex items-center justify-center py-24">
+        <div className="w-5 h-5 border-2 border-fg border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -150,23 +150,19 @@ export default function LoginForm() {
   return (
     <div className="w-full max-w-sm">
       {/* Logo */}
-      {/* The wide-screen panel carries the brand; on a phone it's here. */}
-      <div className="flex lg:hidden items-center gap-2.5 justify-center mb-8">
-        <BrandMark size={32} />
-        <span className="text-[17px] font-semibold text-fg tracking-tight">Atlantis Portal</span>
-      </div>
-      <div className="hidden lg:block mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">Welcome back</h1>
-        <p className="text-sm text-fg-muted mt-1">Sign in to your Atlantis Portal.</p>
+      <div className="flex flex-col items-center text-center mb-6">
+        <BrandMark size={40} />
+        <span className="mt-4 text-xl font-semibold text-fg tracking-tight">Atlantis Portal</span>
+        <p className="mt-1 text-sm text-fg-muted">Sign in to your phone, messages and team.</p>
       </div>
 
-      <div className="bg-surface border border-line rounded-2xl p-8 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(0,0,0,0.12)]">
+      <div className="card p-8">
         {forgot ? (
           sent ? (
             <>
-              <h1 className="text-xl font-semibold text-[#0a0a0a] mb-1">Check your email</h1>
-              <p className="text-sm text-[#666]">
-                If <span className="font-medium text-[#0a0a0a]">{email.trim()}</span> has an account, a link to set a
+              <h1 className="text-lg font-semibold text-fg mb-1">Check your email</h1>
+              <p className="text-sm text-fg-muted">
+                If <span className="font-medium text-fg">{email.trim()}</span> has an account, a link to set a
                 new password is on its way. It works once and expires in an hour.
               </p>
               <button
@@ -175,7 +171,7 @@ export default function LoginForm() {
                   setForgot(false);
                   setSent(false);
                 }}
-                className="mt-6 w-full border border-[#eaeaea] bg-white text-sm font-medium text-[#0a0a0a] px-4 py-2.5 rounded-lg hover:bg-[#fafafa] transition-colors"
+                className="btn btn-secondary w-full h-10 mt-6"
               >
                 Back to sign in
               </button>
@@ -183,30 +179,36 @@ export default function LoginForm() {
           ) : (
             <>
               <div className="mb-6">
-                <h1 className="text-xl font-semibold text-[#0a0a0a] mb-1">Forgot your password?</h1>
-                <p className="text-sm text-[#666]">We&apos;ll email you a link to set a new one.</p>
+                <h1 className="text-lg font-semibold text-fg mb-1">Forgot your password?</h1>
+                <p className="text-sm text-fg-muted">We&apos;ll email you a link to set a new one.</p>
               </div>
               <form onSubmit={handleForgot} className="space-y-3">
-                <input
-                  type="email"
-                  autoComplete="email"
-                  autoFocus
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full text-sm border border-[#eaeaea] rounded-lg px-3 py-2.5 outline-none focus:border-[#0070f3] transition-colors"
-                />
+                <div>
+                  <label htmlFor="forgot-email" className="field-label">
+                    Email
+                  </label>
+                  <input
+                    id="forgot-email"
+                    type="email"
+                    autoComplete="email"
+                    autoFocus
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="input h-10"
+                  />
+                </div>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full bg-[#0a0a0a] text-white text-sm font-medium px-4 py-2.5 rounded-lg hover:bg-[#333] transition-colors disabled:opacity-50"
+                  className="btn btn-primary w-full h-10"
                 >
                   {busy ? "Sending…" : "Send the link"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setForgot(false)}
-                  className="w-full text-[13px] text-[#666] py-1.5 rounded-lg hover:bg-[#fafafa] transition-colors"
+                  className="btn btn-ghost btn-sm w-full"
                 >
                   Back to sign in
                 </button>
@@ -216,20 +218,20 @@ export default function LoginForm() {
         ) : (
           <>
             <div className="mb-6">
-              <h1 className="text-xl font-semibold text-[#0a0a0a] mb-1">Sign in</h1>
-              <p className="text-sm text-[#666]">With Microsoft, Google, or the email and password you were invited with.</p>
+              <h1 className="text-lg font-semibold text-fg mb-1">Sign in</h1>
+              <p className="text-sm text-fg-muted">With Microsoft, Google, or the email and password you were invited with.</p>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {/* Microsoft */}
               <button
                 type="button"
                 onClick={handleMicrosoft}
                 disabled={msBusy}
-                className="w-full flex items-center gap-3 border border-[#eaeaea] bg-white text-sm font-medium text-[#0a0a0a] px-4 py-2.5 rounded-lg hover:bg-[#fafafa] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="btn btn-secondary w-full h-10"
               >
                 {msBusy ? (
-                  <span className="w-4.5 h-4.5 border-2 border-[#ccc] border-t-[#0a0a0a] rounded-full animate-spin shrink-0" />
+                  <span className="w-4 h-4 border-2 border-line-strong border-t-fg rounded-full animate-spin shrink-0" />
                 ) : (
                   <svg width="18" height="18" viewBox="0 0 18 18" fill="none" className="shrink-0">
                     <rect x="1" y="1" width="7.5" height="7.5" fill="#F25022" />
@@ -238,7 +240,7 @@ export default function LoginForm() {
                     <rect x="9.5" y="9.5" width="7.5" height="7.5" fill="#FFB900" />
                   </svg>
                 )}
-                <span className="flex-1 text-left">{msBusy ? "Signing in…" : "Continue with Microsoft"}</span>
+                <span>{msBusy ? "Signing in…" : "Continue with Microsoft"}</span>
               </button>
 
               {/* Google */}
@@ -246,10 +248,10 @@ export default function LoginForm() {
                 type="button"
                 onClick={handleGoogle}
                 disabled={googleBusy}
-                className="w-full flex items-center gap-3 border border-[#eaeaea] bg-white text-sm font-medium text-[#0a0a0a] px-4 py-2.5 rounded-lg hover:bg-[#fafafa] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="btn btn-secondary w-full h-10"
               >
                 {googleBusy ? (
-                  <span className="w-4.5 h-4.5 border-2 border-[#ccc] border-t-[#0a0a0a] rounded-full animate-spin shrink-0" />
+                  <span className="w-4 h-4 border-2 border-line-strong border-t-fg rounded-full animate-spin shrink-0" />
                 ) : (
                   <svg width="18" height="18" viewBox="0 0 48 48" className="shrink-0" aria-hidden>
                     <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
@@ -258,7 +260,7 @@ export default function LoginForm() {
                     <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
                   </svg>
                 )}
-                <span className="flex-1 text-left">{googleBusy ? "Signing in…" : "Continue with Google"}</span>
+                <span>{googleBusy ? "Signing in…" : "Continue with Google"}</span>
               </button>
 
 
@@ -270,42 +272,54 @@ export default function LoginForm() {
               <button
                 type="button"
                 onClick={() => setShowPassword(true)}
-                className="mt-3 w-full flex items-center gap-3 border border-[#eaeaea] bg-white text-sm font-medium text-[#0a0a0a] px-4 py-2.5 rounded-lg hover:bg-[#fafafa] transition-colors"
+                className="btn btn-secondary w-full h-10 mt-2.5"
               >
-                <Mail className="w-4.5 h-4.5 text-[#666] shrink-0" />
-                <span className="flex-1 text-left">Continue with email and password</span>
+                <Mail className="text-fg-muted" />
+                <span>Continue with email and password</span>
               </button>
             )}
 
             {showPassword && (
               <>
                 <div className="flex items-center gap-3 my-5">
-                  <span className="h-px flex-1 bg-[#eaeaea]" />
-                  <span className="text-[11px] text-[#999]">or</span>
-                  <span className="h-px flex-1 bg-[#eaeaea]" />
+                  <span className="h-px flex-1 bg-line" />
+                  <span className="text-xs text-fg-subtle">or</span>
+                  <span className="h-px flex-1 bg-line" />
                 </div>
 
                 <form onSubmit={handlePassword} className="space-y-3">
-                  <input
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="w-full text-sm border border-[#eaeaea] rounded-lg px-3 py-2.5 outline-none focus:border-[#0070f3] transition-colors"
-                  />
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password"
-                    className="w-full text-sm border border-[#eaeaea] rounded-lg px-3 py-2.5 outline-none focus:border-[#0070f3] transition-colors"
-                  />
+                  <div>
+                    <label htmlFor="login-email" className="field-label">
+                      Email
+                    </label>
+                    <input
+                      id="login-email"
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="input h-10"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="login-password" className="field-label">
+                      Password
+                    </label>
+                    <input
+                      id="login-password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Password"
+                      className="input h-10"
+                    />
+                  </div>
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full bg-[#0a0a0a] text-white text-sm font-medium px-4 py-2.5 rounded-lg hover:bg-[#333] transition-colors disabled:opacity-50"
+                    className="btn btn-primary w-full h-10"
                   >
                     {busy ? "Signing in…" : "Sign in"}
                   </button>
@@ -315,7 +329,7 @@ export default function LoginForm() {
                       setForgot(true);
                       setError("");
                     }}
-                    className="w-full text-[12px] text-[#666] py-1 rounded-lg hover:bg-[#fafafa] transition-colors"
+                    className="btn btn-ghost btn-sm w-full"
                   >
                     Forgot your password?
                   </button>
@@ -326,13 +340,13 @@ export default function LoginForm() {
         )}
 
         {message && (
-          <p className="mt-4 text-xs text-[#f31260] bg-[#fff0f3] border border-[#fecdd3] rounded-lg px-3 py-2">
+          <p className="mt-4 text-xs text-ink-rose bg-tint-rose border border-ink-rose/30 rounded-lg px-3 py-2">
             {message}
           </p>
         )}
       </div>
 
-      <p className="text-center text-xs text-[#999] mt-5">Atlantis Utility &copy; {new Date().getFullYear()}</p>
+      <p className="text-center text-xs text-fg-subtle mt-6">&copy; {new Date().getFullYear()} Atlantis Utility</p>
     </div>
   );
 }

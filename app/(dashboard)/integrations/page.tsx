@@ -99,24 +99,24 @@ export default function IntegrationsPage() {
       />
 
       {error && (
-        <div className="bg-white border border-[#eaeaea] rounded-xl p-8 text-center mb-6">
-          <AlertCircle className="w-6 h-6 text-[#f31260] mx-auto mb-3" />
-          <p className="text-sm text-[#0a0a0a] mb-1">Couldn&apos;t load integrations</p>
-          <p className="text-xs text-[#999]">{error}</p>
+        <div className="card py-10 px-5 text-center mb-5">
+          <AlertCircle className="w-5 h-5 text-ink-rose mx-auto mb-3" />
+          <p className="text-sm text-fg mb-1">Couldn&apos;t load integrations</p>
+          <p className="text-xs text-fg-subtle">{error}</p>
         </div>
       )}
 
       {/* ── Connected ── */}
-      <section className="mb-8">
-        <h2 className="text-[11px] font-semibold text-[#999] uppercase tracking-widest mb-3">Connected</h2>
+      <section className="mb-7">
+        <h2 className="text-xs font-medium text-fg-subtle mb-3">Connected</h2>
         {list === null && !error ? (
-          <div className="bg-white border border-[#eaeaea] rounded-xl p-8 text-center">
-            <RefreshCw className="w-5 h-5 animate-spin text-[#999] mx-auto" />
+          <div className="card py-10 px-5 text-center">
+            <RefreshCw className="w-5 h-5 animate-spin text-fg-subtle mx-auto" />
           </div>
         ) : list && list.length === 0 ? (
-          <div className="bg-white border border-[#eaeaea] rounded-xl p-8 text-center">
-            <Plug className="w-6 h-6 text-[#bbb] mx-auto mb-2" />
-            <p className="text-sm text-[#666]">Nothing connected yet. Pick something below.</p>
+          <div className="card py-10 px-5 text-center">
+            <Plug className="w-5 h-5 text-fg-faint mx-auto mb-3" />
+            <p className="text-sm text-fg-muted">Nothing connected yet. Pick something below.</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -142,23 +142,23 @@ export default function IntegrationsPage() {
         if (!providers.length) return null;
         return (
           <section key={cat} className="mb-7">
-            <h2 className="text-[11px] font-semibold text-[#999] uppercase tracking-widest mb-3">{cat}</h2>
+            <h2 className="text-xs font-medium text-fg-subtle mb-3">{cat}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {providers.map((p) => (
-                <div key={p.id} className="bg-white border border-[#eaeaea] rounded-xl p-4 flex flex-col">
+                <div key={p.id} className="card p-4 flex flex-col">
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <p className="text-sm font-semibold text-[#0a0a0a]">{p.label}</p>
+                    <p className="section-title">{p.label}</p>
                     {!p.available && (
-                      <span className="text-[10px] font-medium rounded px-1.5 py-0.5 bg-[#f5f5f5] text-[#666]">Coming</span>
+                      <span className="badge badge-neutral">Coming</span>
                     )}
                   </div>
-                  <p className="text-xs text-[#666] leading-relaxed flex-1">{p.blurb}</p>
+                  <p className="text-[13px] text-fg-muted leading-relaxed flex-1">{p.blurb}</p>
                   {p.available && (
                     <button
                       onClick={() => setEditing({ provider: p, existing: null })}
-                      className="mt-3 self-start flex items-center gap-1.5 bg-[#0070f3] text-white text-xs font-medium rounded-lg px-3 h-8 hover:bg-[#0060df] transition-colors"
+                      className="btn btn-sm btn-secondary mt-3 self-start"
                     >
-                      <Link2 className="w-3.5 h-3.5" /> Connect
+                      <Link2 /> Connect
                     </button>
                   )}
                 </div>
@@ -215,31 +215,31 @@ function Connected({
   }
 
   const status = !item.enabled
-    ? { icon: Pause, text: "Switched off", cls: "text-[#666]" }
+    ? { icon: Pause, text: "Switched off", cls: "text-fg-muted" }
     : item.lastStatus === "error"
-      ? { icon: AlertCircle, text: "Last sync failed", cls: "text-[#b91c1c]" }
+      ? { icon: AlertCircle, text: "Last sync failed", cls: "text-ink-rose" }
       : item.lastStatus === "ok"
-        ? { icon: CheckCircle2, text: "Working", cls: "text-[#15803d]" }
-        : { icon: Clock, text: provider?.syncs ? "Not synced yet" : "Ready", cls: "text-[#666]" };
-  const btn = "flex items-center gap-1.5 text-xs font-medium text-[#444] border border-[#eaeaea] bg-white rounded-lg px-2.5 h-8 hover:bg-[#fafafa] transition-colors disabled:opacity-40";
+        ? { icon: CheckCircle2, text: "Working", cls: "text-ink-green" }
+        : { icon: Clock, text: provider?.syncs ? "Not synced yet" : "Ready", cls: "text-fg-muted" };
+  const btn = "btn btn-sm btn-secondary";
   const minutes = Number(item.config.syncMinutes ?? 0);
 
   return (
-    <div className="bg-white border border-[#eaeaea] rounded-xl p-4">
+    <div className="card p-4">
       <div className="flex flex-wrap items-start gap-3">
-        <button onClick={toggle} className="mt-0.5 text-[#999] hover:text-[#0a0a0a]" data-tip="Activity">
+        <button onClick={toggle} className="mt-0.5 text-fg-subtle hover:text-fg" data-tip="Activity">
           {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <p className="text-sm font-semibold text-[#0a0a0a]">{item.name}</p>
-            <span className="text-[10px] text-[#999]">{provider?.label}</span>
+            <p className="section-title">{item.name}</p>
+            <span className="text-xs text-fg-subtle">{provider?.label}</span>
           </div>
           <p className={`text-xs mt-0.5 flex items-center gap-1 ${status.cls}`}>
             <status.icon className="w-3.5 h-3.5" /> {status.text}
-            {item.lastStatus === "error" && item.lastError ? <span className="text-[#999]"> · {item.lastError}</span> : null}
+            {item.lastStatus === "error" && item.lastError ? <span className="text-fg-subtle"> · {item.lastError}</span> : null}
           </p>
-          <p className="text-[11px] text-[#999] mt-0.5">
+          <p className="text-xs text-fg-subtle mt-0.5">
             {provider?.syncs || item.provider === "webhook_in" ? `${item.contactCount} contact${item.contactCount === 1 ? "" : "s"}` : ""}
             {provider?.syncs ? ` · ${minutes > 0 ? `syncs every ${minutes} min` : "syncs by hand only"}` : ""}
             {item.lastSyncAt ? ` · last ${showTime(item.lastSyncAt)}` : ""}
@@ -247,41 +247,41 @@ function Connected({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button onClick={() => onAct("test")} disabled={busy} className={btn}><CheckCircle2 className="w-3.5 h-3.5" /> Test</button>
+          <button onClick={() => onAct("test")} disabled={busy} className={btn}><CheckCircle2 /> Test</button>
           {provider?.syncs && (
             <button onClick={() => onAct("sync")} disabled={busy || !item.enabled} className={btn}>
-              <RefreshCw className={`w-3.5 h-3.5 ${busy ? "animate-spin" : ""}`} /> Sync now
+              <RefreshCw className={busy ? "animate-spin" : ""} /> Sync now
             </button>
           )}
           {item.provider === "webhook_out" && (
-            <button onClick={() => onAct("send_test")} disabled={busy || !item.enabled} className={btn}><Send className="w-3.5 h-3.5" /> Send test event</button>
+            <button onClick={() => onAct("send_test")} disabled={busy || !item.enabled} className={btn}><Send /> Send test event</button>
           )}
           {item.provider === "webhook_in" && (
-            <button onClick={() => onAct("new_hook_url")} disabled={busy} className={btn}><KeyRound className="w-3.5 h-3.5" /> New URL</button>
+            <button onClick={() => onAct("new_hook_url")} disabled={busy} className={btn}><KeyRound /> New URL</button>
           )}
           {provider && provider.fields.length > 0 && (
-            <button onClick={onEdit} disabled={busy} className={btn}><Pencil className="w-3.5 h-3.5" /> Edit</button>
+            <button onClick={onEdit} disabled={busy} className={btn}><Pencil /> Edit</button>
           )}
           <button onClick={() => onAct(item.enabled ? "disable" : "enable")} disabled={busy} className={btn}>
-            {item.enabled ? <><Pause className="w-3.5 h-3.5" /> Switch off</> : <><Play className="w-3.5 h-3.5" /> Switch on</>}
+            {item.enabled ? <><Pause /> Switch off</> : <><Play /> Switch on</>}
           </button>
-          <button onClick={() => onAct("delete")} disabled={busy} className={btn} data-tip="Remove"><Trash2 className="w-3.5 h-3.5" /></button>
+          <button onClick={() => onAct("delete")} disabled={busy} className={`${btn} btn-icon`} data-tip="Remove"><Trash2 /></button>
         </div>
       </div>
 
       {open && (
-        <div className="ml-7 mt-3 border-t border-[#eaeaea] pt-3">
+        <div className="ml-7 mt-3 border-t border-line pt-3">
           {events === null ? (
-            <RefreshCw className="w-4 h-4 animate-spin text-[#999]" />
+            <RefreshCw className="w-4 h-4 animate-spin text-fg-subtle" />
           ) : events.length === 0 ? (
-            <p className="text-[11px] text-[#999]">No activity yet.</p>
+            <p className="text-xs text-fg-subtle">No activity yet.</p>
           ) : (
             <ul className="space-y-1">
               {events.map((e) => (
-                <li key={e.id} className="text-[11px]">
-                  <span className={e.ok ? "text-[#15803d]" : "text-[#b91c1c]"}>{e.ok ? "✓" : "✕"}</span>
-                  <span className="text-[#999]"> {showTime(e.at)} · {e.kind.replace("_", " ")} · </span>
-                  <span className="text-[#444]">{e.summary}</span>
+                <li key={e.id} className="text-xs">
+                  <span className={e.ok ? "text-ink-green" : "text-ink-rose"}>{e.ok ? "✓" : "✕"}</span>
+                  <span className="text-fg-subtle"> {showTime(e.at)} · {e.kind.replace("_", " ")} · </span>
+                  <span className="text-fg-muted">{e.summary}</span>
                 </li>
               ))}
             </ul>
@@ -339,23 +339,23 @@ function ConnectForm({
     }
   }
 
-  const field = "w-full text-sm bg-[#fafafa] border border-[#eaeaea] rounded-lg px-3 py-2 outline-none focus:border-[#0070f3] focus:bg-white transition-colors";
+  const field = "input";
 
   return (
     <Overlay onDismiss={onClose} dismissable={!saving} className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3 md:p-6">
-      <div className="bg-white border border-[#eaeaea] rounded-2xl shadow-xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden">
-        <header className="flex items-center justify-between px-5 py-3.5 border-b border-[#eaeaea] shrink-0">
-          <p className="text-sm font-semibold text-[#0a0a0a]">{existing ? `Edit ${existing.name}` : `Connect ${provider.label}`}</p>
-          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg text-[#666] hover:bg-[#fafafa]"><X className="w-4 h-4" /></button>
+      <div className="bg-surface border border-line rounded-xl shadow-lg w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden">
+        <header className="flex items-center justify-between px-5 py-3.5 border-b border-line shrink-0">
+          <p className="section-title">{existing ? `Edit ${existing.name}` : `Connect ${provider.label}`}</p>
+          <button onClick={onClose} className="btn btn-sm btn-ghost btn-icon"><X /></button>
         </header>
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {provider.howTo && (
-            <ol className="text-xs text-[#444] bg-[#eff6ff] rounded-lg px-4 py-3 space-y-1 list-decimal list-inside">
+            <ol className="text-xs text-fg-muted bg-tint-blue rounded-lg px-4 py-3 space-y-1 list-decimal list-inside">
               {provider.howTo.map((s) => <li key={s}>{s}</li>)}
             </ol>
           )}
           {provider.id === "webhook_in" && (
-            <p className="text-xs text-[#444] bg-[#eff6ff] rounded-lg px-4 py-3">
+            <p className="text-xs text-fg-muted bg-tint-blue rounded-lg px-4 py-3">
               You&apos;ll get a private URL once this is saved. Anything that POSTs contacts to it as JSON (one, a list,
               or {"{ \"contacts\": [...] }"}) has them added here. Fields named like name, phone, email and company are
               recognised automatically.
@@ -363,16 +363,16 @@ function ConnectForm({
           )}
 
           <div>
-            <label className="block text-[11px] font-medium text-[#666] mb-1.5">Name</label>
+            <label className="field-label">Name</label>
             <input className={field} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
           </div>
 
           {provider.fields.map((f) => (
             <div key={f.key}>
-              <label className="block text-[11px] font-medium text-[#666] mb-1.5">
+              <label className="field-label">
                 {f.label}
-                {f.optional && <span className="text-[#bbb] font-normal"> optional</span>}
-                {f.secret && existing?.hasSecret && <span className="text-[#15803d] font-normal"> · saved; leave blank to keep</span>}
+                {f.optional && <span className="text-fg-subtle font-normal"> optional</span>}
+                {f.secret && existing?.hasSecret && <span className="text-ink-green font-normal"> · saved; leave blank to keep</span>}
               </label>
               {f.multiline ? (
                 <textarea
@@ -392,40 +392,40 @@ function ConnectForm({
                   onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
                 />
               )}
-              {f.help && <p className="text-[10px] text-[#999] mt-1">{f.help}</p>}
+              {f.help && <p className="field-hint">{f.help}</p>}
             </div>
           ))}
 
           {provider.id === "webhook_out" && (
             <div>
-              <label className="block text-[11px] font-medium text-[#666] mb-1.5">Send these events</label>
+              <label className="field-label">Send these events</label>
               <div className="space-y-1.5">
                 {OUTGOING_EVENTS.map((e) => (
-                  <label key={e.key} className="flex items-center gap-2 text-xs text-[#0a0a0a] cursor-pointer">
+                  <label key={e.key} className="flex items-center gap-2 text-[13px] text-fg cursor-pointer">
                     <input
                       type="checkbox"
                       checked={events.includes(e.key)}
                       onChange={(ev) => setEvents((list) => ev.target.checked ? [...list, e.key] : list.filter((x) => x !== e.key))}
                     />
-                    {e.label} <span className="text-[10px] text-[#bbb] font-mono">{e.key}</span>
+                    {e.label} <span className="text-[11px] text-fg-subtle font-mono">{e.key}</span>
                   </label>
                 ))}
               </div>
             </div>
           )}
 
-          <p className="text-[10px] text-[#999]">
+          <p className="text-xs text-fg-subtle">
             Credentials are encrypted on the server and never shown again. This app only reads from {provider.label}; it doesn&apos;t change anything there.
           </p>
         </div>
-        <footer className="flex justify-end gap-2 px-5 py-3 border-t border-[#eaeaea] shrink-0">
-          <button onClick={onClose} className="text-sm font-medium text-[#666] px-4 h-9 rounded-lg hover:bg-[#fafafa]">Cancel</button>
+        <footer className="flex justify-end gap-2 px-5 py-3 border-t border-line shrink-0">
+          <button onClick={onClose} className="btn btn-secondary">Cancel</button>
           <button
             onClick={save}
             disabled={saving}
-            className="flex items-center gap-2 bg-[#0070f3] text-white text-sm font-medium px-4 h-9 rounded-lg hover:bg-[#0060df] disabled:opacity-40"
+            className="btn btn-primary"
           >
-            {saving && <RefreshCw className="w-4 h-4 animate-spin" />}
+            {saving && <RefreshCw className="animate-spin" />}
             {existing ? "Save" : "Connect"}
           </button>
         </footer>
@@ -441,26 +441,26 @@ function HookUrl({ url, onClose }: { url: string; onClose: () => void }) {
   const example = `curl -X POST '${url}' \\\n  -H 'Content-Type: application/json' \\\n  -d '{"name":"Jane Example","phone":"555-555-0100","email":"jane@example.com"}'`;
   return (
     <Overlay onDismiss={onClose} className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3 md:p-6">
-      <div className="bg-white border border-[#eaeaea] rounded-2xl shadow-xl w-full max-w-lg p-5 space-y-4">
+      <div className="bg-surface border border-line rounded-xl shadow-lg w-full max-w-lg p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <p className="text-sm font-semibold text-[#0a0a0a]">Your webhook URL</p>
-          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg text-[#666] hover:bg-[#fafafa]"><X className="w-4 h-4" /></button>
+          <p className="section-title">Your webhook URL</p>
+          <button onClick={onClose} className="btn btn-sm btn-ghost btn-icon"><X /></button>
         </div>
-        <p className="text-xs text-[#b91c1c] bg-[#fef2f2] rounded-lg px-3 py-2">
+        <p className="text-xs text-ink-rose bg-tint-rose rounded-lg px-3 py-2">
           Copy it now. It&apos;s only shown this once; if it&apos;s lost, make a new one. Anyone with it can add contacts, so keep it private.
         </p>
         <div className="flex gap-2">
-          <input readOnly value={url} className="flex-1 text-xs font-mono bg-[#fafafa] border border-[#eaeaea] rounded-lg px-3 py-2" onFocus={(e) => e.target.select()} />
+          <input readOnly value={url} className="input flex-1 min-w-0 font-mono text-xs" onFocus={(e) => e.target.select()} />
           <button
             onClick={() => navigator.clipboard.writeText(url).then(() => toast.success("Copied."))}
-            className="flex items-center gap-1.5 bg-[#0070f3] text-white text-xs font-medium rounded-lg px-3 hover:bg-[#0060df]"
+            className="btn btn-primary shrink-0"
           >
-            <Copy className="w-3.5 h-3.5" /> Copy
+            <Copy /> Copy
           </button>
         </div>
         <div>
-          <p className="text-[11px] font-medium text-[#666] mb-1.5">Try it</p>
-          <pre className="text-[10px] font-mono bg-[#fafafa] border border-[#eaeaea] rounded-lg p-3 overflow-x-auto whitespace-pre">{example}</pre>
+          <p className="field-label">Try it</p>
+          <pre className="text-[11px] font-mono bg-surface-2 border border-line rounded-lg p-3 overflow-x-auto whitespace-pre">{example}</pre>
         </div>
       </div>
     </Overlay>

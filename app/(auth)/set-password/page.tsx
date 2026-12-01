@@ -92,26 +92,26 @@ function SetPasswordForm() {
 
   return (
     <div className="w-full max-w-sm">
-      <div className="flex lg:hidden items-center gap-2.5 justify-center mb-8">
-        <BrandMark size={32} />
-        <span className="text-[17px] font-semibold text-fg tracking-tight">Atlantis Portal</span>
+      <div className="flex flex-col items-center text-center mb-6">
+        <BrandMark size={40} />
+        <span className="mt-4 text-xl font-semibold text-fg tracking-tight">Atlantis Portal</span>
       </div>
 
-      <div className="bg-surface border border-line rounded-2xl p-8 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-12px_rgba(0,0,0,0.12)]">
+      <div className="card p-8">
         {stage === "verifying" && (
-          <div className="flex items-center gap-3 text-sm text-[#666]">
-            <span className="w-4 h-4 border-2 border-[#ccc] border-t-[#0a0a0a] rounded-full animate-spin" />
+          <div className="flex items-center gap-3 text-sm text-fg-muted">
+            <span className="w-4 h-4 border-2 border-line-strong border-t-fg rounded-full animate-spin" />
             Checking your link…
           </div>
         )}
 
         {stage === "invalid" && (
           <>
-            <h1 className="text-xl font-semibold text-[#0a0a0a] mb-1">This link won&apos;t work</h1>
-            <p className="text-sm text-[#666]">{error || "The link is missing its token."}</p>
+            <h1 className="text-lg font-semibold text-fg mb-1">This link won&apos;t work</h1>
+            <p className="text-sm text-fg-muted">{error || "The link is missing its token."}</p>
             <a
               href="/login"
-              className="mt-6 inline-flex w-full items-center justify-center bg-[#0a0a0a] text-white text-sm font-medium px-4 py-2.5 rounded-lg hover:bg-[#333] transition-colors"
+              className="btn btn-primary w-full h-10 mt-6"
             >
               Back to sign in
             </a>
@@ -120,18 +120,18 @@ function SetPasswordForm() {
 
         {stage === "done" && (
           <>
-            <h1 className="text-xl font-semibold text-[#0a0a0a] mb-1">You&apos;re all set</h1>
-            <p className="text-sm text-[#666]">Taking you in…</p>
+            <h1 className="text-lg font-semibold text-fg mb-1">You&apos;re all set</h1>
+            <p className="text-sm text-fg-muted">Taking you in…</p>
           </>
         )}
 
         {(stage === "ready" || stage === "saving") && (
           <>
             <div className="mb-6">
-              <h1 className="text-xl font-semibold text-[#0a0a0a] mb-1">
+              <h1 className="text-lg font-semibold text-fg mb-1">
                 {type === "invite" ? "Choose a password" : "Set a new password"}
               </h1>
-              <p className="text-sm text-[#666]">
+              <p className="text-sm text-fg-muted">
                 {type === "invite"
                   ? "This is what you'll sign in with from now on."
                   : "You'll use this the next time you sign in."}
@@ -145,8 +145,8 @@ function SetPasswordForm() {
                 save();
               }}
             >
-              <div className="space-y-1.5">
-                <label htmlFor="password" className="text-[11px] font-medium text-[#666]">
+              <div>
+                <label htmlFor="password" className="field-label">
                   New password
                 </label>
                 <input
@@ -157,11 +157,11 @@ function SetPasswordForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={PASSWORD_HINT}
-                  className="w-full text-sm border border-[#eaeaea] rounded-lg px-3 py-2.5 outline-none focus:border-[#0070f3] transition-colors"
+                  className="input h-10"
                 />
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="confirm" className="text-[11px] font-medium text-[#666]">
+              <div>
+                <label htmlFor="confirm" className="field-label">
                   Again, to be sure
                 </label>
                 <input
@@ -170,13 +170,13 @@ function SetPasswordForm() {
                   autoComplete="new-password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
-                  className="w-full text-sm border border-[#eaeaea] rounded-lg px-3 py-2.5 outline-none focus:border-[#0070f3] transition-colors"
+                  className="input h-10"
                 />
               </div>
               <button
                 type="submit"
                 disabled={stage === "saving"}
-                className="w-full bg-[#0a0a0a] text-white text-sm font-medium px-4 py-2.5 rounded-lg hover:bg-[#333] transition-colors disabled:opacity-50"
+                className="btn btn-primary w-full h-10"
               >
                 {stage === "saving" ? "Saving…" : "Save and sign in"}
               </button>
@@ -185,7 +185,7 @@ function SetPasswordForm() {
         )}
 
         {error && stage !== "invalid" && (
-          <p className="mt-4 text-xs text-[#f31260] bg-[#fff0f3] border border-[#fecdd3] rounded-lg px-3 py-2">
+          <p className="mt-4 text-xs text-ink-rose bg-tint-rose border border-ink-rose/30 rounded-lg px-3 py-2">
             {error}
           </p>
         )}
@@ -198,8 +198,8 @@ export default function SetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="w-5 h-5 border-2 border-[#0a0a0a] border-t-transparent rounded-full animate-spin" />
+        <div className="flex items-center justify-center py-24">
+          <div className="w-5 h-5 border-2 border-fg border-t-transparent rounded-full animate-spin" />
         </div>
       }
     >

@@ -165,9 +165,14 @@ for which migrations to run.
   account is staff (`requireStaffAdmin`). Extension numbers, session ids
   and contact ids repeat across customers: key anything by account first.
 
-- **Dark mode is an allowlist.** `app/globals.css` darkens a fixed set of
-  hex classes. A background outside that list stays bright white at
-  night. Check before choosing a colour.
+- **One design system** (`app/globals.css`): Inter, colour tokens
+  (`bg-surface`, `text-fg-muted`, `border-line`, `bg-brand`, `bg-tint-*`/
+  `text-ink-*`…) that switch with dark mode by themselves, and the building
+  blocks `.btn` (+ `btn-primary|secondary|ghost|brand|danger`, `btn-sm`,
+  `btn-icon`), `.input`, `.field-label`, `.card`, `.badge` (+ `badge-*`).
+  Use them instead of restating padding, radius and colour; never a hex
+  class or `bg-white` (those only darken if they're in the old override
+  list at the bottom of the file).
 - **React Compiler lint is on.** `react-hooks/set-state-in-effect` is an
   error: derive state, or use lazy initial state — never `setState` in an
   effect.

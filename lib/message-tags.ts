@@ -19,12 +19,12 @@ export interface MessageTag {
 }
 
 export const MESSAGE_TAGS: MessageTag[] = [
-  { key: "urgent",    label: "Urgent",    className: "bg-[#fef2f2] text-[#b91c1c]", dot: "bg-[#f31260]" },
-  { key: "follow-up", label: "Follow up", className: "bg-[#fff7e6] text-[#92400e]", dot: "bg-[#f5a524]" },
-  { key: "support",   label: "Support",   className: "bg-[#eff6ff] text-[#0070f3]", dot: "bg-[#0070f3]" },
-  { key: "billing",   label: "Billing",   className: "bg-[#f3e8ff] text-[#7c3aed]", dot: "bg-[#7c3aed]" },
-  { key: "sales",     label: "Sales",     className: "bg-[#f0fdf4] text-[#15803d]", dot: "bg-[#17c964]" },
-  { key: "resolved",  label: "Resolved",  className: "bg-[#f5f5f5] text-[#666]",    dot: "bg-[#999]" },
+  { key: "urgent",    label: "Urgent",    className: "bg-tint-rose text-ink-rose", dot: "bg-ink-rose" },
+  { key: "follow-up", label: "Follow up", className: "bg-tint-amber text-ink-amber", dot: "bg-ink-amber" },
+  { key: "support",   label: "Support",   className: "bg-tint-blue text-brand", dot: "bg-brand" },
+  { key: "billing",   label: "Billing",   className: "bg-tint-violet text-ink-violet", dot: "bg-[#7c3aed]" },
+  { key: "sales",     label: "Sales",     className: "bg-tint-green text-ink-green", dot: "bg-ink-green" },
+  { key: "resolved",  label: "Resolved",  className: "bg-surface-3 text-fg-muted",    dot: "bg-[#999]" },
 ];
 
 export const TAG_BY_KEY: Record<string, MessageTag> = Object.fromEntries(

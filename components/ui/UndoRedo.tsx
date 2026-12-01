@@ -9,8 +9,7 @@ import type { UndoStack } from "@/lib/use-undo";
  * click can move hundreds of rows, you want to know which click.
  */
 export default function UndoRedo({ stack }: { stack: UndoStack }) {
-  const base =
-    "flex items-center justify-center w-8 h-8 rounded-md border border-[#eaeaea] bg-white text-[#666] transition-colors hover:bg-[#fafafa] hover:text-[#0a0a0a] disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-[#666]";
+  const base = "btn btn-secondary btn-sm btn-icon";
 
   return (
     <div className="flex items-center gap-1">
@@ -21,7 +20,7 @@ export default function UndoRedo({ stack }: { stack: UndoStack }) {
         aria-label={stack.undoLabel ? `Undo: ${stack.undoLabel}` : "Nothing to undo"}
         className={base}
       >
-        {stack.busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Undo2 className="w-3.5 h-3.5" />}
+        {stack.busy ? <Loader2 className="animate-spin" /> : <Undo2 />}
       </button>
       <button
         onClick={stack.redo}
@@ -30,7 +29,7 @@ export default function UndoRedo({ stack }: { stack: UndoStack }) {
         aria-label={stack.redoLabel ? `Redo: ${stack.redoLabel}` : "Nothing to redo"}
         className={base}
       >
-        <Redo2 className="w-3.5 h-3.5" />
+        <Redo2 />
       </button>
     </div>
   );

@@ -67,17 +67,17 @@ export default function AccountSwitcher() {
     <div className="relative" ref={ref}>
       <button
         onClick={toggle}
-        className={`flex items-center gap-2 rounded-lg border px-2.5 h-9 text-[13px] font-medium transition-colors max-w-56 ${
-          authUser.viewingAs ? "border-ink-amber/40 bg-tint-amber text-ink-amber" : "border-line bg-surface text-fg hover:bg-surface-3"
+        className={`btn btn-secondary max-w-56 ${
+          authUser.viewingAs ? "border-ink-amber/40 bg-tint-amber text-ink-amber hover:bg-tint-amber hover:border-ink-amber/60" : ""
         }`}
         aria-label="Switch account"
       >
-        <Building2 className="w-4 h-4 shrink-0" />
+        <Building2 />
         <span className="truncate">{current.isHome ? "Atlantis" : current.name}</span>
         <ChevronsUpDown className="w-3.5 h-3.5 shrink-0 opacity-60" />
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-72 bg-surface border border-line rounded-xl shadow-xl z-50 overflow-hidden">
+        <div className="absolute right-0 top-full mt-2 w-72 bg-surface border border-line rounded-xl shadow-lg z-50 overflow-hidden">
           <div className="p-2 border-b border-line">
             <label className="relative block">
               <Search className="w-3.5 h-3.5 text-fg-subtle absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -86,18 +86,18 @@ export default function AccountSwitcher() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Find a customer"
-                className="w-full text-sm bg-surface-2 rounded-lg pl-8 pr-2 h-8 text-fg placeholder:text-fg-subtle outline-none"
+                className="w-full text-sm bg-surface-2 border border-line rounded-lg pl-8 pr-2 h-8 text-fg placeholder:text-fg-subtle outline-none focus:border-brand transition-colors"
               />
             </label>
           </div>
           <ul className="max-h-72 overflow-y-auto p-1">
-            {!options && <li className="px-3 py-3 text-xs text-fg-subtle">Loading…</li>}
-            {options && list.length === 0 && <li className="px-3 py-3 text-xs text-fg-subtle">No accounts match.</li>}
+            {!options && <li className="px-2.5 py-3 text-xs text-fg-subtle">Loading…</li>}
+            {options && list.length === 0 && <li className="px-2.5 py-3 text-xs text-fg-subtle">No accounts match.</li>}
             {list.map((o) => (
               <li key={o.id}>
                 <button
                   onClick={() => { setOpen(false); if (o.id !== current.id) void switchAccount(o.isHome ? null : o.id); }}
-                  className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-surface-3 transition-colors"
+                  className={`w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors ${o.id === current.id ? "bg-brand-tint" : "hover:bg-surface-3"}`}
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-fg truncate">{o.isHome ? "Atlantis Utility (your own)" : o.name}</span>
@@ -105,13 +105,13 @@ export default function AccountSwitcher() {
                       {o.domain}{o.status === "suspended" ? " · suspended" : ""}
                     </span>
                   </span>
-                  {o.id === current.id && <Check className="w-4 h-4 text-ink-blue shrink-0" />}
+                  {o.id === current.id && <Check className="w-4 h-4 text-brand shrink-0" />}
                 </button>
               </li>
             ))}
           </ul>
           <div className="border-t border-line p-1">
-            <Link href="/accounts" onClick={() => setOpen(false)} className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-fg-muted hover:bg-surface-3">
+            <Link href="/accounts" onClick={() => setOpen(false)} className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-sm text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors">
               <Building2 className="w-4 h-4" /> Manage accounts
             </Link>
           </div>

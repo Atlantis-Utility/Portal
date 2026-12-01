@@ -73,10 +73,10 @@ export default function CallDetailPanel({ id, compact = false }: { id: string; c
 
       {/* Summary */}
       {(summary || summaryState !== "idle") && (
-        <div className="rounded-xl border border-line bg-surface p-3.5">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-violet mb-1.5">
+        <div className="card p-4">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-ink-violet mb-1.5">
             <Sparkles className="w-3.5 h-3.5" /> Summary
-            {summary?.source === "ringlogix" && <span className="font-normal normal-case tracking-normal text-fg-subtle">· from RingLogix</span>}
+            {summary?.source === "ringlogix" && <span className="font-normal text-fg-subtle">· from RingLogix</span>}
           </p>
           {summaryState === "working" && (
             <p className="text-xs text-fg-subtle flex items-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Writing a summary from the transcript…</p>
@@ -87,11 +87,11 @@ export default function CallDetailPanel({ id, compact = false }: { id: string; c
               <p className="text-[13px] leading-relaxed text-fg">{summary.summary}</p>
               {summary.nextSteps.length > 0 && (
                 <>
-                  <p className="text-[11px] font-semibold text-fg-muted mt-2.5 mb-1">Next steps</p>
+                  <p className="text-xs font-medium text-fg-muted mt-2.5 mb-1">Next steps</p>
                   <ul className="space-y-1">
                     {summary.nextSteps.map((s, i) => (
                       <li key={i} className="flex gap-2 text-[13px] text-fg">
-                        <span className="mt-[7px] w-1.5 h-1.5 rounded-full bg-[#7c3aed] shrink-0" />
+                        <span className="mt-[7px] w-1.5 h-1.5 rounded-full bg-ink-violet shrink-0" />
                         <span>{s}</span>
                       </li>
                     ))}
@@ -106,9 +106,9 @@ export default function CallDetailPanel({ id, compact = false }: { id: string; c
       {/* Topics and sentiment, when RingLogix worked them out */}
       {tx && (tx.topics.length > 0 || tx.sentiment) && (
         <div className="flex flex-wrap items-center gap-1.5">
-          {tx.topics.map((t) => <span key={t} className="text-[11px] px-2 py-0.5 rounded-full bg-surface-3 text-fg-muted">{t}</span>)}
+          {tx.topics.map((t) => <span key={t} className="badge badge-neutral">{t}</span>)}
           {tx.sentiment && (
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-tint-green text-ink-green">
+            <span className="badge badge-green">
               {Math.round(tx.sentiment.positive)}% positive
             </span>
           )}
@@ -132,13 +132,13 @@ export default function CallDetailPanel({ id, compact = false }: { id: string; c
                     type="button"
                     onClick={() => seek(l.at)}
                     disabled={!detail.recording}
-                    className="shrink-0 mt-0.5 text-[10.5px] tabular-nums text-fg-subtle hover:text-[#0070f3] disabled:hover:text-fg-subtle"
+                    className="shrink-0 mt-0.5 text-[11px] tabular-nums text-fg-subtle hover:text-brand disabled:hover:text-fg-subtle"
                     title="Play from here"
                   >
                     {stamp(l.at)}
                   </button>
                   <div className={`min-w-0 max-w-[85%] rounded-xl px-3 py-1.5 ${l.internal ? "bg-tint-blue" : "bg-surface-3"}`}>
-                    <p className={`text-[10.5px] font-semibold ${l.internal ? "text-ink-blue" : "text-fg-muted"}`}>{l.speaker}</p>
+                    <p className={`text-[11px] font-semibold ${l.internal ? "text-ink-blue" : "text-fg-muted"}`}>{l.speaker}</p>
                     <p className="text-[13px] text-fg leading-snug">{l.text}</p>
                   </div>
                 </li>

@@ -31,12 +31,12 @@ export interface OutlookEvent {
 }
 
 const ATTENDEE_STATUS_CONFIG: Record<string, { label: string; dot: string }> = {
-  accepted:            { label: "Accepted",  dot: "bg-[#22c55e]" },
-  tentativelyAccepted: { label: "Tentative", dot: "bg-[#f59e0b]" },
-  declined:            { label: "Declined",  dot: "bg-[#ef4444]" },
-  organizer:           { label: "Organizer", dot: "bg-[#0070f3]" },
-  notResponded:        { label: "No reply",  dot: "bg-[#ccc]"    },
-  none:                { label: "No reply",  dot: "bg-[#ccc]"    },
+  accepted:            { label: "Accepted",  dot: "bg-ink-green" },
+  tentativelyAccepted: { label: "Tentative", dot: "bg-ink-amber" },
+  declined:            { label: "Declined",  dot: "bg-ink-rose" },
+  organizer:           { label: "Organizer", dot: "bg-brand" },
+  notResponded:        { label: "No reply",  dot: "bg-fg-faint"  },
+  none:                { label: "No reply",  dot: "bg-fg-faint"  },
 };
 
 function formatEventRange(start: string, end: string, isAllDay: boolean): string {
@@ -70,7 +70,7 @@ function linkifyText(text: string, keyPrefix: string): React.ReactNode[] {
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-[#0070f3] hover:underline wrap-break-word"
+        className="text-brand hover:underline wrap-break-word"
       >
         {part}
       </a>
@@ -270,9 +270,9 @@ export default function OutlookEventDetailDrawer({
               href={event.htmlLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 border border-[#eaeaea] bg-white text-sm font-medium text-[#444] px-4 py-2 rounded-lg hover:bg-[#fafafa] transition-colors"
+              className="btn btn-secondary"
             >
-              Open in Outlook <ExternalLink className="w-3.5 h-3.5" />
+              Open in Outlook <ExternalLink />
             </a>
           )}
           {event.onlineJoinUrl && (
@@ -280,9 +280,9 @@ export default function OutlookEventDetailDrawer({
               href={event.onlineJoinUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 bg-[#0a0a0a] text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-[#333] transition-colors"
+              className="btn btn-primary"
             >
-              <Video className="w-3.5 h-3.5" /> Join Meeting
+              <Video /> Join Meeting
             </a>
           )}
         </>
@@ -291,18 +291,18 @@ export default function OutlookEventDetailDrawer({
       <div className="space-y-5">
         {/* Time */}
         <div className="flex items-start gap-3">
-          <Clock className="w-4 h-4 text-[#999] shrink-0 mt-0.5" />
+          <Clock className="w-4 h-4 text-fg-subtle shrink-0 mt-0.5" />
           <div>
-            <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-1">Time</p>
-            <p className="text-sm text-[#0a0a0a]">{formatEventRange(event.start, event.end, event.isAllDay)}</p>
+            <p className="text-xs font-medium text-fg-subtle mb-1">Time</p>
+            <p className="text-sm text-fg">{formatEventRange(event.start, event.end, event.isAllDay)}</p>
           </div>
         </div>
 
         {/* Company */}
         <div className="flex items-start gap-3">
-          <Building2 className="w-4 h-4 text-[#999] shrink-0 mt-0.5" />
+          <Building2 className="w-4 h-4 text-fg-subtle shrink-0 mt-0.5" />
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-1">Company</p>
+            <p className="text-xs font-medium text-fg-subtle mb-1">Company</p>
             {companyEditing ? (
               <div className="space-y-2">
                 <input
@@ -319,13 +319,13 @@ export default function OutlookEventDetailDrawer({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={saveCompany}
-                    className="bg-[#0a0a0a] text-white text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-[#333] transition-colors"
+                    className="btn btn-primary btn-sm"
                   >
                     Save Changes
                   </button>
                   <button
                     onClick={() => setCompanyEditing(false)}
-                    className="border border-[#eaeaea] bg-white text-xs font-medium text-[#444] px-3 py-1.5 rounded-lg hover:bg-[#fafafa] transition-colors"
+                    className="btn btn-secondary btn-sm"
                   >
                     Cancel
                   </button>
@@ -333,13 +333,13 @@ export default function OutlookEventDetailDrawer({
               </div>
             ) : (
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm text-[#0a0a0a] truncate">{company}</p>
+                <p className="text-sm text-fg truncate">{company}</p>
                 <button
                   onClick={startEditCompany}
-                  className="flex items-center justify-center w-5 h-5 rounded-md bg-[#0a0a0a] text-white hover:bg-[#333] transition-colors shrink-0"
+                  className="btn btn-ghost btn-sm btn-icon w-7 h-7 shrink-0"
                   aria-label="Edit company"
                 >
-                  <Pencil className="w-2.5 h-2.5" />
+                  <Pencil />
                 </button>
               </div>
             )}
@@ -349,26 +349,26 @@ export default function OutlookEventDetailDrawer({
         {/* Location */}
         {event.location && (
           <div className="flex items-start gap-3">
-            <MapPin className="w-4 h-4 text-[#999] shrink-0 mt-0.5" />
+            <MapPin className="w-4 h-4 text-fg-subtle shrink-0 mt-0.5" />
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-1">Location</p>
+              <p className="text-xs font-medium text-fg-subtle mb-1">Location</p>
               <div className="flex items-center gap-2">
-                <p className="text-sm text-[#0a0a0a] wrap-break-word flex-1 min-w-0">{event.location}</p>
+                <p className="text-sm text-fg wrap-break-word flex-1 min-w-0">{event.location}</p>
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-tip="Open in Maps"
-                  className="text-[#999] hover:text-[#0070f3] transition-colors shrink-0"
+                  className="btn btn-ghost btn-sm btn-icon w-7 h-7 shrink-0 hover:text-brand"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ExternalLink />
                 </a>
                 <button
                   onClick={copyLocation}
                   data-tip={locationCopied ? "Copied" : "Copy location"}
-                  className="text-[#999] hover:text-[#0a0a0a] transition-colors shrink-0"
+                  className="btn btn-ghost btn-sm btn-icon w-7 h-7 shrink-0"
                 >
-                  {locationCopied ? <Check className="w-3.5 h-3.5 text-[#16a34a]" /> : <Copy className="w-3.5 h-3.5" />}
+                  {locationCopied ? <Check className="text-ink-green" /> : <Copy />}
                 </button>
               </div>
             </div>
@@ -378,12 +378,12 @@ export default function OutlookEventDetailDrawer({
         {/* Organizer */}
         {event.organizer && (event.organizer.name || event.organizer.email) && (
           <div className="flex items-start gap-3">
-            <User className="w-4 h-4 text-[#999] shrink-0 mt-0.5" />
+            <User className="w-4 h-4 text-fg-subtle shrink-0 mt-0.5" />
             <div>
-              <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-1">Organizer</p>
-              <p className="text-sm text-[#0a0a0a]">{event.organizer.name || event.organizer.email}</p>
+              <p className="text-xs font-medium text-fg-subtle mb-1">Organizer</p>
+              <p className="text-sm text-fg">{event.organizer.name || event.organizer.email}</p>
               {event.organizer.email && event.organizer.name && event.organizer.name !== event.organizer.email && (
-                <p className="text-xs text-[#999]">{event.organizer.email}</p>
+                <p className="text-xs text-fg-subtle">{event.organizer.email}</p>
               )}
             </div>
           </div>
@@ -392,9 +392,9 @@ export default function OutlookEventDetailDrawer({
         {/* Attendees */}
         {attendees.length > 0 && (
           <div className="flex items-start gap-3">
-            <Users className="w-4 h-4 text-[#999] shrink-0 mt-0.5" />
+            <Users className="w-4 h-4 text-fg-subtle shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-2">
+              <p className="text-xs font-medium text-fg-subtle mb-2">
                 Attendees ({attendees.length})
               </p>
               <div className="space-y-2">
@@ -405,18 +405,18 @@ export default function OutlookEventDetailDrawer({
                   return (
                     <div key={`${a.email}-${i}`} className="flex items-center gap-2.5">
                       <div className={`w-7 h-7 rounded-full ${c.bg} ${c.text} flex items-center justify-center shrink-0`}>
-                        <span className="text-[10px] font-semibold">{getInitials(a.name || a.email)}</span>
+                        <span className="text-[11px] font-semibold">{getInitials(a.name || a.email)}</span>
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm text-[#0a0a0a] font-medium truncate">{a.name || a.email}</p>
+                        <p className="text-sm text-fg font-medium truncate">{a.name || a.email}</p>
                         {a.name && a.email && a.name !== a.email && (
-                          <p className="text-xs text-[#999] truncate">{a.email}</p>
+                          <p className="text-xs text-fg-subtle truncate">{a.email}</p>
                         )}
                         {company && (
-                          <p className="text-[10px] text-[#bbb] truncate">{company}</p>
+                          <p className="text-[11px] text-fg-subtle truncate">{company}</p>
                         )}
                       </div>
-                      <span className={`flex items-center gap-1 text-[10px] font-medium text-[#666] shrink-0`}>
+                      <span className={`flex items-center gap-1 text-[11px] font-medium text-fg-muted shrink-0`}>
                         <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
                         {cfg.label}
                       </span>
@@ -430,19 +430,19 @@ export default function OutlookEventDetailDrawer({
 
         {/* Description */}
         <div className="flex items-start gap-3">
-          <AlignLeft className="w-4 h-4 text-[#999] shrink-0 mt-0.5" />
+          <AlignLeft className="w-4 h-4 text-fg-subtle shrink-0 mt-0.5" />
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-1">Description</p>
+            <p className="text-xs font-medium text-fg-subtle mb-1">Description</p>
             {(() => {
               const cleaned = event.description ? cleanDescription(event.description) : "";
               if (cleaned.length === 0) {
-                return <p className="text-sm text-[#bbb]">------</p>;
+                return <p className="text-sm text-fg-faint">------</p>;
               }
 
               const { intro, methods } = parseJoinMethods(cleaned);
               if (methods.length === 0) {
                 return (
-                  <p className="text-sm text-[#444] leading-relaxed whitespace-pre-wrap wrap-break-word">
+                  <p className="text-sm text-fg-muted leading-relaxed whitespace-pre-wrap wrap-break-word">
                     {linkifyText(cleaned, "desc")}
                   </p>
                 );
@@ -451,7 +451,7 @@ export default function OutlookEventDetailDrawer({
               return (
                 <div className="space-y-3">
                   {intro && (
-                    <p className="text-sm text-[#444] leading-relaxed whitespace-pre-wrap wrap-break-word">
+                    <p className="text-sm text-fg-muted leading-relaxed whitespace-pre-wrap wrap-break-word">
                       {linkifyText(intro, "desc-intro")}
                     </p>
                   )}
@@ -467,26 +467,26 @@ export default function OutlookEventDetailDrawer({
                         ? (/^https?:\/\//i.test(m.primary) ? m.primary : `https://${m.primary}`)
                         : null;
                       return (
-                        <div key={i} className="flex items-start gap-2.5 border border-[#f0f0f0] rounded-lg px-3 py-2.5">
-                          <div className="w-7 h-7 rounded-lg bg-[#fafafa] border border-[#f0f0f0] flex items-center justify-center shrink-0">
-                            <Icon className="w-3.5 h-3.5 text-[#666]" />
+                        <div key={i} className="flex items-start gap-2.5 border border-line rounded-lg px-3 py-2.5">
+                          <div className="w-7 h-7 rounded-lg bg-surface-3 flex items-center justify-center shrink-0">
+                            <Icon className="w-3.5 h-3.5 text-fg-muted" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-[10px] font-semibold text-[#999] uppercase tracking-wide">{cfg.label}</p>
+                            <p className="text-xs font-medium text-fg-subtle">{cfg.label}</p>
                             {href ? (
                               <a
                                 href={href}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-sm text-[#0070f3] hover:underline wrap-break-word"
+                                className="text-sm text-brand hover:underline wrap-break-word"
                               >
                                 {m.primary}
                               </a>
                             ) : m.primary ? (
-                              <p className="text-sm text-[#0a0a0a] wrap-break-word">{m.primary}</p>
+                              <p className="text-sm text-fg wrap-break-word">{m.primary}</p>
                             ) : null}
                             {m.meta.map((meta, j) => (
-                              <p key={j} className="text-xs text-[#999] mt-0.5">
+                              <p key={j} className="text-xs text-fg-subtle mt-0.5">
                                 {meta.label ? `${meta.label}: ` : ""}{meta.value}
                               </p>
                             ))}
@@ -503,16 +503,16 @@ export default function OutlookEventDetailDrawer({
 
         {/* Notes */}
         <div className="flex items-start gap-3">
-          <StickyNote className="w-4 h-4 text-[#999] shrink-0 mt-0.5" />
+          <StickyNote className="w-4 h-4 text-fg-subtle shrink-0 mt-0.5" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest">Notes</p>
+              <p className="text-xs font-medium text-fg-subtle">Notes</p>
               {!addingNote && (
                 <button
                   onClick={startAddNote}
-                  className="flex items-center gap-1 bg-[#0a0a0a] text-white text-[11px] font-medium px-2.5 py-1 rounded-md hover:bg-[#333] transition-colors shrink-0"
+                  className="btn btn-secondary btn-sm shrink-0"
                 >
-                  <Plus className="w-3 h-3" /> Add Note
+                  <Plus /> Add Note
                 </button>
               )}
             </div>
@@ -520,19 +520,19 @@ export default function OutlookEventDetailDrawer({
             {notes.length > 0 && (
               <div className="space-y-2 mb-2">
                 {notes.map((n) => (
-                  <div key={n.id} className="flex items-start gap-2 bg-[#fafafa] border border-[#f0f0f0] rounded-lg px-3 py-2.5">
+                  <div key={n.id} className="flex items-start gap-2 bg-surface-2 border border-line rounded-lg px-3 py-2.5">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm text-[#444] leading-relaxed whitespace-pre-wrap wrap-break-word">{n.text}</p>
-                      <p className="text-[10px] text-[#bbb] mt-1">
+                      <p className="text-sm text-fg-muted leading-relaxed whitespace-pre-wrap wrap-break-word">{n.text}</p>
+                      <p className="text-[11px] text-fg-subtle mt-1">
                         {new Date(n.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                       </p>
                     </div>
                     <button
                       onClick={() => deleteNote(n.id)}
-                      className="text-[#ccc] hover:text-[#ef4444] transition-colors shrink-0"
+                      className="btn btn-danger-ghost btn-sm btn-icon w-7 h-7 shrink-0 text-fg-subtle hover:text-ink-rose"
                       aria-label="Delete note"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X />
                     </button>
                   </div>
                 ))}
@@ -553,20 +553,20 @@ export default function OutlookEventDetailDrawer({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={saveNote}
-                    className="bg-[#0a0a0a] text-white text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-[#333] transition-colors"
+                    className="btn btn-primary btn-sm"
                   >
                     Save Changes
                   </button>
                   <button
                     onClick={() => setAddingNote(false)}
-                    className="border border-[#eaeaea] bg-white text-xs font-medium text-[#444] px-3 py-1.5 rounded-lg hover:bg-[#fafafa] transition-colors"
+                    className="btn btn-secondary btn-sm"
                   >
                     Cancel
                   </button>
                 </div>
               </div>
             ) : notes.length === 0 ? (
-              <p className="text-sm text-[#bbb]">No notes yet.</p>
+              <p className="text-sm text-fg-subtle">No notes yet.</p>
             ) : null}
           </div>
         </div>

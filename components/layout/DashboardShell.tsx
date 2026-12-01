@@ -9,7 +9,7 @@ import { Menu, Bell, LogOut, User, ChevronDown, PanelLeftClose, PanelLeftOpen } 
 import { getUnreadCount } from "@/lib/notifications";
 import { ALL_HREFS, expandAccess, hasPageAccess, NAV_PAGES, STAFF_ONLY_PAGES } from "@/lib/nav-pages";
 import AccountSwitcher, { ViewingAsBanner } from "./AccountSwitcher";
-import { ACCENT, areaFor } from "@/lib/areas";
+import { areaFor } from "@/lib/areas";
 import { useAuth } from "@/lib/auth-context";
 import { getInitials } from "@/lib/utils";
 import { useUnreadMessages, useUnreadPoller } from "@/lib/unread-messages";
@@ -48,6 +48,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const allowedHrefs = (authUser?.access ? [...new Set(["/", ...expandAccess(authUser.access)])] : ALL_HREFS)
     .filter((h) => staffPages || !STAFF_ONLY_PAGES.includes(h));
   const accountName = authUser?.account && !authUser.account.isHome ? authUser.account.name : "";
+  // Whose portal this is, as the sidebar and breadcrumb name it.
+  const workspaceName = accountName || authUser?.account?.name || "Atlantis Utility";
 
   // The bell used to go to the Logs feed unconditionally, which 404s for
   // anybody not granted Logs. The dashboard's own notification panel is the
@@ -99,7 +101,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const userEmail   = authUser?.email ?? "";
 
   const area = areaFor(pathname);
-  const accent = ACCENT[area.accent];
   const pageLabel =
     NAV_PAGES.find((p) => p.href === area.href)?.label ??
     (area.href === "/account" ? "My profile" : "");
@@ -108,7 +109,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const bell = (
     <Link
       href={notificationsHref}
-      className="relative flex items-center justify-center w-9 h-9 rounded-lg text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors"
+      className="relative btn btn-ghost btn-icon"
       aria-label="Notifications"
     >
       <Bell className="w-4 h-4" />
@@ -123,10 +124,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   return (
     // The phone sits above the pages, so a call survives moving between them.
     <PhoneProvider enabled={signedIn}>
-    <div
-      className="flex h-screen overflow-hidden bg-canvas"
-      style={{ "--area-ink": accent.cssInk } as React.CSSProperties}
-    >
+    <div className="flex h-screen overflow-hidden bg-canvas">
       {mobileOpen && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-30 md:hidden" onClick={() => setMobileOpen(false)} />
       )}
@@ -136,73 +134,71 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
         allowedHrefs={allowedHrefs}
-        userDisplayName={displayName}
-        userInitials={initials}
-        userSubtext={authUser?.employeeAccessRole || (authUser?.isAdmin ? "Administrator" : "Contributor")}
         unreadMessages={unreadMessages}
-        accountName={accountName}
+        accountName={workspaceName}
       />
 
       <main
         className={`relative flex-1 flex flex-col min-h-0 overflow-hidden transition-[margin] duration-200 ease-in-out ${
-          collapsed ? "md:ml-17" : "md:ml-64"
+          collapsed ? "md:ml-16" : "md:ml-60"
         }`}
       >
-        {/* The area's colour, as a soft glow behind the top of the page. */}
-        <div className="area-glow pointer-events-none absolute inset-x-0 top-0 h-72 z-0" aria-hidden />
-
         {/* ── Top bar ── */}
-        <header className="relative z-20 shrink-0 flex items-center gap-3 h-14 px-3 md:px-6 border-b border-line bg-surface/70 backdrop-blur-xl">
+        <header className="relative z-20 shrink-0 flex items-center gap-2 h-14 px-3 md:px-5 border-b border-line bg-surface/85 backdrop-blur-xl">
           {/* Left: navigation toggle, then search. */}
           <button
             onClick={() => setMobileOpen(true)}
-            className="md:hidden flex items-center justify-center w-9 h-9 rounded-lg text-fg hover:bg-surface-3 transition-colors"
+            className="md:hidden btn btn-ghost btn-icon"
             aria-label="Open navigation"
           >
-            <Menu className="w-5 h-5" />
+            <Menu />
           </button>
           <button
             onClick={toggle}
-            className="hidden md:flex items-center justify-center w-9 h-9 rounded-lg text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors shrink-0"
+            className="hidden md:inline-flex btn btn-ghost btn-icon shrink-0"
             data-tip={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            {collapsed ? <PanelLeftOpen className="w-4.5 h-4.5" /> : <PanelLeftClose className="w-4.5 h-4.5" />}
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           </button>
-          <div className="hidden md:block w-full max-w-md">
+          {/* Where you are */}
+          {pageLabel && (
+            <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 min-w-0 text-[13px] pl-1">
+              <span className="text-fg-subtle truncate">{workspaceName}</span>
+              <span className="text-fg-faint">/</span>
+              <span className="font-medium text-fg truncate">{pageLabel}</span>
+            </nav>
+          )}
+          <div className="hidden md:block w-full max-w-xs ml-auto">
             <GlobalSearch allowedHrefs={allowedHrefs} />
           </div>
 
           {/* Right: notifications and you, pinned to the edge. */}
-          <div className="ml-auto flex items-center gap-1 shrink-0">
+          <div className="ml-auto md:ml-2 flex items-center gap-1 shrink-0">
             <AccountSwitcher />
             {bell}
-            <span className="hidden sm:block w-px h-6 bg-line mx-2" aria-hidden />
+            <span className="hidden sm:block w-px h-5 bg-line mx-1.5" aria-hidden />
             <div className="relative" ref={profileRef}>
               <button
                 onClick={() => setProfileOpen((o) => !o)}
-                className="flex items-center gap-2.5 rounded-lg hover:bg-surface-3 pl-1 pr-2 py-1 transition-colors"
+                className="flex items-center gap-1.5 rounded-lg hover:bg-surface-3 p-1 pr-1.5 transition-colors"
                 aria-label="Your account"
               >
-                <span className="w-8 h-8 rounded-full bg-fg flex items-center justify-center shrink-0">
-                  <span className="text-surface text-[11px] font-semibold">{initials}</span>
-                </span>
-                <span className="hidden lg:block text-left min-w-0 max-w-44">
-                  <span className="block text-[13px] font-medium text-fg leading-tight truncate">{displayName}</span>
-                  <span className="block text-[11px] text-fg-subtle leading-tight truncate">{userEmail}</span>
+                <span className="w-7 h-7 rounded-full bg-brand-tint text-brand flex items-center justify-center shrink-0 text-[11px] font-semibold">
+                  {initials}
                 </span>
                 <ChevronDown className={`hidden sm:block w-3.5 h-3.5 text-fg-subtle transition-transform ${profileOpen ? "rotate-180" : ""}`} />
               </button>
 
               {profileOpen && (
-                <div className="absolute right-0 top-full mt-2 w-60 bg-surface border border-line rounded-xl shadow-xl z-50 overflow-hidden">
+                <div className="absolute right-0 top-full mt-2 w-64 bg-surface border border-line rounded-xl shadow-lg z-50 overflow-hidden">
                   <div className="px-4 py-3 border-b border-line flex items-center gap-3">
-                    <span className="w-9 h-9 rounded-full bg-fg flex items-center justify-center shrink-0">
-                      <span className="text-surface text-xs font-semibold">{initials}</span>
+                    <span className="w-9 h-9 rounded-full bg-brand-tint text-brand flex items-center justify-center shrink-0 text-xs font-semibold">
+                      {initials}
                     </span>
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold text-fg truncate">{displayName}</span>
-                      <span className="block text-[11px] text-fg-subtle truncate">{userEmail}</span>
+                      <span className="block text-xs text-fg-subtle truncate">{userEmail}</span>
                     </span>
                   </div>
                   <div className="p-1">
@@ -229,20 +225,12 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         <ViewingAsBanner />
 
         {/* Search gets its own row on phones, where the bar has no room. */}
-        <div className="md:hidden relative z-10 px-3 py-2.5 border-b border-line bg-surface/70 backdrop-blur-xl">
+        <div className="md:hidden relative z-10 px-3 py-2.5 border-b border-line bg-surface">
           <GlobalSearch allowedHrefs={allowedHrefs} />
         </div>
 
-        <div className="relative z-10 flex-1 overflow-y-auto px-4 py-6 md:px-8 md:py-8">
-          <div className="w-full">
-            {pageLabel && (
-              <p className="text-xs text-fg-subtle mb-5">
-                {accountName || "Atlantis Portal"} <span className="mx-1 text-line-strong">/</span>{" "}
-                <span className="text-fg-muted">{pageLabel}</span>
-              </p>
-            )}
-            {children}
-          </div>
+        <div className="relative z-10 flex-1 overflow-y-auto px-4 py-6 md:px-8 md:py-7">
+          <div className="w-full">{children}</div>
         </div>
       </main>
     </div>

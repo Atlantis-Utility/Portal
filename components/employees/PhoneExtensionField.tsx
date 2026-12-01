@@ -68,11 +68,11 @@ export default function PhoneExtensionField({ email, onDone }: { email: string; 
   ];
 
   return (
-    <div className="border-t border-[#f7f7f7] pt-4">
-      <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-2">Phone</p>
+    <div className="border-t border-line pt-4">
+      <p className="text-xs font-medium text-fg-subtle mb-2">Phone</p>
       <div className="flex items-start gap-3 justify-between">
-        <p className="text-[11px] text-[#999] leading-relaxed max-w-xs flex gap-2">
-          <Phone className="w-3.5 h-3.5 text-[#bbb] shrink-0 mt-0.5" />
+        <p className="text-xs text-fg-subtle leading-relaxed max-w-xs flex gap-2">
+          <Phone className="w-3.5 h-3.5 text-fg-subtle shrink-0 mt-0.5" />
           <span>
             The extension they call and take calls as in the portal. Their browser rings along with that
             extension&apos;s other phones.
@@ -80,7 +80,7 @@ export default function PhoneExtensionField({ email, onDone }: { email: string; 
         </p>
         <div className="w-56 shrink-0">
           {error ? (
-            <p className="text-[11px] text-[#f31260]">{error}</p>
+            <p className="text-xs text-ink-rose">{error}</p>
           ) : (
             <Select
               value={state?.extension ?? ""}

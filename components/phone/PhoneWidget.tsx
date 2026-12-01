@@ -80,7 +80,7 @@ function Keypad({ onKey, compact }: { onKey: (k: string) => void; compact?: bool
           key={k}
           type="button"
           onClick={() => onKey(k)}
-          className={`${compact ? "h-12" : "h-14"} rounded-full bg-surface-3 hover:bg-line text-fg flex flex-col items-center justify-center transition-colors active:scale-95`}
+          className={`${compact ? "h-12" : "h-14"} rounded-xl bg-surface-2 hover:bg-surface-3 border border-line-soft text-fg flex flex-col items-center justify-center transition-colors active:scale-95`}
         >
           <span className="text-[22px] font-normal leading-none tabular-nums">{k}</span>
           <span className="text-[8.5px] font-semibold tracking-[0.18em] text-fg-subtle h-2.5 leading-none mt-1">{letters}</span>
@@ -93,8 +93,8 @@ function Keypad({ onKey, compact }: { onKey: (k: string) => void; compact?: bool
 function Empty({ icon: Icon, title, text }: { icon: typeof Phone; title: string; text: string }) {
   return (
     <div className="h-full flex flex-col items-center justify-center text-center px-8">
-      <span className="w-12 h-12 rounded-full bg-surface-3 text-fg-subtle flex items-center justify-center mb-3"><Icon className="w-5 h-5" /></span>
-      <p className="text-sm font-semibold text-fg">{title}</p>
+      <Icon className="w-5 h-5 text-fg-faint mb-3" />
+      <p className="text-sm text-fg-muted">{title}</p>
       <p className="text-xs text-fg-subtle mt-1">{text}</p>
     </div>
   );
@@ -145,7 +145,7 @@ function RecentsTab({ recents, directory, onCall }: { recents: Recents | null; d
     <div className="h-full flex flex-col">
       <div className="px-4 pt-3 pb-2 flex items-center justify-between">
         <h2 className="text-lg font-semibold text-fg">Recents</h2>
-        <div className="grid grid-cols-2 p-0.5 rounded-lg bg-surface-3 text-[12px] font-medium">
+        <div className="grid grid-cols-2 p-0.5 rounded-lg bg-surface-3 text-xs font-medium">
           {(["all", "missed"] as const).map((f) => (
             <button key={f} type="button" onClick={() => setFilter(f)} className={`px-3 py-1 rounded-md capitalize ${filter === f ? "bg-surface text-fg shadow-sm" : "text-fg-muted"}`}>
               {f}
@@ -171,12 +171,12 @@ function RecentsTab({ recents, directory, onCall }: { recents: Recents | null; d
                       type="button"
                       onClick={() => r.number && onCall(r.number, r.name)}
                       disabled={!r.number}
-                      className="group flex-1 min-w-0 flex items-center gap-3 pl-4 pr-2 py-2.5 text-left hover:bg-surface-3 transition-colors"
+                      className="group flex-1 min-w-0 flex items-center gap-3 pl-4 pr-2 py-2.5 text-left hover:bg-surface-2 transition-colors"
                     >
                       <Avatar name={label} />
                       <span className="min-w-0 flex-1">
                         <span className={`block text-sm font-medium truncate ${r.kind === "missed" ? "text-ink-rose" : "text-fg"}`}>{label}</span>
-                        <span className="flex items-center gap-1 text-[12px] text-fg-subtle mt-0.5">
+                        <span className="flex items-center gap-1 text-xs text-fg-subtle mt-0.5">
                           <Icon className={`w-3 h-3 shrink-0 ${r.kind === "missed" ? "text-ink-rose" : ""}`} />
                           <span className="truncate">
                             {r.kind === "missed" ? (r.call.voicemail ? "Missed · voicemail" : "Missed") : r.kind === "out" ? "Outgoing" : r.kind === "internal" ? "Internal" : "Incoming"}
@@ -197,11 +197,11 @@ function RecentsTab({ recents, directory, onCall }: { recents: Recents | null; d
                         onClick={() => setOpenId(expanded ? null : r.call.id)}
                         aria-label={expanded ? "Hide call details" : "Recording and transcript"}
                         title="Recording and transcript"
-                        className={`mr-2 w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors ${expanded ? "bg-fg text-surface" : "text-fg-subtle hover:bg-line hover:text-fg"}`}
+                        className={`btn btn-sm btn-icon mr-2 shrink-0 ${expanded ? "btn-primary" : "btn-ghost"}`}
                       >
-                        {r.call.transcribed ? <Sparkles className="w-3.5 h-3.5" /> : <Info className="w-3.5 h-3.5" />}
+                        {r.call.transcribed ? <Sparkles /> : <Info />}
                       </button>
-                    ) : <span className="mr-2 w-7 shrink-0" />}
+                    ) : <span className="mr-2 w-8 shrink-0" />}
                     </div>
                     {expanded && (
                       <div className="px-4 pb-3">
@@ -250,7 +250,7 @@ function ContactsTab({ entries, onCall }: { entries: DirectoryEntry[] | null; on
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search"
-            className="w-full text-sm bg-surface-3 rounded-lg pl-8.5 pr-3 py-2 text-fg placeholder:text-fg-subtle outline-none focus:ring-2 focus:ring-line"
+            className="input pl-9"
           />
         </div>
       </div>
@@ -261,8 +261,8 @@ function ContactsTab({ entries, onCall }: { entries: DirectoryEntry[] | null; on
             <ul className="pb-2">
               {sections.map((s) => (
                 <li key={s.title}>
-                  <p className="sticky top-0 z-[1] px-4 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle bg-surface border-b border-line">
-                    {s.title} <span className="font-normal normal-case tracking-normal">· {s.rows.length}</span>
+                  <p className="sticky top-0 z-[1] px-4 py-1.5 text-xs font-medium text-fg-subtle bg-surface-2 border-b border-line">
+                    {s.title} <span className="font-normal">· {s.rows.length}</span>
                   </p>
                   <ul>
                     {s.rows.map((e) => {
@@ -273,12 +273,12 @@ function ContactsTab({ entries, onCall }: { entries: DirectoryEntry[] | null; on
                           <button
                             type="button"
                             onClick={() => (single ? onCall(e.numbers[0].number, e.name) : setOpenId(expanded ? null : e.id))}
-                            className="group w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-3 transition-colors"
+                            className="group w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-2 transition-colors"
                           >
                             <Avatar name={e.name} />
                             <span className="min-w-0 flex-1">
                               <span className="block text-sm font-medium text-fg truncate">{e.name}</span>
-                              <span className="block text-[12px] text-fg-subtle truncate mt-0.5">
+                              <span className="block text-xs text-fg-subtle truncate mt-0.5">
                                 {e.kind === "colleague" ? e.detail : <>{e.detail ? `${e.detail} · ` : ""}{single ? `${e.numbers[0].label} ${shown(e.numbers[0].number)}` : `${e.numbers.length} numbers`}</>}
                               </span>
                             </span>
@@ -299,7 +299,7 @@ function ContactsTab({ entries, onCall }: { entries: DirectoryEntry[] | null; on
                                     <span className="block text-[11px] text-fg-subtle">{n.label}</span>
                                     <span className="block text-sm text-fg tabular-nums">{shown(n.number)}</span>
                                   </span>
-                                  <span className="w-7 h-7 rounded-full bg-[#17c964] text-white flex items-center justify-center"><Phone className="w-3.5 h-3.5" /></span>
+                                  <span className="w-7 h-7 rounded-full bg-ink-green text-white flex items-center justify-center"><Phone className="w-3.5 h-3.5" /></span>
                                 </button>
                               ))}
                             </div>
@@ -342,14 +342,14 @@ function VoicemailTab({ recents, directory, onCall }: { recents: Recents | null;
                 const audio = `/api/inbox/voicemail?${new URLSearchParams({ user: v.user, id: v.id })}`;
                 return (
                   <li key={v.id} className={expanded ? "bg-surface-3" : ""}>
-                    <button type="button" onClick={() => setOpenId(expanded ? null : v.id)} className="w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-surface-3 transition-colors">
+                    <button type="button" onClick={() => setOpenId(expanded ? null : v.id)} className="w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-surface-2 transition-colors">
                       <Avatar name={name} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-2">
                           <span className="text-sm font-medium text-fg truncate">{name}</span>
                           <span className="text-[11px] text-fg-subtle shrink-0">{when(v.at)}</span>
                         </span>
-                        <span className={`block text-[12px] text-fg-muted mt-0.5 ${expanded ? "" : "line-clamp-2"}`}>
+                        <span className={`block text-[13px] text-fg-muted mt-0.5 ${expanded ? "" : "line-clamp-2"}`}>
                           {v.transcription || <span className="italic text-fg-subtle">No transcription</span>}
                         </span>
                         {v.durationSec ? <span className="block text-[11px] text-fg-subtle mt-0.5">{length(v.durationSec)}</span> : null}
@@ -359,8 +359,8 @@ function VoicemailTab({ recents, directory, onCall }: { recents: Recents | null;
                       <div className="pl-[4.25rem] pr-4 pb-3 space-y-2">
                         <AudioPlayer src={audio} durationHint={v.durationSec} autoPlay compact download={false} />
                         {number && (
-                          <button type="button" onClick={() => onCall(number, name === shown(number) ? "" : name)} className="inline-flex items-center gap-1.5 text-xs font-medium rounded-lg px-3 py-1.5 bg-[#17c964] text-white hover:bg-[#12a150]">
-                            <Phone className="w-3.5 h-3.5" /> Call back
+                          <button type="button" onClick={() => onCall(number, name === shown(number) ? "" : name)} className="btn btn-sm bg-ink-green text-white hover:bg-ink-green/90">
+                            <Phone /> Call back
                           </button>
                         )}
                       </div>
@@ -412,17 +412,17 @@ function KeypadTab({ ready, extension, directory, onCall }: { ready: boolean; ex
           />
           <span className="w-9 flex justify-center">
             {number && (
-              <button type="button" onClick={() => setNumber((n) => n.slice(0, -1))} className="p-1.5 rounded-md text-fg-subtle hover:bg-surface-3 hover:text-fg" aria-label="Delete">
-                <Delete className="w-5 h-5" />
+              <button type="button" onClick={() => setNumber((n) => n.slice(0, -1))} className="btn btn-ghost btn-icon" aria-label="Delete">
+                <Delete />
               </button>
             )}
           </span>
         </div>
         <div className="h-9 flex items-center justify-center mb-3">
           {match && (
-            <button type="button" onClick={() => onCall(match.n.number, match.e.name)} className="inline-flex items-center gap-2 rounded-full bg-surface-3 hover:bg-line pl-1 pr-3 py-1 max-w-full">
+            <button type="button" onClick={() => onCall(match.n.number, match.e.name)} className="inline-flex items-center gap-2 rounded-full bg-surface-3 hover:bg-line pl-1 pr-3 py-1 max-w-full transition-colors">
               <Avatar name={match.e.name} size="sm" />
-              <span className="text-[12px] text-fg truncate"><span className="font-medium">{match.e.name}</span> <span className="text-fg-subtle">· {match.n.label} {shown(match.n.number)}</span></span>
+              <span className="text-xs text-fg truncate"><span className="font-medium">{match.e.name}</span> <span className="text-fg-subtle">· {match.n.label} {shown(match.n.number)}</span></span>
             </button>
           )}
         </div>
@@ -433,7 +433,7 @@ function KeypadTab({ ready, extension, directory, onCall }: { ready: boolean; ex
           type="button"
           onClick={place}
           disabled={!number.trim() || !ready}
-          className="w-16 h-16 rounded-full bg-[#17c964] hover:bg-[#12a150] text-white flex items-center justify-center shadow-lg transition-colors disabled:opacity-35 disabled:shadow-none"
+          className="w-16 h-16 rounded-full bg-ink-green hover:bg-ink-green/90 text-white flex items-center justify-center shadow-lg transition-colors disabled:opacity-35 disabled:shadow-none"
           aria-label="Call"
         >
           <Phone className="w-7 h-7" />
@@ -492,7 +492,7 @@ export default function PhoneWidget() {
   const inCall = Boolean(call && call.state !== "ended");
   const ringing = call?.direction === "in" && call.state === "ringing";
   const live = call?.state === "active";
-  const dot = status === "ready" ? "bg-[#17c964]" : status === "error" ? "bg-[#f31260]" : "bg-[#f5a524]";
+  const dot = status === "ready" ? "bg-ink-green" : status === "error" ? "bg-ink-rose" : "bg-ink-amber";
   const statusLabel = status === "ready" ? "Ready" : status === "error" ? "Offline" : "Connecting…";
 
   const go = (t: Tab) => {
@@ -530,34 +530,34 @@ export default function PhoneWidget() {
         onClick={toggle}
         aria-label={open ? "Close phone" : "Open phone"}
         className={`fixed bottom-5 right-5 z-[250] h-13 rounded-full shadow-[0_8px_24px_-6px_rgba(0,0,0,0.35)] flex items-center justify-center gap-2 transition-all ${
-          inCall ? "bg-[#17c964] text-white px-5" : "bg-fg text-surface w-13 hover:scale-105"
+          inCall ? "bg-ink-green text-white px-5" : "bg-fg text-surface w-13 hover:scale-105"
         } ${ringing ? "animate-pulse" : ""}`}
       >
         {ringing ? <PhoneIncoming className="w-5 h-5" /> : <Phone className="w-5 h-5" />}
         {inCall && <span className="text-sm font-semibold tabular-nums">{live ? clock || "0:00" : ringing ? "Incoming" : "Calling"}</span>}
         {!inCall && (missedNew > 0
-          ? <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-[#f31260] text-white text-[11px] font-semibold flex items-center justify-center border-2 border-surface">{missedNew}</span>
+          ? <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-ink-rose text-white text-[11px] font-semibold flex items-center justify-center border-2 border-surface">{missedNew}</span>
           : <span className={`absolute top-0.5 right-0.5 w-3 h-3 rounded-full border-2 border-surface ${dot}`} />)}
       </button>
 
       {open && (
-        <div ref={panelRef} className="fixed z-[250] bottom-22 right-5 left-5 sm:left-auto sm:w-[23rem] h-[min(40rem,calc(100vh-7.5rem))] bg-surface border border-line rounded-3xl shadow-[0_24px_64px_-12px_rgba(0,0,0,0.35)] overflow-hidden flex flex-col">
+        <div ref={panelRef} className="fixed z-[250] bottom-22 right-5 left-5 sm:left-auto sm:w-[23rem] h-[min(40rem,calc(100vh-7.5rem))] bg-surface border border-line rounded-3xl shadow-lg overflow-hidden flex flex-col">
           {/* Header */}
           <div className="flex items-center justify-between px-4 h-12 border-b border-line shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <span className={`w-2 h-2 rounded-full ${dot}`} />
               <p className="text-[13px] font-semibold text-fg">Ext. {phone.extension}</p>
-              <p className="text-[12px] text-fg-subtle">{statusLabel}</p>
+              <p className="text-xs text-fg-subtle">{statusLabel}</p>
             </div>
-            <button type="button" onClick={() => setOpen(false)} className="w-7 h-7 rounded-lg flex items-center justify-center text-fg-subtle hover:bg-surface-3 hover:text-fg" aria-label="Close phone">
-              <X className="w-4 h-4" />
+            <button type="button" onClick={() => setOpen(false)} className="btn btn-ghost btn-sm btn-icon" aria-label="Close phone">
+              <X />
             </button>
           </div>
 
           {status === "error" && !inCall && (
             <div className="mx-4 mt-3 text-xs bg-tint-rose text-ink-rose rounded-lg px-3 py-2 flex items-center justify-between gap-2 shrink-0">
               <span>{phone.error || "The phone is offline."}</span>
-              <button type="button" onClick={phone.retry} className="shrink-0 flex items-center gap-1 font-semibold">
+              <button type="button" onClick={phone.retry} className="shrink-0 flex items-center gap-1 font-medium hover:underline">
                 <RefreshCw className="w-3 h-3" /> Retry
               </button>
             </div>
@@ -570,7 +570,7 @@ export default function PhoneWidget() {
               {/* Calls waiting in a park spot: one tap picks them up. */}
               {(phone.parks ?? []).some((p) => p.parked) && (
                 <div className="shrink-0 mx-3 mt-3 rounded-xl bg-tint-amber px-3 py-2 space-y-1.5">
-                  <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-amber flex items-center gap-1"><SquareParking className="w-3 h-3" /> Parked calls</p>
+                  <p className="text-xs font-medium text-ink-amber flex items-center gap-1"><SquareParking className="w-3 h-3" /> Parked calls</p>
                   {(phone.parks ?? []).filter((p) => p.parked).map((p) => (
                     <div key={p.spot} className="flex items-center gap-2">
                       <span className="text-xs font-semibold tabular-nums text-ink-amber w-8">{p.spot}</span>
@@ -578,7 +578,7 @@ export default function PhoneWidget() {
                       <button
                         type="button"
                         onClick={() => phone.dial(p.spot, p.parked?.name || (p.parked?.number ? shown(p.parked.number) : `Parked on ${p.spot}`))}
-                        className="text-xs font-semibold rounded-lg px-2.5 py-1 bg-[#17c964] text-white hover:bg-[#12a150]"
+                        className="btn btn-sm bg-ink-green text-white hover:bg-ink-green/90"
                       >
                         Pick up
                       </button>
@@ -599,13 +599,13 @@ export default function PhoneWidget() {
                     key={t.id}
                     type="button"
                     onClick={() => go(t.id)}
-                    className={`relative flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium transition-colors ${tab === t.id ? "text-[#0070f3]" : "text-fg-subtle hover:text-fg"}`}
+                    className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition-colors ${tab === t.id ? "text-brand" : "text-fg-subtle hover:text-fg"}`}
                   >
                     <t.Icon className="w-5 h-5" />
                     {t.label}
                     {t.badge ? (
-                      <span className={`absolute top-1 left-1/2 ml-1.5 min-w-4 h-4 px-1 rounded-full text-[9.5px] font-semibold flex items-center justify-center ${
-                        t.id === "recents" ? "bg-[#f31260] text-white" : "bg-surface-3 text-fg-muted"
+                      <span className={`absolute top-1 left-1/2 ml-1.5 min-w-4 h-4 px-1 rounded-full text-[10px] font-semibold flex items-center justify-center ${
+                        t.id === "recents" ? "bg-ink-rose text-white" : "bg-surface-3 text-fg-muted"
                       }`}>{t.badge}</span>
                     ) : null}
                   </button>

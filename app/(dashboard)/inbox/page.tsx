@@ -231,9 +231,9 @@ export default function InboxPage() {
             <button
               onClick={() => load()}
               disabled={refreshing}
-              className="flex items-center gap-2 border border-line bg-surface text-sm font-medium text-fg px-3.5 py-2 rounded-lg hover:bg-surface-3 transition-colors disabled:opacity-50"
+              className="btn btn-secondary"
             >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} /> Refresh
+              <RefreshCw className={`${refreshing ? "animate-spin" : ""}`} /> Refresh
             </button>
           </div>
         }
@@ -255,7 +255,7 @@ export default function InboxPage() {
         ))}
       </div>
 
-      <div className="bg-surface border border-line rounded-xl overflow-hidden">
+      <div className="card overflow-hidden">
         {/* Toolbar */}
         <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line">
           <div className="flex items-center p-0.5 rounded-lg bg-surface-3 overflow-x-auto max-w-full">
@@ -269,7 +269,7 @@ export default function InboxPage() {
               >
                 {t.label}
                 {t.count !== undefined && state === "ok" && (
-                  <span className={`text-[10.5px] tabular-nums px-1.5 rounded-full ${
+                  <span className={`text-[11px] tabular-nums px-1.5 rounded-full ${
                     t.id === "missed" && t.count ? "bg-tint-rose text-ink-rose" : kind === t.id ? "bg-surface-3 text-fg-muted" : "text-fg-subtle"
                   }`}>{t.count}</span>
                 )}
@@ -289,7 +289,7 @@ export default function InboxPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search name, number or words"
-                className="w-full text-sm bg-surface border border-line rounded-lg pl-8.5 pr-3 py-2 text-fg placeholder:text-fg-subtle outline-none focus:border-fg transition-colors"
+                className="input pl-9"
               />
             </div>
           </div>
@@ -323,22 +323,22 @@ export default function InboxPage() {
             <span className="w-12 h-12 rounded-full bg-tint-rose text-ink-rose flex items-center justify-center mx-auto mb-3"><AlertCircle className="w-5 h-5" /></span>
             <p className="text-sm font-semibold text-fg mb-1">Couldn&apos;t load the inbox</p>
             <p className="text-xs text-fg-subtle mb-4">{error}</p>
-            <button onClick={() => load()} className="text-xs font-medium border border-line rounded-lg px-3 py-1.5 text-fg hover:bg-surface-3">Try again</button>
+            <button onClick={() => load()} className="btn btn-secondary btn-sm">Try again</button>
           </div>
         )}
 
         {state === "ok" && shown.length === 0 && (
-          <div className="py-16 px-6 text-center">
-            <span className="w-12 h-12 rounded-full bg-surface-3 text-fg-subtle flex items-center justify-center mx-auto mb-3"><Inbox className="w-5 h-5" /></span>
-            <p className="text-sm font-semibold text-fg mb-1">{filtered ? "Nothing matches" : "All caught up"}</p>
+          <div className="py-10 px-6 text-center">
+            <Inbox className="w-5 h-5 text-fg-faint mx-auto mb-3" />
+            <p className="text-sm text-fg-muted mb-1">{filtered ? "Nothing matches" : "All caught up"}</p>
             <p className="text-xs text-fg-subtle">{filtered ? "Try a different filter or search." : "New voicemail, calls and texts will show up here."}</p>
           </div>
         )}
 
         {state === "ok" && groups.map((g) => (
           <section key={g.day}>
-            <h3 className="px-5 py-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle bg-surface-3 border-b border-line">
-              {g.day} <span className="font-normal normal-case tracking-normal">· {g.rows.length}</span>
+            <h3 className="px-5 py-2 text-xs font-medium text-fg-subtle bg-surface-2 border-b border-line">
+              {g.day} <span className="font-normal">· {g.rows.length}</span>
             </h3>
             <ul className="divide-y divide-line">
               {g.rows.map((i) => (
@@ -357,7 +357,7 @@ export default function InboxPage() {
           </section>
         ))}
         {state === "ok" && shown.length > 0 && (
-          <p className="px-5 py-3 text-[11px] text-fg-subtle border-t border-line">
+          <p className="px-5 py-3 text-xs text-fg-subtle border-t border-line">
             Showing {shown.length} item{shown.length === 1 ? "" : "s"}. Calls cover the last 7 days; voicemail is each extension&apos;s current mailbox.
           </p>
         )}
@@ -378,7 +378,7 @@ function Badged({ name, Icon, tone }: { name: string; Icon: typeof Phone; tone: 
   );
 }
 
-const actionBtn = "w-8 h-8 rounded-lg flex items-center justify-center text-fg-muted hover:bg-surface-3 hover:text-fg transition-colors";
+const actionBtn = "btn btn-ghost btn-sm btn-icon";
 const rowBase = "group flex items-center gap-3 px-5 py-3";
 
 /*
@@ -425,12 +425,12 @@ function Row({
     const who = t.name || (t.isGroup ? t.remoteNumbers.map(person).join(", ") : t.remoteExtension ? extName(t.remoteExtension) : person(t.remoteNumbers[0] ?? t.remote));
     return (
       <li>
-        <Link href={`/messages?session=${encodeURIComponent(t.sessionId)}`} className={`${rowBase} hover:bg-surface-3 transition-colors`}>
+        <Link href={`/messages?session=${encodeURIComponent(t.sessionId)}`} className={`${rowBase} hover:bg-surface-2 transition-colors`}>
           <Badged name={who} Icon={MessageSquare} tone="bg-tint-blue text-ink-blue" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
               <span className={`text-sm truncate text-fg ${t.unread ? "font-semibold" : "font-medium"}`}>{who}</span>
-              {t.unread && <span className="w-2 h-2 rounded-full bg-[#0070f3] shrink-0" aria-label="Unread" />}
+              {t.unread && <span className="w-2 h-2 rounded-full bg-brand shrink-0" aria-label="Unread" />}
             </span>
             <span className={`block text-[13px] truncate mt-0.5 ${t.unread ? "text-fg" : "text-fg-muted"}`}>{t.lastMessage || (t.hasMedia ? "Picture" : "")}</span>
           </span>
@@ -465,7 +465,7 @@ function Row({
     const expandable = c.answered && c.talkSec > 0;
     return (
       <li className={open ? "bg-surface-3" : ""}>
-        <div className={`${rowBase} hover:bg-surface-3 transition-colors`}>
+        <div className={`${rowBase} hover:bg-surface-2 transition-colors`}>
           <button
             type="button"
             onClick={expandable ? onToggle : undefined}
@@ -480,7 +480,7 @@ function Row({
               <span className="flex items-center gap-2">
                 <span className={`text-sm truncate font-medium ${missed ? "text-ink-rose" : "text-fg"}`}>{who}</span>
                 {c.transcribed && expandable && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-tint-violet text-ink-violet shrink-0">
+                  <span className="badge badge-violet shrink-0">
                     <Sparkles className="w-2.5 h-2.5" /> Transcript
                   </span>
                 )}
@@ -495,10 +495,10 @@ function Row({
           <ExtTag ext={ourExt} names={names} />
           <Actions>
             {thread && (
-              <Link href={`/messages?session=${encodeURIComponent(thread)}`} className={actionBtn} data-tip="Open texts"><MessageSquare className="w-4 h-4" /></Link>
+              <Link href={`/messages?session=${encodeURIComponent(thread)}`} className={actionBtn} data-tip="Open texts"><MessageSquare /></Link>
             )}
             {number && c.direction !== "internal" && (
-              <CallLink number={number} name={who} className={actionBtn} tip="Call back"><Phone className="w-4 h-4" /></CallLink>
+              <CallLink number={number} name={who} className={actionBtn} tip="Call back"><Phone /></CallLink>
             )}
           </Actions>
           <Time at={item.at} />
@@ -527,7 +527,7 @@ function Row({
   const audio = `/api/inbox/voicemail?${new URLSearchParams({ user: v.user, id: v.id })}`;
   return (
     <li className={open ? "bg-surface-3" : ""}>
-      <button onClick={onToggle} className={`${rowBase} w-full text-left hover:bg-surface-3 transition-colors`}>
+      <button onClick={onToggle} className={`${rowBase} w-full text-left hover:bg-surface-2 transition-colors`}>
         <Badged name={who} Icon={VoicemailIcon} tone="bg-tint-violet text-ink-violet" />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
@@ -548,8 +548,8 @@ function Row({
           <div className="max-w-2xl space-y-3">
             {/* What they said */}
             <div className="rounded-xl border border-line bg-surface px-4 py-3">
-              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle mb-1">Transcript</p>
-              <p className="text-[13.5px] leading-relaxed text-fg whitespace-pre-wrap">
+              <p className="text-xs font-medium text-fg-subtle mb-1">Transcript</p>
+              <p className="text-sm leading-relaxed text-fg whitespace-pre-wrap">
                 {v.transcription || <span className="italic text-fg-subtle">RingLogix didn&apos;t transcribe this one. Play it below.</span>}
               </p>
             </div>
@@ -557,13 +557,13 @@ function Row({
             <AudioPlayer src={audio} durationHint={v.durationSec} autoPlay />
             <div className="flex flex-wrap items-center gap-2">
               {v.fromNumber && !v.fromExtension && (
-                <CallLink number={v.fromNumber} name={who} className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-2 bg-fg text-surface hover:opacity-90">
-                  <Phone className="w-3.5 h-3.5" /> Call back
+                <CallLink number={v.fromNumber} name={who} className="btn btn-primary btn-sm">
+                  <Phone /> Call back
                 </CallLink>
               )}
               {thread && (
-                <Link href={`/messages?session=${encodeURIComponent(thread)}`} className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-2 border border-line bg-surface text-fg hover:bg-surface-3">
-                  <MessageSquare className="w-3.5 h-3.5" /> Text them
+                <Link href={`/messages?session=${encodeURIComponent(thread)}`} className="btn btn-secondary btn-sm">
+                  <MessageSquare /> Text them
                 </Link>
               )}
               <span className="ml-auto text-xs text-fg-subtle tabular-nums">

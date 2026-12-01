@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import { ToastProvider } from "@/lib/toast";
 import { ConfirmProvider } from "@/lib/confirm";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { ThemeProvider } from "@/lib/theme-context";
 import TooltipLayer from "@/components/ui/TooltipLayer";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Atlantis Portal",
-  description: "Enterprise Resource Planning System",
+  description: "Your business phone service in one place: calls, texts, voicemail, contacts and your team.",
 };
 
 // Runs before React hydrates to prevent flash of wrong theme
@@ -20,8 +20,8 @@ const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t===
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable}`}>
-      <body className="bg-[var(--background)] text-[var(--foreground)] antialiased">
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${geistMono.variable}`}>
+      <body className="bg-canvas text-fg antialiased">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <ThemeProvider>
           <AuthProvider>

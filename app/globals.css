@@ -4,75 +4,99 @@
 @variant dark (&:where(.dark.dark *));
 
 /* ── Design tokens ───────────────────────────────────────────────────────────
-   Every colour new UI uses comes from here, as a pair: a light value on
+   Every colour the UI uses comes from here, as a pair: a light value on
    :root and its dark counterpart on html.dark. Tailwind classes built on
-   them (bg-surface, text-fg, bg-tint-blue, text-ink-violet…) therefore
-   switch with the theme by themselves - nothing to add to the override
-   list below, which exists only for the older hard-coded hex classes.
+   them (bg-surface, text-fg, border-line, bg-brand, bg-tint-blue…) switch
+   with the theme by themselves - nothing to add to the override list at
+   the bottom, which exists only for older hard-coded hex classes.
 
-   ink-*  : the strong accent (icons, active marks, primary buttons)
-   tint-* : its soft background (chips, icon tiles, selected rows)
-   Each area of the app owns one accent (lib/areas.ts).
+   Neutrals : canvas (the page) < surface (cards) < surface-2/3 (wells, hovers)
+   Text     : fg > fg-muted > fg-subtle > fg-faint
+   Brand    : Atlantis blue - focus, links, the current page, selection
+   ink-*    : a strong status colour (icons, solid marks)
+   tint-*   : its soft background (badges, icon tiles, selected rows)
    ─────────────────────────────────────────────────────────────────────────── */
 :root {
-  --background: #ffffff;
-  --foreground: #0a0a0a;
+  --background: #f7f7f8;
+  --foreground: #18181b;
 
-  --canvas: #fafafa;
+  --canvas: #f7f7f8;
   --surface: #ffffff;
-  --surface-2: #fafafa;
-  --surface-3: #f4f4f5;
-  --line: #eaeaea;
+  --surface-2: #fafafb;
+  --surface-3: #f2f2f4;
+  --line: #e7e7ea;
+  --line-soft: #f0f0f2;
   --line-strong: #d4d4d8;
-  --fg: #0a0a0a;
-  --fg-muted: #666666;
-  --fg-subtle: #999999;
+  --fg: #18181b;
+  --fg-muted: #52525b;
+  --fg-subtle: #8a8a93;
+  --fg-faint: #c4c4cc;
+  --input: #ffffff;
+
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-tint: #eff4ff;
+
+  --shadow-xs: 0 1px 2px rgb(16 16 20 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(16 16 20 / 0.04), 0 1px 3px rgb(16 16 20 / 0.06);
+  --shadow-lg: 0 12px 32px -8px rgb(16 16 20 / 0.16), 0 4px 8px -4px rgb(16 16 20 / 0.06);
 
   --ink-indigo: #4f46e5; --tint-indigo: #eef2ff;
-  --ink-blue:   #0070f3; --tint-blue:   #eff6ff;
+  --ink-blue:   #2563eb; --tint-blue:   #eff4ff;
   --ink-violet: #7c3aed; --tint-violet: #f5f3ff;
-  --ink-teal:   #0d9488; --tint-teal:   #f0fdfa;
-  --ink-cyan:   #0891b2; --tint-cyan:   #ecfeff;
-  --ink-amber:  #d97706; --tint-amber:  #fffbeb;
-  --ink-orange: #ea580c; --tint-orange: #fff7ed;
-  --ink-green:  #16a34a; --tint-green:  #f0fdf4;
+  --ink-teal:   #0d9488; --tint-teal:   #effcf9;
+  --ink-cyan:   #0891b2; --tint-cyan:   #ecfbfe;
+  --ink-amber:  #c2680a; --tint-amber:  #fef8ec;
+  --ink-orange: #ea580c; --tint-orange: #fff6ed;
+  --ink-green:  #15924a; --tint-green:  #edfbf2;
   --ink-pink:   #db2777; --tint-pink:   #fdf2f8;
-  --ink-rose:   #e11d48; --tint-rose:   #fff1f2;
-  --ink-slate:  #475569; --tint-slate:  #f1f5f9;
+  --ink-rose:   #e11d48; --tint-rose:   #fff1f3;
+  --ink-slate:  #52525b; --tint-slate:  #f2f2f4;
 }
 
 html.dark {
   color-scheme: dark;
-  --background: #111111;
-  --foreground: #f0f0f0;
+  --background: #0b0b0d;
+  --foreground: #f4f4f5;
 
-  --canvas: #0a0a0a;
-  --surface: #111111;
-  --surface-2: #171717;
-  --surface-3: #1f1f1f;
-  --line: #2e2e2e;
-  --line-strong: #3f3f46;
-  --fg: #f0f0f0;
-  --fg-muted: #a1a1a1;
-  --fg-subtle: #717171;
+  --canvas: #0b0b0d;
+  --surface: #131316;
+  --surface-2: #18181c;
+  --surface-3: #212126;
+  --line: #27272c;
+  --line-soft: #1f1f24;
+  --line-strong: #3a3a41;
+  --fg: #f4f4f5;
+  --fg-muted: #a8a8b1;
+  --fg-subtle: #75757e;
+  --fg-faint: #4a4a52;
+  --input: #18181c;
 
-  --ink-indigo: #818cf8; --tint-indigo: #1a1b3a;
-  --ink-blue:   #3b9eff; --tint-blue:   #0f1a2d;
-  --ink-violet: #a78bfa; --tint-violet: #1e1533;
-  --ink-teal:   #2dd4bf; --tint-teal:   #0b2422;
-  --ink-cyan:   #22d3ee; --tint-cyan:   #0c2226;
-  --ink-amber:  #fbbf24; --tint-amber:  #261c0a;
-  --ink-orange: #fb923c; --tint-orange: #2a160a;
+  --brand: #4d8dff;
+  --brand-hover: #6ea2ff;
+  --brand-tint: #121c30;
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 4px 10px -4px rgb(0 0 0 / 0.4);
+
+  --ink-indigo: #8b93ff; --tint-indigo: #1a1b36;
+  --ink-blue:   #4d8dff; --tint-blue:   #121c30;
+  --ink-violet: #a78bfa; --tint-violet: #1e1630;
+  --ink-teal:   #2dd4bf; --tint-teal:   #0c2321;
+  --ink-cyan:   #22d3ee; --tint-cyan:   #0c2126;
+  --ink-amber:  #f5b83d; --tint-amber:  #261d0c;
+  --ink-orange: #fb923c; --tint-orange: #28170b;
   --ink-green:  #4ade80; --tint-green:  #0f2318;
-  --ink-pink:   #f472b6; --tint-pink:   #2a1020;
-  --ink-rose:   #fb7185; --tint-rose:   #2a0f15;
-  --ink-slate:  #94a3b8; --tint-slate:  #1a1f27;
+  --ink-pink:   #f472b6; --tint-pink:   #28111f;
+  --ink-rose:   #fb7185; --tint-rose:   #2a1016;
+  --ink-slate:  #a8a8b1; --tint-slate:  #212126;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
 
   --color-canvas: var(--canvas);
@@ -80,10 +104,21 @@ html.dark {
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
   --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
   --color-line-strong: var(--line-strong);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-fg-subtle: var(--fg-subtle);
+  --color-fg-faint: var(--fg-faint);
+  --color-input: var(--input);
+
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-tint: var(--brand-tint);
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-lg: var(--shadow-lg);
 
   --color-ink-indigo: var(--ink-indigo); --color-tint-indigo: var(--tint-indigo);
   --color-ink-blue: var(--ink-blue);     --color-tint-blue: var(--tint-blue);
@@ -98,23 +133,62 @@ html.dark {
   --color-ink-slate: var(--ink-slate);   --color-tint-slate: var(--tint-slate);
 }
 
-/* The soft glow at the top of each page, in its area's colour. Set
-   --area-ink on an ancestor (DashboardShell does) and this follows. */
-.area-glow {
-  background:
-    radial-gradient(60rem 18rem at 15% -6rem, color-mix(in srgb, var(--area-ink, #0070f3) 14%, transparent), transparent 70%),
-    radial-gradient(40rem 14rem at 85% -8rem, color-mix(in srgb, var(--area-ink, #0070f3) 8%, transparent), transparent 70%);
-}
-html.dark .area-glow {
-  background:
-    radial-gradient(60rem 18rem at 15% -6rem, color-mix(in srgb, var(--area-ink, #3b9eff) 18%, transparent), transparent 70%),
-    radial-gradient(40rem 14rem at 85% -8rem, color-mix(in srgb, var(--area-ink, #3b9eff) 10%, transparent), transparent 70%);
+/* ── Building blocks ─────────────────────────────────────────────────────────
+   One look for every button, field, card and badge. Pages use these classes
+   rather than restating padding, radius and colour, so a button on Tasks is
+   the same button as one on Messages.
+
+     .btn + .btn-primary | .btn-brand | .btn-secondary | .btn-ghost
+          | .btn-danger | .btn-danger-ghost
+          + .btn-sm (32px tall) | .btn-icon (square)
+     .input                 text inputs, selects, textareas
+     .field-label, .field-hint
+     .card                  a panel: surface, hairline border, soft shadow
+     .badge + .badge-neutral | -blue | -green | -amber | -rose | -violet
+     .section-title         a small heading inside a card
+   Extra utilities on the element still win (they're in a later layer), so
+   `btn btn-primary w-full` works.
+   ─────────────────────────────────────────────────────────────────────────── */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-lg text-sm font-medium leading-none whitespace-nowrap select-none transition-[background-color,border-color,color,box-shadow,opacity] duration-150 disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn > svg { @apply w-4 h-4 shrink-0; }
+  .btn-sm { @apply h-8 px-2.5 gap-1.5 text-[13px]; }
+  .btn-sm > svg { @apply w-3.5 h-3.5; }
+  .btn-icon { @apply w-9 px-0; }
+  .btn-sm.btn-icon { @apply w-8 px-0; }
+
+  .btn-primary { @apply bg-fg text-surface shadow-xs hover:bg-fg/85; }
+  .btn-brand { @apply bg-brand text-white shadow-xs hover:bg-brand-hover; }
+  .btn-secondary { @apply bg-surface text-fg border border-line shadow-xs hover:bg-surface-2 hover:border-line-strong; }
+  .btn-ghost { @apply text-fg-muted hover:bg-surface-3 hover:text-fg; }
+  .btn-danger { @apply bg-ink-rose text-white shadow-xs hover:bg-ink-rose/90; }
+  .btn-danger-ghost { @apply text-ink-rose hover:bg-tint-rose; }
+
+  .input {
+    @apply w-full h-9 px-3 rounded-lg border border-line bg-input text-sm text-fg placeholder:text-fg-subtle shadow-xs outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:opacity-60 disabled:cursor-not-allowed;
+  }
+  textarea.input { @apply h-auto py-2 leading-relaxed; }
+  select.input { @apply pr-8 appearance-none cursor-pointer; }
+
+  .field-label { @apply block text-[13px] font-medium text-fg mb-1.5; }
+  .field-hint { @apply text-xs text-fg-subtle mt-1.5; }
+
+  .card { @apply bg-surface border border-line rounded-xl shadow-xs; }
+  .section-title { @apply text-sm font-semibold text-fg; }
+
+  .badge { @apply inline-flex items-center gap-1 h-5 px-1.5 rounded-md text-[11px] font-medium leading-none whitespace-nowrap; }
+  .badge-neutral { @apply bg-surface-3 text-fg-muted; }
+  .badge-blue { @apply bg-tint-blue text-ink-blue; }
+  .badge-green { @apply bg-tint-green text-ink-green; }
+  .badge-amber { @apply bg-tint-amber text-ink-amber; }
+  .badge-rose { @apply bg-tint-rose text-ink-rose; }
+  .badge-violet { @apply bg-tint-violet text-ink-violet; }
 }
 
-/* The Atlantis mark (components/ui/BrandMark.tsx): black, as it always was,
-   and inverted at night. */
-.brand-mark { background: #0a0a0a; color: #ffffff; }
-html.dark .brand-mark { background: #f0f0f0; color: #0a0a0a; }
+/* The Atlantis mark (components/ui/BrandMark.tsx), in the brand blue. */
+.brand-mark { background: var(--brand); color: #ffffff; }
 
 * {
   box-sizing: border-box;
@@ -123,9 +197,16 @@ html.dark .brand-mark { background: #f0f0f0; color: #0a0a0a; }
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  /* Inter's clearer alternates: open 6/9, flat-topped 3, straight-tailed l. */
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
+
+::selection { background: color-mix(in srgb, var(--brand) 22%, transparent); }
 
 /* Pointer cursor on all interactive elements */
 button:not(:disabled),
@@ -154,39 +235,31 @@ button:disabled {
 /* Scrollbar */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #d1d1d1; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #b0b0b0; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--fg-faint); }
 
 /* ── Dark mode overrides ─────────────────────────────────────────────────────
-   Rules outside @layer have higher precedence than Tailwind's @layer utilities,
-   so these automatically cascade over every hardcoded Tailwind class app-wide.
+   For the few hard-coded hex classes that remain (new UI uses the tokens
+   above and needs nothing here). Rules outside @layer outrank Tailwind's
+   utilities, so these cascade over the hex class wherever it's used.
    ─────────────────────────────────────────────────────────────────────────── */
 
-/* Scrollbar */
-html.dark ::-webkit-scrollbar-thumb { background: #3a3a3a; }
-html.dark ::-webkit-scrollbar-thumb:hover { background: #555555; }
-
 /* ── Backgrounds ── */
-html.dark .bg-white            { background-color: #111111; }
-html.dark .bg-\[\#fafafa\]     { background-color: #171717; }
-html.dark .bg-\[\#f5f5f5\]     { background-color: #222222; }
-html.dark .bg-\[\#f4f4f4\]     { background-color: #1e1e1e; }
-html.dark .bg-\[\#f8f8f8\]     { background-color: #1c1c1c; }
-html.dark .bg-\[\#f0f0f0\]     { background-color: #262626; }
-html.dark .bg-\[\#f1f1f1\]     { background-color: #222222; }
-html.dark .bg-\[\#fef2f2\]     { background-color: #2d1515; }
-html.dark .bg-\[\#f0fdf4\]     { background-color: #0f2318; }
-html.dark .bg-\[\#eff6ff\]     { background-color: #0f1a2d; }
-html.dark .bg-\[\#fefce8\]     { background-color: #1f1a0d; }
-/* Lead pipeline stage pills (lib/leads-constants.ts), violet/orange/cyan
-   tints that had no dark counterpart, so the stage pill rendered as a light
-   block in dark mode. */
-html.dark .bg-\[\#f3e8ff\]     { background-color: #231831; }
-html.dark .bg-\[\#fff7e6\]     { background-color: #2a1e0c; }
-html.dark .bg-\[\#ecfeff\]     { background-color: #0c2226; }
-/* "Main contact" on Quick Access vendor cards (amber), and the Vault's
-   outside-link status pills, so neither renders as a light block. */
-html.dark .bg-\[\#fffbeb\]     { background-color: #1f1a0d; }
+html.dark .bg-white            { background-color: var(--surface); }
+html.dark .bg-\[\#fafafa\]     { background-color: var(--surface-2); }
+html.dark .bg-\[\#f5f5f5\]     { background-color: var(--surface-3); }
+html.dark .bg-\[\#f4f4f4\]     { background-color: var(--surface-3); }
+html.dark .bg-\[\#f8f8f8\]     { background-color: var(--surface-2); }
+html.dark .bg-\[\#f0f0f0\]     { background-color: var(--surface-3); }
+html.dark .bg-\[\#f1f1f1\]     { background-color: var(--surface-3); }
+html.dark .bg-\[\#fef2f2\]     { background-color: var(--tint-rose); }
+html.dark .bg-\[\#f0fdf4\]     { background-color: var(--tint-green); }
+html.dark .bg-\[\#eff6ff\]     { background-color: var(--tint-blue); }
+html.dark .bg-\[\#fefce8\]     { background-color: var(--tint-amber); }
+html.dark .bg-\[\#f3e8ff\]     { background-color: var(--tint-violet); }
+html.dark .bg-\[\#fff7e6\]     { background-color: var(--tint-amber); }
+html.dark .bg-\[\#ecfeff\]     { background-color: var(--tint-cyan); }
+html.dark .bg-\[\#fffbeb\]     { background-color: var(--tint-amber); }
 html.dark .bg-\[\#fef3c7\]     { background-color: #33270b; }
 html.dark .border-\[\#fde68a\] { border-color: #4a3a10; }
 html.dark .border-\[\#fcd34d\] { border-color: #6b5214; }
@@ -196,42 +269,41 @@ html.dark .text-\[\#b91c1c\]   { color: #f87171; }
 html.dark .border-\[\#fecdd3\] { border-color: #7f1d1d; }
 
 /* ── Borders ── */
-html.dark .border-\[\#eaeaea\]  { border-color: #2e2e2e; }
-html.dark .border-\[\#f4f4f4\]  { border-color: #252525; }
-html.dark .border-\[\#f5f5f5\]  { border-color: #282828; }
-html.dark .border-\[\#d4d4d4\]  { border-color: #3a3a3a; }
-html.dark .border-\[\#f0f0f0\]  { border-color: #2a2a2a; }
-html.dark .border-\[\#e5e5e5\]  { border-color: #2e2e2e; }
+html.dark .border-\[\#eaeaea\]  { border-color: var(--line); }
+html.dark .border-\[\#f4f4f4\]  { border-color: var(--line-soft); }
+html.dark .border-\[\#f5f5f5\]  { border-color: var(--line-soft); }
+html.dark .border-\[\#d4d4d4\]  { border-color: var(--line-strong); }
+html.dark .border-\[\#f0f0f0\]  { border-color: var(--line-soft); }
+html.dark .border-\[\#e5e5e5\]  { border-color: var(--line); }
 html.dark .border-\[\#fecaca\]  { border-color: #7f1d1d; }
 html.dark .border-\[\#bbf7d0\]  { border-color: #14532d; }
 
 /* ── Divide colors ── */
-html.dark .divide-\[\#f8f8f8\] > :not([hidden]) ~ :not([hidden]) { border-color: #1e1e1e; }
-html.dark .divide-\[\#f4f4f4\] > :not([hidden]) ~ :not([hidden]) { border-color: #252525; }
-html.dark .divide-\[\#eaeaea\] > :not([hidden]) ~ :not([hidden]) { border-color: #2e2e2e; }
+html.dark .divide-\[\#f8f8f8\] > :not([hidden]) ~ :not([hidden]) { border-color: var(--line-soft); }
+html.dark .divide-\[\#f4f4f4\] > :not([hidden]) ~ :not([hidden]) { border-color: var(--line-soft); }
+html.dark .divide-\[\#eaeaea\] > :not([hidden]) ~ :not([hidden]) { border-color: var(--line); }
 
 /* ── Text ── */
-html.dark .text-\[\#0a0a0a\]   { color: #f0f0f0; }
-html.dark .text-\[\#111\]      { color: #f0f0f0; }
-html.dark .text-\[\#333\]      { color: #d0d0d0; }
-html.dark .text-\[\#444\]      { color: #cccccc; }
-html.dark .text-\[\#666\]      { color: #a0a0a0; }
-html.dark .text-\[\#777\]      { color: #909090; }
-html.dark .text-\[\#888\]      { color: #8a8a8a; }
-html.dark .text-\[\#999\]      { color: #717171; }
-html.dark .text-\[\#aaa\]      { color: #646464; }
-html.dark .text-\[\#bbb\]      { color: #5a5a5a; }
-html.dark .text-\[\#ccc\]      { color: #494949; }
+html.dark .text-\[\#0a0a0a\]   { color: var(--fg); }
+html.dark .text-\[\#111\]      { color: var(--fg); }
+html.dark .text-\[\#333\]      { color: #d4d4d8; }
+html.dark .text-\[\#444\]      { color: #c8c8ce; }
+html.dark .text-\[\#666\]      { color: var(--fg-muted); }
+html.dark .text-\[\#777\]      { color: #909098; }
+html.dark .text-\[\#888\]      { color: #85858d; }
+html.dark .text-\[\#999\]      { color: var(--fg-subtle); }
+html.dark .text-\[\#aaa\]      { color: #64646c; }
+html.dark .text-\[\#bbb\]      { color: #5a5a62; }
+html.dark .text-\[\#ccc\]      { color: var(--fg-faint); }
 
 /* ── Tooltip backgrounds (dark tooltip blends into dark body) ── */
-html.dark .bg-\[\#111\]        { background-color: #303030; }
+html.dark .bg-\[\#111\]        { background-color: #303036; }
 
 /* ── Primary action buttons: flip dark→light so they're visible on dark bg ──
    Exclude [data-toggle] buttons which have their own dark-mode logic below.  */
 html.dark button.bg-\[\#0a0a0a\]:not([data-toggle])            { background-color: #efefef; color: #111111; }
 html.dark button.bg-\[\#0a0a0a\]:not([data-toggle]):hover:not(:disabled) { background-color: #d5d5d5; }
 html.dark button.bg-\[\#0a0a0a\]:not([data-toggle]):disabled   { background-color: #282828; color: #555555; }
-/* Same for a link styled as the primary action (Quick Access "Call"). */
 html.dark a.bg-\[\#0a0a0a\]       { background-color: #efefef; color: #111111; }
 html.dark a.bg-\[\#0a0a0a\]:hover { background-color: #d5d5d5; }
 
@@ -240,35 +312,26 @@ html.dark button[data-toggle].bg-\[\#0a0a0a\] { background-color: #d4d4d4; }  /*
 html.dark button[data-toggle].bg-\[\#e0e0e0\] { background-color: #2e2e2e; }  /* "off" */
 
 /* ── Form inputs / selects / textareas ── */
-html.dark input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+html.dark input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not(.bg-transparent),
 html.dark select,
-html.dark textarea {
-  background-color: #1a1a1a;
-  color: #f0f0f0;
+html.dark textarea:not(.bg-transparent) {
+  background-color: var(--input);
+  color: var(--fg);
 }
 
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #555555;
+  color: var(--fg-subtle);
 }
 
-/* Focus ring stays visible */
-html.dark input:focus,
-html.dark select:focus,
-html.dark textarea:focus {
-  border-color: #666666;
-}
-
-/* ── DateTimePicker popover ── */
-html.dark .bg-\[\#f5f5f5\].border.rounded-lg { background-color: #2a2a2a; color: #f0f0f0; }
-html.dark .shadow-xl { box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+html.dark .shadow-xl { box-shadow: var(--shadow-lg); }
 
 /* ── Tooltip (components/ui/TooltipLayer.tsx) ───────────────────────────────
    One bubble for the whole app, moved and filled imperatively. Only the bits
    that can't be Tailwind classes live here: the fixed positioning it is
    placed with, the fade, and an arrow that flips with the bubble.
-   The #111 background is in the dark-mode list above, so it lifts to #303030
-   against a dark body instead of disappearing into it.
+   The #111 background is in the dark-mode list above, so it lifts against
+   a dark body instead of disappearing into it.
    ─────────────────────────────────────────────────────────────────────────── */
 .tooltip-bubble {
   position: fixed;
@@ -319,7 +382,7 @@ html.dark .shadow-xl { box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
 /* ── Focus rings ─────────────────────────────────────────────────────────────
    A click leaves no ring behind (the browser default was a heavy black box
    that stayed on a button after pressing it). Keyboard focus still shows,
-   softly, in the theme's own colour - people tabbing need to see it.
+   softly, in the brand colour - people tabbing need to see it.
    ─────────────────────────────────────────────────────────────────────────── */
 button:focus,
 a:focus,
@@ -327,6 +390,6 @@ a:focus,
 button:focus-visible,
 a:focus-visible,
 [role="button"]:focus-visible {
-  outline: 2px solid var(--line-strong);
+  outline: 2px solid color-mix(in srgb, var(--brand) 55%, transparent);
   outline-offset: 2px;
 }

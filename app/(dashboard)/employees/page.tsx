@@ -18,21 +18,21 @@ import { loginState, sendInvite, type SignInStatus } from "@/lib/invites";
 const statusConfig: Record<EmployeeStatus, { label: string; bg: string; text: string; dot: string }> = {
   active: {
     label: "Active",
-    bg: "bg-[#e8fdf0]",
-    text: "text-[#17c964]",
-    dot: "bg-[#17c964]",
+    bg: "bg-tint-green",
+    text: "text-ink-green",
+    dot: "bg-ink-green",
   },
   remote: {
     label: "Remote",
-    bg: "bg-[#e8f2ff]",
-    text: "text-[#0070f3]",
-    dot: "bg-[#0070f3]",
+    bg: "bg-tint-blue",
+    text: "text-brand",
+    dot: "bg-brand",
   },
   "on-leave": {
     label: "On Leave",
-    bg: "bg-[#fff8e6]",
-    text: "text-[#f5a524]",
-    dot: "bg-[#f5a524]",
+    bg: "bg-tint-amber",
+    text: "text-ink-amber",
+    dot: "bg-ink-amber",
   },
 };
 
@@ -128,9 +128,9 @@ export default function EmployeesPage() {
             <ExportMenu data={exportData} disabled={filtered.length === 0} />
             <button
               onClick={() => setDrawerOpen(true)}
-              className="flex items-center gap-2 bg-[#0a0a0a] text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-[#333] transition-colors"
+              className="btn btn-primary"
             >
-              <Plus className="w-4 h-4" />
+              <Plus />
               Add User
             </button>
           </>
@@ -140,13 +140,13 @@ export default function EmployeesPage() {
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <div className="relative flex-1 min-w-52 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#999]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-subtle" />
           <input
             type="text"
             placeholder="Search by name, email, or role..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full border border-[#eaeaea] rounded-lg pl-9 pr-3 py-2 text-sm text-[#0a0a0a] placeholder:text-[#999] focus:outline-none focus:border-[#0070f3] transition-colors"
+            className="input pl-9"
           />
         </div>
 
@@ -163,40 +163,40 @@ export default function EmployeesPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-[#eaeaea] rounded-xl overflow-x-auto">
+      <div className="card overflow-x-auto">
         <table className="w-full min-w-180">
           <thead>
-            <tr className="border-b border-[#eaeaea] bg-[#fafafa]">
-              <th className="text-left text-[10px] font-semibold text-[#999] uppercase tracking-wider px-3 py-3">
+            <tr className="border-b border-line bg-surface-2">
+              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
                 User
               </th>
-              <th className="text-left text-[10px] font-semibold text-[#999] uppercase tracking-wider px-3 py-3">
+              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
                 Role
               </th>
-              <th className="text-left text-[10px] font-semibold text-[#999] uppercase tracking-wider px-3 py-3">
+              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
                 Access
               </th>
-              <th className="text-left text-[10px] font-semibold text-[#999] uppercase tracking-wider px-3 py-3">
+              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
                 Status
               </th>
-              <th className="text-left text-[10px] font-semibold text-[#999] uppercase tracking-wider px-3 py-3">
+              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
                 Login
               </th>
-              <th className="text-left text-[10px] font-semibold text-[#999] uppercase tracking-wider px-3 py-3">
+              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
                 Location
               </th>
-              <th className="text-left text-[10px] font-semibold text-[#999] uppercase tracking-wider px-3 py-3">
+              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
                 Start Date
               </th>
-              <th className="text-left text-[10px] font-semibold text-[#999] uppercase tracking-wider px-3 py-3">
+              <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
                 Actions
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-line">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={8} className="text-center text-sm text-[#999] py-12">
+                <td colSpan={8} className="text-center text-sm text-fg-muted py-10">
                   {employees.length === 0 ? "Loading employees..." : "No employees match your search."}
                 </td>
               </tr>
@@ -209,7 +209,7 @@ export default function EmployeesPage() {
                 return (
                   <tr
                     key={emp.id}
-                    className="border-b border-[#f7f7f7] last:border-0 hover:bg-[#fafafa] cursor-pointer transition-colors"
+                    className="hover:bg-surface-2 cursor-pointer transition-colors"
                     onClick={() => router.push(`/employees/${emp.id}`)}
                   >
                     <td className="px-4 py-3">
@@ -222,22 +222,22 @@ export default function EmployeesPage() {
                           </span>
                         </div>
                         <div className="min-w-0 max-w-[15rem]">
-                          <p className="text-sm font-medium text-[#0a0a0a] truncate">{emp.name}</p>
-                          <p className="text-xs text-[#999] truncate" title={emp.email}>{emp.email}</p>
+                          <p className="text-sm font-medium text-fg truncate">{emp.name}</p>
+                          <p className="text-xs text-fg-subtle truncate" title={emp.email}>{emp.email}</p>
                         </div>
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="block text-sm text-[#444] truncate max-w-[12rem]" title={emp.role}>{emp.role || "—"}</span>
+                      <span className="block text-sm text-fg-muted truncate max-w-[12rem]" title={emp.role}>{emp.role || "—"}</span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-[#f5f5f5] text-[#444] whitespace-nowrap">
+                      <span className="badge badge-neutral">
                         {emp.accessRole ?? "Contributor"}
                       </span>
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap ${status.bg} ${status.text}`}
+                        className={`badge gap-1.5 ${status.bg} ${status.text}`}
                       >
                         <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
                         {status.label}
@@ -253,10 +253,10 @@ export default function EmployeesPage() {
                       />
                     </td>
                     <td className="px-4 py-3">
-                      <span className="block text-sm text-[#666] truncate max-w-[9rem]" title={emp.location}>{emp.location || "—"}</span>
+                      <span className="block text-sm text-fg-muted truncate max-w-[9rem]" title={emp.location}>{emp.location || "—"}</span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="text-sm text-[#666] whitespace-nowrap tabular-nums">{formatDate(emp.startDate)}</span>
+                      <span className="text-sm text-fg-muted whitespace-nowrap tabular-nums">{formatDate(emp.startDate)}</span>
                     </td>
                     <td className="px-4 py-3">
                       <button
@@ -264,7 +264,7 @@ export default function EmployeesPage() {
                           e.stopPropagation();
                           router.push(`/employees/${emp.id}`);
                         }}
-                        className="text-xs font-medium border border-[#eaeaea] text-[#444] px-3 py-1.5 rounded-lg hover:bg-[#f5f5f5] hover:border-[#d4d4d4] transition-colors"
+                        className="btn btn-sm btn-secondary"
                       >
                         View
                       </button>
@@ -277,7 +277,7 @@ export default function EmployeesPage() {
         </table>
       </div>
 
-      <p className="text-xs text-[#999] mt-3">
+      <p className="text-xs text-fg-subtle mt-3">
         Showing {filtered.length} of {employees.length} employees
       </p>
 
@@ -305,7 +305,7 @@ function LoginCell({
 }) {
   // Taken once per row; "2h ago" doesn't need to tick.
   const [now] = useState(() => Date.now());
-  if (state === null) return <span className="inline-block w-24 h-6 rounded-full bg-surface-3 animate-pulse" />;
+  if (state === null) return <span className="inline-block w-24 h-5 rounded-md bg-surface-3 animate-pulse" />;
   // "2h ago", "Nov 22": short enough to sit on the same line as the status.
   const since = (iso: string | null | undefined) => {
     if (!iso) return "";
@@ -318,8 +318,8 @@ function LoginCell({
     return new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
   };
   const pill = (tone: string, Icon: typeof CheckCircle2, text: string) => (
-    <span className={`inline-flex items-center gap-1.5 text-xs font-medium pl-1.5 pr-2.5 py-1 rounded-full ${tone}`}>
-      <Icon className="w-3.5 h-3.5" /> {text}
+    <span className={`badge ${tone}`}>
+      <Icon className="w-3 h-3" /> {text}
     </span>
   );
   const action = (label: string) =>
@@ -327,9 +327,9 @@ function LoginCell({
       <button
         onClick={onInvite}
         disabled={busy}
-        className="inline-flex items-center gap-1.5 text-xs font-medium rounded-lg border border-line bg-surface px-2.5 py-1 text-fg hover:bg-surface-3 hover:border-line-strong transition-colors disabled:opacity-50"
+        className="btn btn-sm btn-secondary"
       >
-        {busy ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
+        {busy ? <RefreshCw className="animate-spin" /> : <Send />}
         {busy ? "Sending" : label}
       </button>
     );
@@ -338,18 +338,18 @@ function LoginCell({
     <div className="flex items-center gap-2 whitespace-nowrap">
       {state === "active" ? (
         <>
-          {pill("bg-tint-green text-ink-green", CheckCircle2, "Signed in")}
+          {pill("badge-green", CheckCircle2, "Signed in")}
           {info?.lastSignInAt && <span className="text-[11px] text-fg-subtle" title={new Date(info.lastSignInAt).toLocaleString()}>{since(info.lastSignInAt)}</span>}
         </>
       ) : state === "pending" ? (
         <>
-          {pill("bg-tint-amber text-ink-amber", Clock, "Invited")}
+          {pill("badge-amber", Clock, "Invited")}
           {info?.invitedAt && <span className="text-[11px] text-fg-subtle">{since(info.invitedAt)}</span>}
           {action("Resend")}
         </>
       ) : (
         <>
-          {pill("bg-surface-3 text-fg-muted", CircleDashed, "No login")}
+          {pill("badge-neutral", CircleDashed, "No login")}
           {action("Invite")}
         </>
       )}

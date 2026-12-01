@@ -241,14 +241,14 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
         <>
           <button
             onClick={onClose}
-            className="border border-[#eaeaea] bg-white text-sm font-medium text-[#444] px-4 py-2 rounded-lg hover:bg-[#fafafa] transition-colors"
+            className="btn btn-secondary"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
             disabled={saving}
-            className="bg-[#0a0a0a] text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-[#333] transition-colors disabled:opacity-50"
+            className="btn btn-primary"
           >
             {saving ? "Saving..." : "Save Changes"}
           </button>
@@ -258,12 +258,12 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
       <div className="space-y-4">
         <div ref={errorRef} />
         {saveError && (
-          <div className="bg-[#fff5f5] border border-[#fecaca] text-[#dc2626] text-sm px-4 py-3 rounded-lg">
+          <div className="bg-tint-rose border border-ink-rose/30 text-ink-rose text-sm px-4 py-3 rounded-lg">
             {saveError}
           </div>
         )}
 
-        <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-3">Basic Information</p>
+        <p className="text-xs font-medium text-fg-subtle mb-3">Basic Information</p>
 
         <FormField label="Full Name" required error={errors.name}>
           <input className={inputClass} value={form.name} onChange={(e) => set("name", e.target.value)} />
@@ -279,10 +279,10 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
         </div>
 
         {isAdmin && (
-          <div className="border-t border-[#f7f7f7] pt-4">
-            <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-2">Sign-in</p>
+          <div className="border-t border-line pt-4">
+            <p className="text-xs font-medium text-fg-subtle mb-2">Sign-in</p>
             <div className="flex items-start gap-3 justify-between">
-              <p className="text-[11px] text-[#999] leading-relaxed max-w-xs">
+              <p className="text-xs text-fg-subtle leading-relaxed max-w-xs">
                 {/* The Microsoft button needs a tenant account. Anyone
                     outside it signs in with an email and a password, which
                     they set themselves from this link. */}
@@ -293,15 +293,15 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                 type="button"
                 onClick={sendInvite}
                 disabled={inviting || !form.email.trim()}
-                className="shrink-0 flex items-center gap-1.5 border border-[#eaeaea] bg-white text-[13px] font-medium text-[#0a0a0a] px-3 py-1.5 rounded-lg hover:bg-[#fafafa] transition-colors disabled:opacity-50"
+                className="btn btn-sm btn-secondary shrink-0"
               >
-                <Mail className="w-3.5 h-3.5" />
+                <Mail />
                 {inviting ? "Sending…" : "Send sign-in link"}
               </button>
             </div>
-            <div className="mt-4 pt-4 border-t border-dashed border-[#eaeaea]">
-              <p className="text-[13px] font-medium text-[#0a0a0a] mb-0.5">Or set a password yourself</p>
-              <p className="text-[11px] text-[#999] leading-relaxed mb-3">
+            <div className="mt-4 pt-4 border-t border-dashed border-line">
+              <p className="text-[13px] font-medium text-fg mb-0.5">Or set a password yourself</p>
+              <p className="text-xs text-fg-subtle leading-relaxed mb-3">
                 No email needed: you pass it on to them. Replaces any password they have now. Their Microsoft
                 sign-in, if any, keeps working.
               </p>
@@ -320,8 +320,8 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
           />
         )}
 
-        <div className="border-t border-[#f7f7f7] pt-4">
-          <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-3">Role</p>
+        <div className="border-t border-line pt-4">
+          <p className="text-xs font-medium text-fg-subtle mb-3">Role</p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -356,8 +356,8 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                 ]}
               />
             ) : (
-              <div className="flex items-center gap-2 text-sm text-[#666] border border-[#eaeaea] bg-[#fafafa] rounded-lg px-3 py-2">
-                <Lock className="w-3.5 h-3.5 text-[#bbb] shrink-0" />
+              <div className="flex items-center gap-2 h-9 text-sm text-fg-muted border border-line bg-surface-2 rounded-lg px-3">
+                <Lock className="w-3.5 h-3.5 text-fg-subtle shrink-0" />
                 {form.accessRole}
               </div>
             )}
@@ -373,17 +373,17 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
           </FormField>
         </div>
 
-        <div className="border-t border-[#f7f7f7] pt-4">
-          <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-3">Location</p>
+        <div className="border-t border-line pt-4">
+          <p className="text-xs font-medium text-fg-subtle mb-3">Location</p>
         </div>
 
         <FormField label="Location" required error={errors.location}>
           <input className={inputClass} value={form.location} onChange={(e) => set("location", e.target.value)} />
         </FormField>
 
-        <div className="border-t border-[#f7f7f7] pt-4">
-          <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-1">Dashboard</p>
-          <p className="text-xs text-[#999] mb-3">
+        <div className="border-t border-line pt-4">
+          <p className="text-xs font-medium text-fg-subtle mb-1">Dashboard</p>
+          <p className="text-xs text-fg-subtle mb-3">
             {/* The dashboard itself isn't grantable: it's where sign-in
                 lands. What's on it is. */}
             Everyone has the dashboard. These are the panels on it, and only the ones their pages support:
@@ -393,7 +393,7 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
           </p>
           <div className="space-y-1.5 mb-4">
             {offerable.length === 0 && (
-              <p className="text-xs text-[#bbb] px-3 py-2 border border-dashed border-[#eaeaea] rounded-lg">
+              <p className="text-xs text-fg-subtle px-3 py-2 border border-dashed border-line rounded-lg">
                 Grant a page below and its panels show up here. Today&apos;s schedule is always on.
               </p>
             )}
@@ -407,8 +407,8 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                 <label
                   key={w.key}
                   className={`flex items-start gap-2.5 px-3 py-2 rounded-lg border transition-colors ${
-                    isAdmin && !fixed ? "cursor-pointer hover:bg-[#fafafa]" : "cursor-not-allowed opacity-70"
-                  } ${on ? "border-[#0a0a0a] bg-[#fafafa]" : "border-[#eaeaea]"}`}
+                    isAdmin && !fixed ? "cursor-pointer hover:bg-surface-2" : "cursor-not-allowed opacity-70"
+                  } ${on ? "border-brand/40 bg-brand-tint" : "border-line"}`}
                 >
                   <input
                     type="checkbox"
@@ -419,11 +419,11 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                         prev.includes(w.key) ? prev.filter((k) => k !== w.key) : [...prev, w.key],
                       )
                     }
-                    className="mt-0.5 w-3.5 h-3.5 accent-[#0a0a0a] cursor-pointer"
+                    className="mt-0.5 w-3.5 h-3.5 accent-brand cursor-pointer"
                   />
                   <span className="min-w-0">
-                    <span className="block text-[13px] font-medium text-[#0a0a0a]">{w.label}</span>
-                    <span className="block text-[11px] text-[#999]">{w.hint}</span>
+                    <span className="block text-[13px] font-medium text-fg">{w.label}</span>
+                    <span className="block text-[11px] text-fg-subtle">{w.hint}</span>
                   </span>
                 </label>
               );
@@ -431,12 +431,12 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
           </div>
         </div>
 
-        <div className="border-t border-[#f7f7f7] pt-4">
-          <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-1">Page Access</p>
-          <p className="text-xs text-[#999] mb-3 flex items-center gap-1.5">
+        <div className="border-t border-line pt-4">
+          <p className="text-xs font-medium text-fg-subtle mb-1">Page Access</p>
+          <p className="text-xs text-fg-subtle mb-3 flex items-center gap-1.5">
             {access.length} of {NAV_PAGES.length} pages granted
             {!isAdmin && (
-              <span className="inline-flex items-center gap-1 text-[#bbb]">
+              <span className="inline-flex items-center gap-1 text-fg-subtle">
                 <Lock className="w-3 h-3" /> only admins can change this
               </span>
             )}
@@ -452,7 +452,7 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
             return (
               <div key={section}>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <p className="text-[10px] font-semibold text-[#bbb] uppercase tracking-widest">{section}</p>
+                  <p className="text-xs font-medium text-fg-subtle">{section}</p>
                   {/* RingLogix alone is eleven pages; granting a whole area
                       shouldn't be eleven clicks. */}
                   {isAdmin && pages.length > 1 && (
@@ -465,7 +465,7 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                             : [...new Set([...prev, ...hrefs])]
                         )
                       }
-                      className="text-[10px] font-medium text-[#999] hover:text-[#0a0a0a] transition-colors"
+                      className="text-xs font-medium text-brand hover:text-brand-hover transition-colors"
                     >
                       {allGranted ? "Clear all" : "Select all"}
                     </button>
@@ -482,11 +482,11 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                         <span
                           key={page.href}
                           data-tip="Everyone has the dashboard. The panels on it are granted above."
-                          className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border bg-[#f5f5f5] text-[#666] border-[#eaeaea]"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 h-7 rounded-lg border bg-surface-3 text-fg-muted border-line"
                         >
                           <Check className="w-3 h-3 shrink-0" />
                           {page.label}
-                          <span className="text-[10px] text-[#bbb]">always</span>
+                          <span className="text-[11px] text-fg-subtle">always</span>
                         </span>
                       );
                     }
@@ -498,11 +498,11 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                       return (
                         <span
                           key={page.href}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border bg-[#f5f5f5] text-[#666] border-[#eaeaea]"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 h-7 rounded-lg border bg-surface-3 text-fg-muted border-line"
                         >
                           <Check className="w-3 h-3 shrink-0" />
                           {page.label}
-                          <span className="text-[10px] text-[#bbb]">with {via}</span>
+                          <span className="text-[11px] text-fg-subtle">with {via}</span>
                         </span>
                       );
                     }
@@ -511,10 +511,10 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                       return (
                         <span
                           key={page.href}
-                          className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border ${
+                          className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 h-7 rounded-lg border ${
                             granted
-                              ? "bg-[#f5f5f5] text-[#666] border-[#eaeaea]"
-                              : "bg-white text-[#ccc] border-[#f0f0f0]"
+                              ? "bg-surface-3 text-fg-muted border-line"
+                              : "bg-surface text-fg-subtle border-line"
                           }`}
                         >
                           {granted && <Check className="w-3 h-3 shrink-0" />}
@@ -527,10 +527,10 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                         key={page.href}
                         type="button"
                         onClick={() => togglePage(page.href)}
-                        className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition-all ${
+                        className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 h-7 rounded-lg border transition-colors ${
                           granted
-                            ? "bg-[#0a0a0a] text-white border-[#0a0a0a] hover:bg-[#333]"
-                            : "bg-white text-[#999] border-[#eaeaea] hover:border-[#aaa] hover:text-[#555]"
+                            ? "bg-brand-tint text-brand border-brand/40 hover:border-brand/70"
+                            : "bg-surface text-fg-muted border-line hover:border-line-strong hover:text-fg"
                         }`}
                       >
                         {granted && <Check className="w-3 h-3 shrink-0" />}
@@ -559,8 +559,8 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                         <label
                           key={opt.key}
                           className={`flex items-start gap-2.5 px-3 py-2 rounded-lg border transition-colors ${
-                            locked ? "cursor-not-allowed opacity-70" : "cursor-pointer hover:bg-[#fafafa]"
-                          } ${on ? "border-[#0a0a0a] bg-[#fafafa]" : "border-[#eaeaea]"}`}
+                            locked ? "cursor-not-allowed opacity-70" : "cursor-pointer hover:bg-surface-2"
+                          } ${on ? "border-brand/40 bg-brand-tint" : "border-line"}`}
                         >
                           <input
                             type="checkbox"
@@ -573,11 +573,11 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                                   : [...prev, opt.key],
                               )
                             }
-                            className="mt-0.5 w-3.5 h-3.5 accent-[#0a0a0a] cursor-pointer"
+                            className="mt-0.5 w-3.5 h-3.5 accent-brand cursor-pointer"
                           />
                           <span className="min-w-0">
-                            <span className="block text-[13px] font-medium text-[#0a0a0a]">{opt.label}</span>
-                            <span className="block text-[11px] text-[#999]">
+                            <span className="block text-[13px] font-medium text-fg">{opt.label}</span>
+                            <span className="block text-[11px] text-fg-subtle">
                               {pageGranted ? opt.hint : `Grant ${pageLabel} above first.`}
                             </span>
                           </span>
@@ -592,12 +592,12 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
         </div>
 
         {/* Danger zone */}
-        <div className="border-t border-[#f7f7f7] pt-4 mt-2">
-          <p className="text-[10px] font-semibold text-[#999] uppercase tracking-widest mb-3">Danger Zone</p>
+        <div className="border-t border-line pt-4 mt-2">
+          <p className="text-xs font-medium text-fg-subtle mb-3">Danger Zone</p>
           <button
             type="button"
             onClick={() => setConfirmDelete(true)}
-            className="flex items-center gap-2 text-sm font-medium text-[#dc2626] border border-[#fecaca] px-4 py-2 rounded-lg hover:bg-[#fff5f5] transition-colors"
+            className="btn btn-danger-ghost border border-ink-rose/30"
           >
             Delete User
           </button>

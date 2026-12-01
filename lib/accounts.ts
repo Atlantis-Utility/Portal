@@ -22,9 +22,18 @@ export interface ResellerDomain {
  * domain's SMTP password, which must never reach a browser.
  */
 export function resellerDomains(): Promise<ResellerDomain[]> {
-  return withCache("accounts:domains", 5 * 60_000, async () => {
-    const { status, data } = await coreApi("GET", "/domains");
-    if (status !== 200 || !Array.isArray(data)) throw new Error(`RingLogix wouldn't list the customers (${status}).`);
+  return withCache("accounts:domains:all", 5 * 60_000, async () => {
+    // RingLogix answers 100 domains unless asked for more, without saying it
+    // stopped (164 here on 2026-12-01, so the newest customers were
+    // missing). Paged with start/limit until a short page.
+    const PAGE = 500;
+    const data: unknown[] = [];
+    for (let start = 0; start < 10_000; start += PAGE) {
+      const { status, data: page } = await coreApi("GET", `/domains?start=${start}&limit=${PAGE}`);
+      if (status !== 200 || !Array.isArray(page)) throw new Error(`RingLogix wouldn't list the customers (${status}).`);
+      data.push(...page);
+      if (page.length < PAGE) break;
+    }
     return (data as Array<{ domain?: unknown; description?: unknown; "count-users-configured"?: unknown }>)
       .map((d) => ({
         domain: String(d.domain ?? ""),

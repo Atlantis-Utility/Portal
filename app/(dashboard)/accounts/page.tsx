@@ -38,6 +38,8 @@ export default function AccountsPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
+  // Domains RingLogix lists with no phone users: closed or test, left out.
+  const [hidden, setHidden] = useState(0);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
   const [search, setSearch] = useState("");
@@ -54,6 +56,7 @@ export default function AccountsPage() {
         if (!r.ok) { setError(b.error ?? "Couldn't load the accounts."); setAccounts([]); return; }
         setError("");
         setAccounts(b.accounts ?? []);
+        setHidden(Number(b.hidden) || 0);
       })
       .catch(() => { if (live) { setError("Couldn't load the accounts."); setAccounts([]); } });
     return () => { live = false; };
@@ -194,6 +197,7 @@ export default function AccountsPage() {
         {accounts && accounts.length > 0 && (
           <div className="px-4 py-2.5 border-t border-line text-xs text-fg-subtle">
             Showing {shown.length} of {accounts.length}
+            {hidden > 0 && ` · ${hidden} inactive ${hidden === 1 ? "domain" : "domains"} with no phone users hidden`}
           </div>
         )}
       </section>

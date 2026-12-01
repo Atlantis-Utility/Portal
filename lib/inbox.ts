@@ -49,6 +49,11 @@ export interface CallRecord {
   transcribed: boolean;
   /** This leg came from a transfer (or a park): who moved it, and where to. */
   transfer: Transfer | null;
+  /**
+   * A star code dialled from one of our phones ("*35102" = pick up the call
+   * ringing 102), not a call to a person. Null for ordinary calls.
+   */
+  featureCode: string | null;
 }
 
 /**
@@ -208,6 +213,8 @@ function toCall(r: RawCall): CallRecord | null {
   const answered = Number(r.time_answer ?? 0) > 0 && !voicemail;
   const fromUser = uriUser(r.orig_from_uri);
   const transfer = transferOf(r.orig_to_user, r.by_sub);
+  const dialled = (r.orig_to_user ?? "").trim();
+  const featureCode = /^\*\d/.test(dialled) ? dialled : null;
   return {
     id: r.cdr_id ?? `${at}-${fromUser}`,
     at,
@@ -218,10 +225,11 @@ function toCall(r: RawCall): CallRecord | null {
     fromName: (r.orig_from_name ?? "").trim(),
     fromNumber: direction === "in" ? digitsOf(fromUser) : "",
     fromExtension: direction === "in" ? "" : (r.orig_sub ?? "").trim(),
-    toNumber: direction === "internal" || transfer ? "" : digitsOf(r.orig_to_user ?? ""),
+    toNumber: direction === "internal" || transfer || featureCode ? "" : digitsOf(r.orig_to_user ?? ""),
     toExtension: direction === "out" ? "" : (r.term_sub ?? transfer?.to ?? r.orig_to_user ?? "").trim(),
     transcribed: Boolean(r.transcription_job_id),
     transfer,
+    featureCode,
   };
 }
 

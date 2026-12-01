@@ -454,15 +454,20 @@ function Row({
 
   if (item.kind === "call") {
     const c = item.c;
+    // "*35102": a pickup of the call ringing 102, not a call to a number.
+    const code = c.featureCode;
+    const pickupOf = code ? /^\*35(\d+)$/.exec(code)?.[1] ?? "" : "";
     const missed = c.direction === "in" && !c.answered;
     const Icon = missed ? PhoneMissed : c.direction === "in" ? PhoneIncoming : c.direction === "out" ? PhoneOutgoing : Phone;
     const who =
-      c.direction === "in" ? (person(c.fromNumber) !== formatPhone(c.fromNumber) ? person(c.fromNumber) : c.fromName || person(c.fromNumber))
+      code ? (pickupOf ? "Call pickup" : `Feature code ${code}`)
+      : c.direction === "in" ? (person(c.fromNumber) !== formatPhone(c.fromNumber) ? person(c.fromNumber) : c.fromName || person(c.fromNumber))
       : c.direction === "out" ? person(c.toNumber)
       : [c.fromName || extName(c.fromExtension), extName(c.toExtension)].filter(Boolean).join(" → ") || "Internal call";
     const t = c.transfer;
     const detail =
-      t ? (t.parked
+      code ? (pickupOf ? `Picked up a call ringing ${extName(pickupOf)}` : `Dialled from ${extName(c.fromExtension)}`)
+      : t ? (t.parked
         ? `Parked at ${t.to}${t.by ? ` by ${extName(t.by)}` : ""}`
         : `Transferred${t.by ? ` by ${extName(t.by)}` : ""} to ${extName(t.to)}${missed ? " · not answered" : ""}`)
       : c.direction === "in" ? (missed ? (c.voicemail ? "Missed call · left a voicemail" : "Missed call") : "Incoming call")

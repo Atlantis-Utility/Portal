@@ -88,6 +88,45 @@ interface AuthContextValue {
   updateDisplayName:     (name: string) => Promise<void>;
 }
 
+/**
+ * The signed-in shell as it was last time, so a reload paints at once
+ * instead of waiting on /api/me and the profile reads (about a second).
+ * Per user, a week at most, cleared on sign-out. Only what the shell shows:
+ * it grants nothing, since every API route and the database decide again.
+ */
+const SNAPSHOT_PREFIX = "portal-shell:";
+const SNAPSHOT_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
+function readSnapshot(uid: string): Omit<AuthUser, "user"> | null {
+  try {
+    const raw = localStorage.getItem(SNAPSHOT_PREFIX + uid);
+    if (!raw) return null;
+    const { savedAt, value } = JSON.parse(raw) as { savedAt: number; value: Omit<AuthUser, "user"> };
+    return Date.now() - savedAt < SNAPSHOT_MAX_AGE && value ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSnapshot(next: AuthUser): AuthUser {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { user, ...value } = next;
+    localStorage.setItem(SNAPSHOT_PREFIX + next.user.id, JSON.stringify({ savedAt: Date.now(), value }));
+  } catch {
+    // Only costs the instant paint next time.
+  }
+  return next;
+}
+
+function clearSnapshots() {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(SNAPSHOT_PREFIX)) localStorage.removeItem(key);
+  } catch {
+    // Nothing stored, then.
+  }
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -183,6 +222,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           "That account isn't set up for this workspace. Ask an administrator to add you on the Users page.",
         );
         setAuthUser(null);
+        clearSnapshots();
         setLoading(false);
         await supabase.auth.signOut();
         return;
@@ -259,7 +299,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const unrestricted = employeeExtra?.accessRole === "Administrator";
 
       setAuthError(null);
-      setAuthUser((prev) => ({
+      setAuthUser((prev) => saveSnapshot({
         user,
         // A refresh whose /api/me call failed keeps what the session already knew.
         account:            me ? (me.account ?? null) : (prev?.account ?? null),
@@ -304,13 +344,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) loadProfile(session.user, false).then(() => { initializedRef.current = true; });
-      else setLoading(false);
+      if (!session?.user) { setLoading(false); return; }
+      // The shell as it was last time, at once; the real answer replaces it
+      // a moment later. Nothing here is a permission: every API decides for
+      // itself, and the refresh signs out anyone no longer let in.
+      const snap = readSnapshot(session.user.id);
+      if (snap) {
+        if (snap.account) setStorageAccount(snap.account);
+        setAuthUser({ ...snap, user: session.user });
+        setLoading(false);
+        initializedRef.current = true;
+      }
+      loadProfile(session.user, Boolean(snap)).then(() => { initializedRef.current = true; });
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!session?.user) {
         setAuthUser(null);
+        clearSnapshots();
         localStorage.removeItem("current_user_id");
         setLoading(false);
         initializedRef.current = false;
@@ -462,6 +513,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // What this session cached for its account (inbox snapshots) mustn't be
     // waiting for whoever signs in next on this browser.
     try { sessionStorage.clear(); } catch { /* private mode */ }
+    clearSnapshots();
     await supabase.auth.signOut();
   }
 

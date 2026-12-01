@@ -75,20 +75,20 @@ const AudioPlayer = forwardRef<AudioPlayerHandle, {
   const pct = duration > 0 ? Math.min(100, (time / duration) * 100) : 0;
 
   return (
-    <div className={`flex items-center gap-3 rounded-xl border border-line bg-surface ${compact ? "px-2 py-1.5" : "px-2.5 py-2"} w-full`}>
+    <div className={`flex items-center gap-3 rounded-xl bg-surface-2 ${compact ? "px-2 py-1.5" : "px-2.5 py-2"} w-full`}>
       <audio ref={audio} src={src} preload="none" />
       <button
         type="button"
         onClick={toggle}
         aria-label={playing ? "Pause" : "Play"}
-        className={`${compact ? "w-8 h-8" : "w-9 h-9"} rounded-full bg-fg text-surface flex items-center justify-center shrink-0 hover:opacity-90 transition-opacity`}
+        className={`${compact ? "w-8 h-8" : "w-9 h-9"} rounded-full bg-brand text-white flex items-center justify-center shrink-0 hover:bg-brand-hover active:scale-95 transition`}
       >
         {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : playing ? <Pause className="w-4 h-4" fill="currentColor" /> : <Play className="w-4 h-4 translate-x-px" fill="currentColor" />}
       </button>
       <span className="text-[11px] tabular-nums text-fg-muted w-9 text-right shrink-0">{fmt(time)}</span>
       <div className="relative flex-1 h-5 flex items-center group">
         <div className="absolute inset-x-0 h-1.5 rounded-full bg-surface-3 overflow-hidden">
-          <div className="h-full bg-fg rounded-full" style={{ width: `${pct}%` }} />
+          <div className="h-full bg-brand rounded-full" style={{ width: `${pct}%` }} />
         </div>
         <input
           type="range"

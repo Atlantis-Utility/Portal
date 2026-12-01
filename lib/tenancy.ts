@@ -75,29 +75,32 @@ export const currentCaller = cache(async (): Promise<Caller> => {
   if (!email) throw new ApiAuthError("That account has no email address", 403);
 
   const db = createServiceRoleClient();
-  const { data: employee, error: empError } = await db
-    .from("employees")
-    .select("id, name, data, account_id")
-    .ilike("email", exactEmail(email))
-    .maybeSingle();
+  // The person and any account they're viewing as don't depend on each
+  // other: asked at once (each one is a round trip to the database).
+  const [{ data: employee, error: empError }, { data: view }] = await Promise.all([
+    db.from("employees").select("id, name, data, account_id").ilike("email", exactEmail(email)).maybeSingle(),
+    db.from("staff_view_as").select("account_id").eq("email", email).maybeSingle(),
+  ]);
   if (empError) throw new ApiAuthError("Couldn't check who you are. Try again.", 503);
   if (!employee) throw new ApiAuthError("That account isn't on the team list", 403);
   const emp = employee as { id: string; name: string; data: Caller["record"] | null; account_id: string | null };
   if (!emp.account_id) throw new ApiAuthError("Your login isn't linked to an account yet. Run supabase/migration-accounts.sql.", 503);
 
-  const { data: homeRow } = await db.from("accounts").select(ACCOUNT_COLUMNS).eq("id", emp.account_id).maybeSingle();
+  // Their account, and the one they're viewing, in one query.
+  const viewId = view?.account_id && view.account_id !== emp.account_id ? String(view.account_id) : null;
+  const { data: accountRows } = await db.from("accounts").select(ACCOUNT_COLUMNS).in("id", viewId ? [emp.account_id, viewId] : [emp.account_id]);
+  const homeRow = (accountRows ?? []).find((r) => r.id === emp.account_id);
   if (!homeRow) throw new ApiAuthError("Your account no longer exists.", 403);
   const home = toAccount(homeRow);
   const record = (emp.data ?? {}) as Caller["record"];
   const isAdmin = record.accessRole === "Administrator";
 
+  // Viewing as a customer is for Atlantis administrators only; anyone
+  // else's staff_view_as row (which they can't write anyway) is ignored.
   let account = home;
-  if (home.isHome && isAdmin) {
-    const { data: view } = await db.from("staff_view_as").select("account_id").eq("email", email).maybeSingle();
-    if (view?.account_id && view.account_id !== home.id) {
-      const { data: viewed } = await db.from("accounts").select(ACCOUNT_COLUMNS).eq("id", view.account_id).maybeSingle();
-      if (viewed) account = toAccount(viewed);
-    }
+  if (home.isHome && isAdmin && viewId) {
+    const viewed = (accountRows ?? []).find((r) => r.id === viewId);
+    if (viewed) account = toAccount(viewed);
   }
   // A suspended customer can't use the portal; Atlantis staff can still look.
   if (!home.isHome && home.status === "suspended") throw new ApiAuthError("This account has been suspended. Contact Atlantis Utility.", 403);

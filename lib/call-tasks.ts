@@ -108,7 +108,7 @@ async function peopleByExtension(account: Account): Promise<Map<string, string>>
 
 function eligible(c: CallRecord, sinceMs: number, now: number): boolean {
   const ended = c.at + c.talkSec * 1000;
-  return c.direction !== "internal" && c.answered && c.talkSec >= MIN_TALK_SEC && c.transcribed
+  return c.direction !== "internal" && !c.featureCode && c.answered && c.talkSec >= MIN_TALK_SEC && c.transcribed
     && c.at >= sinceMs && now - ended >= SETTLE_MS;
 }
 

@@ -5,6 +5,11 @@ import { NextResponse, type NextRequest } from "next/server";
 // (see node_modules/next/dist/docs/01-app/01-getting-started/16-proxy.md) —
 // this file replaces what would elsewhere be `middleware.ts`.
 export async function proxy(request: NextRequest) {
+  // The app's own API routes check the session themselves (lib/tenancy.ts),
+  // and the browser's Supabase client keeps the session cookie fresh, so a
+  // second auth round trip here only slowed every call and every poll.
+  if (request.nextUrl.pathname.startsWith("/api/")) return NextResponse.next({ request });
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

@@ -11,16 +11,15 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: "dark",
-  isDark: true,
+  theme: "light",
+  isDark: false,
   toggleTheme: () => {},
 });
 
 // The theme lives in localStorage, so it is read as an external store rather
-// than copied into state by an effect. Dark is the default: only someone who
-// picked Light gets light. The server has no localStorage and renders dark;
-// the inline script in app/layout.tsx has already put the right class on
-// <html> before hydration, so there is no flash either way.
+// than copied into state by an effect. The server has no localStorage and
+// renders light; the inline script in app/layout.tsx has already put the
+// right class on <html> before hydration, so there is no flash either way.
 const THEME_EVENT = "theme-change";
 
 function subscribe(onChange: () => void) {
@@ -35,14 +34,14 @@ function subscribe(onChange: () => void) {
 
 function readTheme(): Theme {
   try {
-    return localStorage.getItem("theme") === "light" ? "light" : "dark";
+    return localStorage.getItem("theme") === "dark" ? "dark" : "light";
   } catch {
-    return "dark";
+    return "light";
   }
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const theme = useSyncExternalStore(subscribe, readTheme, () => "dark" as const);
+  const theme = useSyncExternalStore(subscribe, readTheme, () => "light" as const);
 
   function toggleTheme() {
     const next: Theme = readTheme() === "light" ? "dark" : "light";

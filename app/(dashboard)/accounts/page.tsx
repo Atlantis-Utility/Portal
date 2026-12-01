@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Building2, CheckCircle2, PauseCircle, Users, Plus, Search, Eye, UserPlus, RefreshCw, Link2 } from "lucide-react";
+import { Building2, CheckCircle2, PauseCircle, Users, Search, Eye, UserPlus, RefreshCw } from "lucide-react";
 import Header from "@/components/layout/Header";
 import StatCard from "@/components/ui/StatCard";
 import Drawer from "@/components/ui/Drawer";
@@ -14,9 +14,10 @@ import { colourFor, initialsFor } from "@/components/messages/Avatar";
 /**
  * Customer accounts (Atlantis administrators only; the API checks too).
  *
- * An account is one RingLogix domain. Linking one and inviting its first
- * administrator is all it takes: that person signs in, sees only their own
- * phone system, and runs their own team from the Users page.
+ * An account is one RingLogix domain, and every customer in RingLogix is
+ * already listed. Giving one access means inviting its administrator: that
+ * person signs in, sees only their own phone system, and runs their own
+ * team from the Users page.
  */
 
 interface Account {
@@ -28,7 +29,7 @@ interface Account {
   users: number;
   createdAt: string;
 }
-interface Domain { domain: string; name: string; users: number; linked: boolean }
+type Filter = "all" | "access" | "none";
 
 const input = "w-full text-sm bg-surface border border-line rounded-lg px-3 h-9 text-fg placeholder:text-fg-subtle outline-none focus:border-fg transition-colors";
 
@@ -37,42 +38,44 @@ export default function AccountsPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
-  const [domains, setDomains] = useState<Domain[]>([]);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
   const [search, setSearch] = useState("");
-  const [linking, setLinking] = useState(false);
+  const [filter, setFilter] = useState<Filter>("all");
   const [inviteFor, setInviteFor] = useState<Account | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    fetch("/api/accounts?domains=1", { cache: "no-store" })
+    fetch("/api/accounts", { cache: "no-store" })
       .then(async (r) => {
         const b = await r.json().catch(() => ({}));
         if (!live) return;
         if (!r.ok) { setError(b.error ?? "Couldn't load the accounts."); setAccounts([]); return; }
         setError("");
         setAccounts(b.accounts ?? []);
-        setDomains(b.domains ?? []);
       })
       .catch(() => { if (live) { setError("Couldn't load the accounts."); setAccounts([]); } });
     return () => { live = false; };
   }, [version]);
 
   const reload = () => setVersion((v) => v + 1);
+  // Atlantis first, then customers who have access, then the rest by name.
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = accounts ?? [];
-    return q ? list.filter((a) => a.name.toLowerCase().includes(q) || a.domain.includes(q)) : list;
-  }, [accounts, search]);
+    return (accounts ?? [])
+      .filter((a) => filter === "all" || a.isHome || (filter === "access" ? a.users > 0 : a.users === 0))
+      .filter((a) => !q || a.name.toLowerCase().includes(q) || a.domain.includes(q))
+      .sort((a, b) => Number(b.isHome) - Number(a.isHome) || Number(b.users > 0) - Number(a.users > 0) || a.name.localeCompare(b.name));
+  }, [accounts, search, filter]);
 
   if (authUser && !authUser.isStaffAdmin) return null;
 
-  const total = accounts?.filter((a) => !a.isHome).length ?? 0;
-  const active = accounts?.filter((a) => !a.isHome && a.status === "active").length ?? 0;
-  const suspended = accounts?.filter((a) => a.status === "suspended").length ?? 0;
-  const people = accounts?.filter((a) => !a.isHome).reduce((n, a) => n + a.users, 0) ?? 0;
+  const customers = accounts?.filter((a) => !a.isHome) ?? [];
+  const total = customers.length;
+  const withAccess = customers.filter((a) => a.users > 0).length;
+  const suspended = customers.filter((a) => a.status === "suspended").length;
+  const people = customers.reduce((n, a) => n + a.users, 0);
 
   async function setStatus(a: Account, to: "suspend" | "resume") {
     if (to === "suspend") {
@@ -96,38 +99,44 @@ export default function AccountsPage() {
     <div>
       <Header
         title="Accounts"
-        subtitle="Each customer's own portal: their numbers, texts, calls and team, and nobody else's."
+        subtitle="Every RingLogix customer is here. Give one access and their people get their own portal: their numbers, texts, calls and team, and nobody else's."
         actions={
-          <>
-            <button onClick={reload} className="flex items-center gap-2 border border-line bg-surface text-sm font-medium text-fg px-3.5 h-9 rounded-lg hover:bg-surface-3 transition-colors">
-              <RefreshCw className="w-4 h-4" /> Refresh
-            </button>
-            <button onClick={() => setLinking(true)} className="flex items-center gap-2 bg-fg text-surface text-sm font-medium px-3.5 h-9 rounded-lg hover:opacity-90 transition-opacity">
-              <Plus className="w-4 h-4" /> Add a customer
-            </button>
-          </>
+          <button onClick={reload} className="flex items-center gap-2 border border-line bg-surface text-sm font-medium text-fg px-3.5 h-9 rounded-lg hover:bg-surface-3 transition-colors">
+            <RefreshCw className="w-4 h-4" /> Refresh
+          </button>
         }
       />
 
       {error && <p className="mb-5 text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        <StatCard label="Customer accounts" value={total} icon={Building2} tone="bg-tint-indigo text-ink-indigo" loading={!accounts} />
-        <StatCard label="Active" value={active} icon={CheckCircle2} tone="bg-tint-green text-ink-green" loading={!accounts} />
+        <StatCard label="Customers" value={total} icon={Building2} tone="bg-tint-indigo text-ink-indigo" loading={!accounts} />
+        <StatCard label="With access" value={withAccess} icon={CheckCircle2} tone="bg-tint-green text-ink-green" loading={!accounts} />
         <StatCard label="Suspended" value={suspended} icon={PauseCircle} tone="bg-tint-amber text-ink-amber" loading={!accounts} />
         <StatCard label="Customer users" value={people} icon={Users} tone="bg-tint-blue text-ink-blue" loading={!accounts} />
       </div>
 
       <div className="bg-surface border border-line rounded-xl overflow-hidden">
-        <div className="p-3 border-b border-line">
-          <label className="relative block max-w-sm">
+        <div className="p-3 border-b border-line flex items-center gap-2 flex-wrap">
+          <label className="relative block flex-1 min-w-48 max-w-sm">
             <Search className="w-4 h-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search accounts" className={`${input} pl-9`} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Search ${total} customers`} className={`${input} pl-9`} />
           </label>
+          <span className="inline-flex rounded-lg border border-line p-0.5 bg-surface-2">
+            {([["all", "All"], ["access", "With access"], ["none", "No access yet"]] as const).map(([k, label]) => (
+              <button
+                key={k}
+                onClick={() => setFilter(k)}
+                className={`text-xs font-medium px-2.5 h-7 rounded-md transition-colors ${filter === k ? "bg-surface text-fg shadow-sm" : "text-fg-muted hover:text-fg"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </span>
         </div>
         {accounts && shown.length === 0 && (
           <p className="px-4 py-10 text-center text-sm text-fg-subtle">
-            {search ? "Nothing matches." : "No customers yet. Add one to give them their own portal."}
+            {search ? "Nothing matches." : "No customers here."}
           </p>
         )}
         <ul className="divide-y divide-line">
@@ -140,6 +149,7 @@ export default function AccountsPage() {
                   <span className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-fg truncate">{a.name}</span>
                     {a.isHome && <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-3 text-fg-muted">Atlantis</span>}
+                    {!a.isHome && a.users === 0 && <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-3 text-fg-subtle">No access</span>}
                     {a.status === "suspended" && <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-tint-amber text-ink-amber">Suspended</span>}
                     {current && <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-tint-blue text-ink-blue">Viewing</span>}
                   </span>
@@ -157,16 +167,22 @@ export default function AccountsPage() {
                   )}
                   {!a.isHome && (
                     <>
-                      <button onClick={() => setInviteFor(a)} className="inline-flex items-center gap-1.5 text-xs font-medium border border-line rounded-lg px-2.5 h-8 text-fg hover:bg-surface-3">
-                        <UserPlus className="w-3.5 h-3.5" /> Invite admin
-                      </button>
-                      <button
+                      {a.users === 0 ? (
+                        <button onClick={() => setInviteFor(a)} className="inline-flex items-center gap-1.5 text-xs font-medium bg-fg text-surface rounded-lg px-2.5 h-8 hover:opacity-90">
+                          <UserPlus className="w-3.5 h-3.5" /> Give access
+                        </button>
+                      ) : (
+                        <button onClick={() => setInviteFor(a)} className="inline-flex items-center gap-1.5 text-xs font-medium border border-line rounded-lg px-2.5 h-8 text-fg hover:bg-surface-3">
+                          <UserPlus className="w-3.5 h-3.5" /> Add admin
+                        </button>
+                      )}
+                      {(a.users > 0 || a.status === "suspended") && <button
                         disabled={busy === a.id}
                         onClick={() => setStatus(a, a.status === "active" ? "suspend" : "resume")}
                         className={`text-xs font-medium rounded-lg px-2.5 h-8 disabled:opacity-50 ${a.status === "active" ? "text-ink-amber hover:bg-tint-amber" : "text-ink-green hover:bg-tint-green"}`}
                       >
                         {a.status === "active" ? "Suspend" : "Resume"}
-                      </button>
+                      </button>}
                     </>
                   )}
                 </span>
@@ -176,81 +192,8 @@ export default function AccountsPage() {
         </ul>
       </div>
 
-      <LinkDrawer open={linking} domains={domains} onClose={() => setLinking(false)} onLinked={(a) => { setLinking(false); reload(); setInviteFor(a); }} />
       <InviteDrawer account={inviteFor} onClose={() => setInviteFor(null)} onDone={() => { setInviteFor(null); reload(); }} />
     </div>
-  );
-}
-
-function LinkDrawer({ open, domains, onClose, onLinked }: { open: boolean; domains: Domain[]; onClose: () => void; onLinked: (a: Account) => void }) {
-  const toast = useToast();
-  const [q, setQ] = useState("");
-  const [picked, setPicked] = useState<Domain | null>(null);
-  const [name, setName] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const free = domains.filter((d) => !d.linked);
-  const list = q.trim() ? free.filter((d) => d.name.toLowerCase().includes(q.trim().toLowerCase()) || d.domain.includes(q.trim())) : free;
-
-  async function link() {
-    if (!picked) return;
-    setSaving(true);
-    setError("");
-    const r = await fetch("/api/accounts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ domain: picked.domain, name }) });
-    const b = await r.json().catch(() => ({}));
-    setSaving(false);
-    if (!r.ok) { setError(b.error ?? "Couldn't add that customer."); return; }
-    toast.success(`${b.account.name} has an account. Now invite their administrator.`);
-    setPicked(null); setName(""); setQ("");
-    onLinked(b.account);
-  }
-
-  return (
-    <Drawer
-      open={open}
-      onClose={onClose}
-      title="Add a customer"
-      subtitle="Pick their phone system in RingLogix"
-      footer={
-        <div className="flex items-center justify-end gap-2">
-          <button onClick={onClose} className="text-sm font-medium text-fg-muted px-3 h-9 rounded-lg hover:bg-surface-3">Cancel</button>
-          <button onClick={link} disabled={!picked || saving} className="flex items-center gap-2 bg-fg text-surface text-sm font-medium px-4 h-9 rounded-lg hover:opacity-90 disabled:opacity-50">
-            {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />} Add account
-          </button>
-        </div>
-      }
-    >
-      <div className="space-y-4">
-        {error && <p className="text-xs rounded-lg px-3 py-2 bg-tint-rose text-ink-rose">{error}</p>}
-        <label className="relative block">
-          <Search className="w-4 h-4 text-fg-subtle absolute left-3 top-1/2 -translate-y-1/2" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${free.length} customers`} className={`${input} pl-9`} />
-        </label>
-        <ul className="rounded-xl border border-line divide-y divide-line max-h-80 overflow-y-auto">
-          {list.length === 0 && <li className="px-4 py-6 text-center text-sm text-fg-subtle">Every customer already has an account.</li>}
-          {list.map((d) => (
-            <li key={d.domain}>
-              <button
-                onClick={() => { setPicked(d); setName(d.name); }}
-                className={`w-full text-left flex items-center gap-3 px-4 py-2.5 transition-colors ${picked?.domain === d.domain ? "bg-tint-blue" : "hover:bg-surface-2"}`}
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-fg truncate">{d.name || `Domain ${d.domain}`}</span>
-                  <span className="block text-xs text-fg-subtle tabular-nums">{d.domain} · {d.users} {d.users === 1 ? "user" : "users"} in RingLogix</span>
-                </span>
-                {picked?.domain === d.domain && <CheckCircle2 className="w-4 h-4 text-ink-blue shrink-0" />}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {picked && (
-          <label className="block">
-            <span className="block text-[12px] font-medium text-fg-muted mb-1.5">Name in the portal</span>
-            <input className={input} value={name} onChange={(e) => setName(e.target.value)} placeholder={picked.name} />
-          </label>
-        )}
-      </div>
-    </Drawer>
   );
 }
 
@@ -284,7 +227,7 @@ function InviteDrawer({ account, onClose, onDone }: { account: Account | null; o
     <Drawer
       open
       onClose={onClose}
-      title="Invite their administrator"
+      title={account.users === 0 ? "Give access" : "Add an administrator"}
       subtitle={account.name}
       footer={
         <div className="flex items-center justify-end gap-2">

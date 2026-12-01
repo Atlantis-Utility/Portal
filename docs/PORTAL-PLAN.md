@@ -40,8 +40,9 @@ and internal tables (employees, tasks, notes, settings) are staff-only.
   (email, role, page grants, invite status).
 - The Before User Created hook also admits invited customer users.
 - Invite → set password → sign in, reusing the existing set-password flow.
-- Staff **Accounts** page: create a customer, link the domain (picked from
-  the reseller's customer list), invite their first owner.
+- Staff **Accounts** page: every domain in the reseller's customer list is
+  already an account (`syncAccounts` adds new ones on each visit); staff
+  give one access by inviting its first administrator.
 - Staff "viewing as" switcher; the server validates the choice.
 - Workflows, integrations, message tags and senders get an `account_id`.
 

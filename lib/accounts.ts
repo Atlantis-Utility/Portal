@@ -70,22 +70,33 @@ export async function listAccounts(): Promise<AccountSummary[]> {
   }));
 }
 
-/** Links a customer's domain. The domain has to be one of ours in RingLogix. */
-export async function createAccount(input: { domain: string; name: string; by: string }): Promise<AccountSummary> {
-  const domain = input.domain.trim();
-  const known = (await resellerDomains()).find((d) => d.domain === domain);
-  if (!known) throw new AccountError("That domain isn't one of Atlantis's customers in RingLogix.", 400);
+/**
+ * Every customer in RingLogix has an account here, without anyone adding
+ * it: a domain new since the last look gets one, named as RingLogix names
+ * it. An account with nobody on it is harmless - nobody can sign in to it
+ * until staff give someone access. Existing accounts (and any rename) are
+ * left as they are. If RingLogix can't be read, the accounts we already
+ * have are still listed.
+ */
+export async function syncAccounts(by: string): Promise<void> {
+  let domains: ResellerDomain[];
+  try {
+    domains = await resellerDomains();
+  } catch (err) {
+    console.warn("[accounts] couldn't read RingLogix's customers:", err instanceof Error ? err.message : err);
+    return;
+  }
   const db = createServiceRoleClient();
-  const { data: existing } = await db.from("accounts").select("id").eq("domain", domain).maybeSingle();
-  if (existing) throw new AccountError("That customer already has an account.", 409);
-  const name = (input.name.trim() || known.name || `Domain ${domain}`).slice(0, 120);
-  const { data, error } = await db
-    .from("accounts")
-    .insert({ domain, name, created_by: input.by })
-    .select("id, name, domain, is_home, status, created_at")
-    .single();
+  const { data: have, error } = await db.from("accounts").select("domain");
   if (error) throw error;
-  return { id: data.id, name: data.name, domain: String(data.domain), isHome: false, status: "active", users: 0, createdAt: data.created_at };
+  const known = new Set((have ?? []).map((r) => String(r.domain)));
+  const missing = domains
+    .filter((d) => !known.has(d.domain))
+    .map((d) => ({ domain: d.domain, name: (d.name || `Domain ${d.domain}`).slice(0, 120), created_by: by }));
+  if (missing.length === 0) return;
+  const { error: insertError } = await db.from("accounts").upsert(missing, { onConflict: "domain", ignoreDuplicates: true });
+  if (insertError) throw insertError;
+  console.log(`[accounts] added ${missing.length} customer account(s) from RingLogix`);
 }
 
 /** Rename, suspend or resume. The home account can't be suspended. */

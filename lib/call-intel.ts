@@ -158,7 +158,7 @@ export async function callDetail(domain: string, id: string, accountId: string):
       const speaker = internal
         ? names.get(ext) || `Extension ${ext || user}`
         : user.replace(/\D/g, "").length >= 7 ? user.replace(/\D/g, "") : "Caller";
-      return { speaker, internal, text: (s.comment ?? "").trim(), at: seconds(s["start-time"]) };
+      return { speaker, internal, text: (s.comment ?? "").replace(/\\(["'\\])/g, "$1").trim(), at: seconds(s["start-time"]) };
     });
 
   const pos = tx?.["call-intelligence-percent-positive"];

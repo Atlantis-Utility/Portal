@@ -190,7 +190,7 @@ html.dark {
   select.input { @apply pr-8 appearance-none cursor-pointer; }
 
   .field-label { @apply block text-[13px] font-medium text-fg-muted mb-1.5; }
-  .field-hint { @apply text-xs text-fg-subtle mt-1.5; }
+  .field-hint { @apply block text-xs text-fg-subtle mt-1.5; }
 
   .card { @apply bg-surface border border-line/70 rounded-[14px] shadow-xs; }
   .section-title { @apply text-[15px] font-semibold tracking-[-0.01em] text-fg; }

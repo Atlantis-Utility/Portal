@@ -174,6 +174,28 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   `call-orig-name`, `call-orig-user` (set when an extension placed it),
   `call-term-user`, `call-start-datetime`, `call-answer-datetime` (absent
   while ringing), `call-orig-info`/`call-term-info` ("active").
+- **Phone setup** (`lib/provisioning.ts`, `/phones`, staff-only, Atlantis
+  only for now): one form creates the extension (v2 `POST
+  /domains/{d}/users`, `synchronous: yes`; required `user`,
+  `name-first-name`, `name-last-name`, `email`, `user-scope`), a device on
+  it, and the desk phone (v2 `POST /domains/{d}/phones`: MAC as 12 lower-case
+  hex, `device-models-brand-and-model: "Yealink SIP-T54W"`,
+  `device-provisioning-sip-uri-1: sip:<device>@<domain>`). Buttons go through
+  RingLogix's button builder, like our existing phones: v2 `POST
+  /domains/{d}/phoneconfiguration` with the MAC, brand, model, domain and
+  `phoneconfiguration-buttons` (`-order`, `-type: linekey`, `-feature`
+  line/park/blf, `-target` the extension or park spot, `-label`); our
+  layout is key 1 the line, 2-4 Park 1-3 (710-712), then colleagues. A new
+  user gets a default answer rule (sim-ring own devices) and voicemail
+  answers no-answer by itself. Any failed step undoes the earlier ones.
+  Queues and auto attendants are users too (with emails); people are
+  filtered out against `/callqueues` and `/autoattendants`. `/phones/models`
+  reports 0 buttons for most models. `GET /phones/{mac}` answers 200 even
+  for an unknown MAC (`{device-provisioning-ndp-hostname:
+  endpoints2-mia.ringlogix.com}`, the config server), so check the MAC in
+  the body. Verified end to end with a test extension 198 and a
+  locally-administered MAC 2026-12-02; whether a factory-fresh phone finds
+  RingLogix on its own (Yealink RPS) is not yet verified.
 - Which extension a person calls as lives in `phone_extensions`, admin-set
   in Edit Profile. Never on `employees.data`: any signed-in user can write
   that row, and the value decides whose SIP password the browser gets.

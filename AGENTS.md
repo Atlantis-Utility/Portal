@@ -210,6 +210,14 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   **There are webhooks after all**: v2 `/domains/{d}/subscriptions` lists a
   live one (the Teams SMS bot, model `message`), so Messages could stop
   polling; not yet tried.
+  Part 2, verified 2026-12-02 on test objects: numbers are `PUT
+  /phonenumbers/{n}` (send the whole dial rule; `to-user-residential` +
+  destination user is how RingLogix routes to an extension, queue or menu);
+  schedules are `POST /timeframes` (`synchronous: yes`), `PUT
+  /timeframes/{id}`, `DELETE`, but **a time frame can't be renamed** (400).
+  **Auto-attendant menus can't be written through v2**: POST and PUT with a
+  menu in every documented shape answer 202 and store nothing, so the
+  Auto attendants section is read-only until RingLogix says what it wants.
 - Which extension a person calls as lives in `phone_extensions`, admin-set
   in Edit Profile. Never on `employees.data`: any signed-in user can write
   that row, and the value decides whose SIP password the browser gets.

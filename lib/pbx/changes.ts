@@ -21,6 +21,10 @@ export interface Change {
   ok: boolean;
   error: string | null;
   at: string;
+  /** Set on a change that has been undone: the undo's id. */
+  undoneBy?: number | null;
+  /** Why it can't be undone; null when it can. */
+  undoBlocker?: string | null;
 }
 
 let warned = false;
@@ -47,6 +51,40 @@ export async function logChange(
   }
 }
 
+function toChange(r: Record<string, unknown>): Change {
+  return {
+    id: Number(r.id),
+    by: String(r.by_email),
+    resource: String(r.resource),
+    key: String(r.key),
+    action: String(r.action),
+    summary: String(r.summary ?? ""),
+    before: r.before,
+    after: r.after,
+    ok: Boolean(r.ok),
+    error: r.error ? String(r.error) : null,
+    at: String(r.created_at),
+  };
+}
+
+/** One change, on this account only. */
+export async function getChange(accountId: string, id: number): Promise<Change | null> {
+  const { data, error } = await createServiceRoleClient()
+    .from("pbx_changes")
+    .select("id, by_email, resource, key, action, summary, before, after, ok, error, created_at")
+    .eq("account_id", accountId)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? toChange(data) : null;
+}
+
+/** Whether a change has been undone already (a successful "undo:<id>" row exists). */
+export async function undoneBy(accountId: string, id: number): Promise<number | null> {
+  const { data } = await createServiceRoleClient().from("pbx_changes").select("id").eq("account_id", accountId).eq("action", `undo:${id}`).eq("ok", true).limit(1);
+  return data?.[0] ? Number(data[0].id) : null;
+}
+
 export async function listChanges(accountId: string, limit = 200): Promise<{ changes: Change[]; missing: boolean }> {
   const { data, error } = await createServiceRoleClient()
     .from("pbx_changes")
@@ -60,18 +98,11 @@ export async function listChanges(accountId: string, limit = 200): Promise<{ cha
   }
   return {
     missing: false,
-    changes: (data ?? []).map((r) => ({
-      id: Number(r.id),
-      by: String(r.by_email),
-      resource: String(r.resource),
-      key: String(r.key),
-      action: String(r.action),
-      summary: String(r.summary ?? ""),
-      before: r.before,
-      after: r.after,
-      ok: Boolean(r.ok),
-      error: r.error ? String(r.error) : null,
-      at: String(r.created_at),
-    })),
+    changes: (() => {
+      const rows = (data ?? []).map(toChange);
+      const undone = new Map<number, number>();
+      for (const r of rows) if (r.ok && r.action.startsWith("undo:")) undone.set(Number(r.action.slice(5)), r.id);
+      return rows.map((r) => ({ ...r, undoneBy: undone.get(r.id) ?? null }));
+    })(),
   };
 }

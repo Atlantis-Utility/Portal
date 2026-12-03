@@ -6,7 +6,6 @@ import { X, Sun, Moon } from "lucide-react";
 import { NAV_PAGES } from "@/lib/nav-pages";
 import { areaFor } from "@/lib/areas";
 import { useTheme } from "@/lib/theme-context";
-import BrandMark from "@/components/ui/BrandMark";
 
 interface NavItem {
   label: string;
@@ -33,6 +32,11 @@ for (const page of NAV_PAGES) {
   let section = navSections.find((s) => s.label === page.section);
   if (!section) navSections.push((section = { label: page.section, items: [] }));
   section.items.push({ label: page.label, href: page.href });
+}
+
+/** "Atlantis Utility" -> "AU", for the collapsed rail. */
+function initialsOf(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "·";
 }
 
 /** The floating label a collapsed rail shows on hover. */
@@ -100,12 +104,13 @@ export default function Sidebar({
       <aside className="h-full w-full bg-surface border-r border-line flex flex-col overflow-hidden">
         {/* Whose portal this is */}
         <div className={`relative h-14 flex items-center shrink-0 border-b border-line ${collapsed ? "justify-center" : "px-4"}`}>
-          <Link href="/" onClick={onMobileClose} className="flex items-center gap-2.5 min-w-0" data-tip={collapsed ? accountName : undefined}>
-            <BrandMark size={28} />
-            {!collapsed && (
+          <Link href="/" onClick={onMobileClose} className="flex items-center min-w-0" data-tip={collapsed ? accountName : undefined}>
+            {collapsed ? (
+              <span className="text-[13px] font-semibold text-fg tracking-tight">{initialsOf(accountName)}</span>
+            ) : (
               <span className="min-w-0">
-                <span className="block text-[13.5px] font-semibold text-fg truncate leading-tight">{accountName}</span>
-                <span className="block text-[11.5px] text-fg-subtle truncate leading-tight mt-0.5">Atlantis Portal</span>
+                <span className="block text-[14px] font-semibold text-fg truncate leading-tight tracking-[-0.01em]">{accountName}</span>
+                <span className="block text-[11.5px] text-fg-subtle truncate leading-tight mt-0.5">Portal</span>
               </span>
             )}
           </Link>

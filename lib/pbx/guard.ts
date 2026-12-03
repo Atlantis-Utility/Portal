@@ -22,6 +22,8 @@ export interface SystemCtx {
   domain: string;
   /** The staff member, for the change log. */
   by: string;
+  /** Log every write made with this context as this instead (an undo logs as "undo:<id>"). */
+  logAs?: { action: string; summary: string };
 }
 
 export class PbxError extends Error {

@@ -75,7 +75,7 @@ export interface AudioInput {
   file?: { base64: string; type: string };
 }
 
-function body(input: AudioInput, index?: number): Raw {
+export function audioBody(input: AudioInput, index?: number): Raw {
   const script = s(input.script).replace(/[\r\n]+/g, " ").trim().slice(0, 1500);
   if (!script) throw new PbxError(input.file ? "Give the recording a name." : "Type what it should say.");
   const b: Raw = { synchronous: "yes", script };
@@ -101,7 +101,7 @@ export async function addAudio(ctx: SystemCtx, kind: AudioKind, input: AudioInpu
   const existing = await listAudio(ctx.domain, kind, user);
   const index = Math.max(0, ...existing.map((f) => f.index)) + 1;
   if (index > 99) throw new PbxError("There are too many recordings already; delete one first.");
-  const payload = body(input, index);
+  const payload = audioBody(input, index);
   const after = await pbxWrite(ctx, {
     resource: kind,
     key: `${user ?? "domain"}:${index}`,
@@ -116,7 +116,7 @@ export async function addAudio(ctx: SystemCtx, kind: AudioKind, input: AudioInpu
 
 export async function replaceAudio(ctx: SystemCtx, kind: AudioKind, index: number, input: AudioInput, user?: string): Promise<AudioFile> {
   const path = `${base(ctx.domain, kind, user)}/${index}`;
-  const payload = body(input);
+  const payload = audioBody(input);
   const after = await pbxWrite(ctx, {
     resource: kind,
     key: `${user ?? "domain"}:${index}`,

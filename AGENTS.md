@@ -215,9 +215,22 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   destination user is how RingLogix routes to an extension, queue or menu);
   schedules are `POST /timeframes` (`synchronous: yes`), `PUT
   /timeframes/{id}`, `DELETE`, but **a time frame can't be renamed** (400).
-  **Auto-attendant menus can't be written through v2**: POST and PUT with a
-  menu in every documented shape answer 202 and store nothing, so the
-  Auto attendants section is read-only until RingLogix says what it wants.
+  **Auto-attendant menus are written through v2 after all** (verified
+  2026-12-03): a menu is an extension whose `dial-plan` is its own plan
+  `<domain>_<ext>`, its keys are dial rules there (`Prompt_801002.Case_3`).
+  `PUT /users/{aa}/autoattendants/{prompt}` merges keys (`remove: "yes"`
+  deletes one); `POST /autoattendants` creates a menu once the extension is
+  on its own plan first. The 2026-12-02 tests "failed" only because the
+  test extension was on the company plan, so writes landed but couldn't be
+  read back. The menu greeting is the extension's greeting at index = the
+  prompt number. Deleting a dial plan does NOT delete its rules; delete
+  them one by one first.
+  **Undo** (`lib/pbx/undo.ts`): every change-log entry can be put back
+  unless it's marked otherwise; an undo first checks the thing still looks
+  the way that change left it, and refuses otherwise. Compare logged
+  snapshots with sorted keys: jsonb reorders them. RingLogix shows some
+  writes a moment late (agents, freed timeframe names), so `pbxWrite`
+  re-reads a few times before calling a change unapplied.
   Part 3 (queues, verified on test queues): `POST /callqueues` on an
   existing user; `PUT /callqueues/{q}` once applied only some fields of a
   mixed body, so `updateQueue` re-sends what didn't stick one by one;
@@ -236,6 +249,12 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   `voicemail-greeting-index` (0 = standard). Voices: `GET
   /users/{u}/voices/en-US` (26). Uploads are capped at 3 MB because Vercel
   refuses bodies over 4.5 MB.
+  Part 5 (verified 2026-12-03 on Atlantis, each change reverted): texting
+  numbers are `PUT /smsnumbers/{n}` `{application: user|callqueue, dest}`;
+  domain settings are `PUT /domains/{d}` (partial, 202). **E911 addresses
+  can't be managed through the API here**: `POST /addresses/validate`
+  answers `valid: false, reason: "Vendor not configured"`, so 911
+  addresses are listed only.
 - Which extension a person calls as lives in `phone_extensions`, admin-set
   in Edit Profile. Never on `employees.data`: any signed-in user can write
   that row, and the value decides whose SIP password the browser gets.

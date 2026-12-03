@@ -59,7 +59,7 @@ export async function readOne<T = Record<string, unknown>>(object: string, path:
 export async function pbxWrite<T>(ctx: SystemCtx, w: {
   resource: string;
   key: string;
-  action: "create" | "update" | "delete";
+  action: string;
   summary: string;
   read: () => Promise<T>;
   write: () => Promise<{ status: number; data: unknown }>;
@@ -73,13 +73,20 @@ export async function pbxWrite<T>(ctx: SystemCtx, w: {
       const res = await w.write();
       if (!ok(res.status)) refused(w.resource, w.action, res);
       after = await w.read();
+      // RingLogix sometimes shows a change a moment late (an agent logged
+      // out right after being added read back unchanged once), so look
+      // again a few times before calling it not applied.
+      for (let i = 0; w.check && !w.check(after, before) && i < 3; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        after = await w.read();
+      }
       if (w.check && !w.check(after, before)) {
         throw new RingLogixError(w.resource, w.action, res.status, "RingLogix accepted the change but didn't apply it");
       }
-      await logChange(ctx, { resource: w.resource, key: w.key, action: w.action, summary: w.summary, before, after });
+      await logChange(ctx, { resource: w.resource, key: w.key, action: ctx.logAs?.action ?? w.action, summary: ctx.logAs?.summary ?? w.summary, before, after });
       return after;
     } catch (err) {
-      await logChange(ctx, { resource: w.resource, key: w.key, action: w.action, summary: w.summary, before, after, ok: false, error: (err as Error).message });
+      await logChange(ctx, { resource: w.resource, key: w.key, action: ctx.logAs?.action ?? w.action, summary: ctx.logAs?.summary ?? w.summary, before, after, ok: false, error: (err as Error).message });
       throw err;
     }
   });

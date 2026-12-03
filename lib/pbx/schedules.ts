@@ -131,20 +131,29 @@ const sameWeek = (a: Schedule["weekly"], b: Schedule["weekly"]) => JSON.stringif
 
 export async function createSchedule(ctx: SystemCtx, input: { name: string; type: "days-of-week" | "specific-dates"; weekly?: Record<Day, Range[]>; dates?: Schedule["dates"] }): Promise<Schedule> {
   const name = cleanName(input.name);
-  if (!name) throw new PbxError("Give the schedule a name.");
+  if (!name) throw new PbxError("Give the timeframe a name.");
   const rows = await readRaw(ctx.domain);
-  if (rows.some((r) => s(r["timeframe-name"]).toLowerCase() === name.toLowerCase())) throw new PbxError(`There's already a schedule called ${name}.`, 409);
+  if (rows.some((r) => s(r["timeframe-name"]).toLowerCase() === name.toLowerCase())) throw new PbxError(`There's already a timeframe called ${name}.`, 409);
   const template = (rows.find((r) => r["timeframe-type"] === "days-of-week")?.["timeframe-days-of-week-array"] as Raw[] | undefined)?.[0];
   const body: Raw = { synchronous: "yes", "timeframe-name": name, "timeframe-type": input.type };
   if (input.type === "days-of-week") body["timeframe-days-of-week-array"] = [weeklyEntry(input.weekly ?? ({} as Record<Day, Range[]>), template)];
   else body["timeframe-specific-dates-array"] = datesArray(input.dates ?? []);
   const after = await pbxWrite(ctx, {
-    resource: "schedule",
+    resource: "timeframe",
     key: name,
     action: "create",
-    summary: `Created the schedule ${name}`,
+    summary: `Created the timeframe ${name}`,
     read: async () => (await readRaw(ctx.domain)).find((r) => s(r["timeframe-name"]) === name) ?? null,
-    write: () => core("POST", `/domains/${enc(ctx.domain)}/timeframes`, body),
+    write: async () => {
+      // A name just freed (deleted a moment ago) can still read as taken for a
+      // few seconds; RingLogix answers 400 "already exists" meanwhile.
+      let res = await core("POST", `/domains/${enc(ctx.domain)}/timeframes`, body);
+      for (let i = 0; res.status === 400 && /already exists/i.test(String((res.data as { message?: string })?.message)) && i < 5; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        res = await core("POST", `/domains/${enc(ctx.domain)}/timeframes`, body);
+      }
+      return res;
+    },
     check: (x) => x !== null,
   });
   return toSchedule(after as Raw, []);
@@ -154,7 +163,7 @@ export async function createSchedule(ctx: SystemCtx, input: { name: string; type
 export async function updateSchedule(ctx: SystemCtx, id: string, input: { weekly?: Record<Day, Range[]>; dates?: Schedule["dates"] }): Promise<Schedule> {
   const path = `/domains/${enc(ctx.domain)}/timeframes/${enc(id)}`;
   const current = await readOne("timeframe", path);
-  if (!current) throw new PbxError("That schedule isn't there any more.", 404);
+  if (!current) throw new PbxError("That timeframe isn't there any more.", 404);
   const type = s(current["timeframe-type"]);
   const name = s(current["timeframe-name"]);
   const body: Raw = { "timeframe-name": name, "timeframe-type": type };
@@ -167,13 +176,13 @@ export async function updateSchedule(ctx: SystemCtx, id: string, input: { weekly
   } else if (type === "specific-dates") {
     body["timeframe-specific-dates-array"] = input.dates ? datesArray(input.dates) : current["timeframe-specific-dates-array"];
   } else if (input.weekly || input.dates) {
-    throw new PbxError("Holiday schedules are changed in RingLogix for now.");
+    throw new PbxError("Holiday timeframes are changed in RingLogix for now.");
   }
   const after = await pbxWrite(ctx, {
-    resource: "schedule",
+    resource: "timeframe",
     key: id,
     action: "update",
-    summary: `Changed the schedule ${name}`,
+    summary: `Changed the timeframe ${name}`,
     read: async () => (await readOne("timeframe", path)) ?? {},
     write: () => core("PUT", path, body),
     check: (x) => s(x["timeframe-name"]) === name && (!want || sameWeek(toSchedule(x, []).weekly, want.weekly)),
@@ -184,13 +193,13 @@ export async function updateSchedule(ctx: SystemCtx, id: string, input: { weekly
 export async function deleteSchedule(ctx: SystemCtx, id: string): Promise<void> {
   const path = `/domains/${enc(ctx.domain)}/timeframes/${enc(id)}`;
   const current = await readOne("timeframe", path);
-  if (!current) throw new PbxError("That schedule isn't there any more.", 404);
-  if (current["timeframe-type"] === "always") throw new PbxError("The Always schedule can't be deleted.", 409);
+  if (!current) throw new PbxError("That timeframe isn't there any more.", 404);
+  if (current["timeframe-type"] === "always") throw new PbxError("The Always timeframe can't be deleted.", 409);
   await pbxWrite(ctx, {
-    resource: "schedule",
+    resource: "timeframe",
     key: id,
     action: "delete",
-    summary: `Deleted the schedule ${s(current["timeframe-name"])}`,
+    summary: `Deleted the timeframe ${s(current["timeframe-name"])}`,
     read: async () => {
       const res = await core("GET", path);
       if (res.status === 404) return null;

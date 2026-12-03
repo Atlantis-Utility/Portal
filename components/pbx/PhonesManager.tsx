@@ -6,6 +6,7 @@ import ButtonEditor from "@/components/pbx/ButtonEditor";
 import Header from "@/components/layout/Header";
 import StatCard from "@/components/ui/StatCard";
 import Select from "@/components/ui/Select";
+import Drawer from "@/components/ui/Drawer";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/lib/toast";
 import { useConfirm } from "@/lib/confirm";
@@ -175,6 +176,8 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
   const [result, setResult] = useState<Result | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [buttonsFor, setButtonsFor] = useState<DeskPhone | null>(null);
+  // Inside the Phone system area the form opens in a side panel.
+  const [formOpen, setFormOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const macRef = useRef<HTMLInputElement>(null);
 
@@ -304,11 +307,284 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
     setModel("");
     if (to === "replace") setOldMac(p.mac);
     else setExisting(p.extension);
-    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    setTimeout(() => macRef.current?.focus(), 250);
+    if (embedded) setFormOpen(true);
+    else formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => macRef.current?.focus(), 300);
   }
 
   const toggleKey = (u: string) => setKeys((k) => (k.includes(u) ? k.filter((x) => x !== u) : [...k, u]));
+
+  const formEl = (
+    <form ref={formRef} onSubmit={submit} className={embedded ? "-mx-4 sm:-mx-6 -my-5" : "card overflow-hidden"}>
+      <div className="px-5 py-3.5 border-b border-line flex items-center gap-3 flex-wrap">
+        {!embedded && <h2 className="section-title">Set up</h2>}
+        <span className={`segmented ${embedded ? "" : "ml-auto"}`}>
+          <button type="button" className="segmented-item" aria-pressed={mode === "new"} onClick={() => setMode("new")}>New person</button>
+          <button type="button" className="segmented-item" aria-pressed={mode === "existing"} onClick={() => setMode("existing")}>Add a phone</button>
+          <button type="button" className="segmented-item" aria-pressed={mode === "replace"} onClick={() => setMode("replace")}>Replace a phone</button>
+        </span>
+      </div>
+
+      <div className="p-5">
+        {result && (
+          <div className="mb-4 rounded-[12px] bg-tint-green px-4 py-3 space-y-1.5">
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-ink-green mt-0.5 shrink-0" />
+              <p className="text-sm font-medium text-fg flex-1">Done: extension {result.extension}{result.name ? ` · ${result.name}` : ""}</p>
+              <button type="button" onClick={() => setResult(null)} className="text-fg-subtle hover:text-fg" aria-label="Dismiss"><X className="w-4 h-4" /></button>
+            </div>
+            <ul className="pl-6 space-y-0.5">
+              {result.steps.map((s) => <li key={s} className="flex gap-1.5 text-[13px] text-fg-muted"><Check className="w-3.5 h-3.5 mt-0.5 text-ink-green shrink-0" />{s}</li>)}
+            </ul>
+            {result.pin && <p className="pl-6 text-[13px] text-fg">Voicemail PIN: <span className="font-mono font-semibold">{result.pin}</span> (give it to them; it isn&apos;t shown again)</p>}
+          </div>
+        )}
+        {formError && <p className="mb-4 text-[13px] rounded-lg px-3 py-2 bg-tint-rose text-ink-rose">{formError}</p>}
+        <div className="divide-y divide-line">
+
+        {mode === "new" ? (
+          <>
+            <Section icon={UserPlus} title="Person">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block"><span className="field-label">First name</span><input className="input" value={firstName} onChange={(e) => setFirstName(e.target.value)} /></label>
+                <label className="block"><span className="field-label">Last name</span><input className="input" value={lastName} onChange={(e) => setLastName(e.target.value)} /></label>
+              </div>
+              <label className="block"><span className="field-label">Email</span><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" /></label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="field-label">Extension</span>
+                  <input className="input tabular-nums" inputMode="numeric" value={ext} onChange={(e) => setExtension(e.target.value.replace(/\D/g, "").slice(0, 4))} />
+                  {taken && <span className="field-hint text-ink-rose">{ext} is {names.get(ext)}&apos;s.</span>}
+                </label>
+                <label className="block">
+                  <span className="field-label">Role</span>
+                  <select className="input" value={role} onChange={(e) => setRole(e.target.value as typeof role)}>
+                    <option value="Basic User">Basic user</option>
+                    <option value="Office Manager">Office manager</option>
+                  </select>
+                </label>
+              </div>
+              <label className="block"><span className="field-label">Department <span className="font-normal text-fg-subtle">(optional)</span></span><input className="input" value={department} onChange={(e) => setDepartment(e.target.value)} /></label>
+            </Section>
+
+            <Section icon={PhoneCall} title="Calling">
+              <label className="block">
+                <span className="field-label">Caller ID number</span>
+                <select className="input" value={cidNumber} onChange={(e) => setCallerIdNumber(e.target.value)}>
+                  {(data?.numbers ?? []).map((n) => <option key={n.number} value={n.number}>{formatPhone(n.number)}{n.label ? ` · ${n.label}` : ""}</option>)}
+                </select>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block"><span className="field-label">Caller ID name</span><input className="input" value={cidName} onChange={(e) => setCallerIdName(e.target.value)} maxLength={30} /></label>
+                <label className="block">
+                  <span className="field-label">Time zone</span>
+                  <select className="input" value={tz} onChange={(e) => setTimeZone(e.target.value)}>
+                    {TIME_ZONES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </label>
+              </div>
+            </Section>
+
+            <Section icon={Voicemail} title="Voicemail">
+              <Row title="Voicemail" hint="Takes the call when nobody answers."><Switch on={voicemail} onChange={setVoicemail} label="Voicemail" /></Row>
+              {voicemail && (
+                <>
+                  <label className="block">
+                    <span className="field-label">PIN</span>
+                    <input className="input font-mono max-w-40" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="Random" />
+                    <span className="field-hint">For checking messages from the phone, 4 to 10 digits. Leave blank and one is picked.</span>
+                  </label>
+                  <Row title="Email voicemails to them" hint="Each message arrives as an audio attachment."><Switch on={vmEmail} onChange={setVmEmail} label="Email voicemails" /></Row>
+                </>
+              )}
+            </Section>
+          </>
+        ) : mode === "replace" ? (
+          <Section icon={Replace} title="Phone being replaced">
+            <label className="block">
+              <span className="field-label">Old phone</span>
+              <Select
+                searchable
+                value={oldMac}
+                onChange={(v) => { setOldMac(v); setModel(""); }}
+                placeholder="Choose the phone, or press Replace on it in the list"
+                options={(current?.phones ?? []).filter((p) => !p.replacedBy).map((p) => ({
+                  value: p.mac,
+                  label: `${p.extension}${names.get(p.extension) ? ` · ${names.get(p.extension)}` : ""} · ${p.model} · ${macPretty(p.mac)}`,
+                }))}
+              />
+            </label>
+            {oldPhone && (
+              <div className="rounded-[12px] bg-surface-2 px-3.5 py-3 text-[13px] text-fg-muted space-y-1">
+                <p className="font-medium text-fg">The new phone gets exactly this:</p>
+                <p>{oldPhone.lines.length === 1 ? "Line" : "Lines"} {oldPhone.lines.join(", ")}</p>
+                {(oldPhone.parks.length > 0 || oldPhone.keys.length > 0) && (
+                  <p>
+                    {oldPhone.parks.length > 0 && `Park ${oldPhone.parks.join(", ")}`}
+                    {oldPhone.parks.length > 0 && oldPhone.keys.length > 0 && " · "}
+                    {oldPhone.keys.length > 0 && `Buttons for ${oldPhone.keys.join(", ")}`}
+                  </p>
+                )}
+                <p>Its settings and button layout, as they are in RingLogix. The extension itself doesn&apos;t change, and the old phone keeps working until you retire it.</p>
+              </div>
+            )}
+          </Section>
+        ) : (
+          <Section icon={UserPlus} title="Extension">
+            <label className="block">
+              <span className="field-label">Who is the phone for?</span>
+              <select className="input" value={existing} onChange={(e) => setExisting(e.target.value)}>
+                <option value="" disabled>Choose an extension</option>
+                {(data?.extensions ?? []).map((x) => <option key={x.user} value={x.user}>{x.user} · {x.name}</option>)}
+              </select>
+              <span className="field-hint">It rings along with their other phones. Nothing they already have changes.</span>
+            </label>
+          </Section>
+        )}
+
+        <Section icon={Phone} title={mode === "replace" ? "New phone" : "Desk phone"}>
+          {mode === "new" && <Row title="Ship a desk phone" hint="Leave off for someone who only uses the app."><Switch on={withPhone} onChange={setWithPhone} label="Desk phone" /></Row>}
+          {phoneOn && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="field-label">MAC address</span>
+                  <input ref={macRef} className="input font-mono uppercase" value={mac} onChange={(e) => setMac(e.target.value)} placeholder="80:5E:C0:12:34:56" autoComplete="off" spellCheck={false} />
+                  {mac && digits.length !== 12 && <span className="field-hint text-ink-rose">{digits.length}/12 characters (0-9, A-F)</span>}
+                </label>
+                <label className="block">
+                  <span className="field-label">Serial <span className="font-normal text-fg-subtle">(optional)</span></span>
+                  <input className="input font-mono" value={serial} onChange={(e) => setSerial(e.target.value)} autoComplete="off" spellCheck={false} />
+                </label>
+              </div>
+              <label className="block">
+                <span className="field-label">Model</span>
+                <select className="input" value={chosenModel} onChange={(e) => setModel(e.target.value)} disabled={!data?.models.length}>
+                  {(data?.models ?? []).map((m) => <option key={m} value={m}>Yealink {m}</option>)}
+                </select>
+              </label>
+              {mode !== "replace" && parkSpots.length > 0 && (
+                <div>
+                  <span className="field-label">Park buttons</span>
+                  <p className="field-hint mb-2">Press one during a call to park it; anyone can press it to pick the call up.</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {parkSpots.map((p) => {
+                      const on = !noParks.includes(p.spot);
+                      return (
+                        <button
+                          type="button"
+                          key={p.spot}
+                          onClick={() => setNoParks((n) => (on ? [...n, p.spot] : n.filter((x) => x !== p.spot)))}
+                          aria-pressed={on}
+                          className={`badge cursor-pointer transition-colors ${on ? "bg-brand text-[#fff]" : "badge-neutral hover:bg-fill-strong"}`}
+                        >
+                          {on && <Check className="w-3 h-3" />}{p.label} · {p.spot}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              {mode !== "replace" && <div>
+                <span className="field-label">Buttons for colleagues</span>
+                <p className="field-hint mb-2">Each one lights up when that person is on a call; pressing it calls them.</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {keyChoices.map((x) => {
+                    const on = keys.includes(x.user);
+                    return (
+                      <button
+                        type="button"
+                        key={x.user}
+                        onClick={() => toggleKey(x.user)}
+                        aria-pressed={on}
+                        className={`badge cursor-pointer transition-colors ${on ? "bg-brand text-[#fff]" : "badge-neutral hover:bg-fill-strong"}`}
+                      >
+                        {on && <Check className="w-3 h-3" />}{x.user} · {x.name.split(" ")[0]}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="field-hint mt-2">
+                  Key 1 is their line{parkCount > 0 ? `, keys 2 to ${parkCount + 1} park` : ""}
+                  {keys.length > 0 ? `, then ${keys.length === 1 ? "one colleague" : `${keys.length} colleagues`} in the order picked` : ""}.
+                </p>
+              </div>}
+            </>
+          )}
+        </Section>
+        </div>
+      </div>
+
+      <div className="px-5 py-3.5 border-t border-line bg-surface-2/60 flex items-center gap-3">
+        <p className="text-[13px] text-fg-muted flex-1 min-w-0">
+          {missing.length ? `Still needed: ${missing.join(", ")}.` : "Everything is done in RingLogix at once, or nothing is."}
+        </p>
+        <button type="submit" disabled={saving || missing.length > 0 || !current} className="btn btn-primary shrink-0">
+          {saving ? <RefreshCw className="animate-spin" /> : <CheckCircle2 />} {mode === "new" ? "Create extension" : mode === "replace" ? "Replace phone" : "Set up phone"}
+        </button>
+      </div>
+    </form>
+  );
+
+  const listEl = (
+    <section className="card overflow-hidden">
+      <div className="px-4 py-3.5 border-b border-line flex items-center gap-2">
+        <h2 className="section-title">Desk phones</h2>
+        {waiting && <span className="badge badge-amber ml-auto"><RefreshCw className="w-3 h-3 animate-spin" /> Watching for the phone</span>}
+      </div>
+      {phones && phones.length === 0 && <p className="px-4 py-10 text-center text-sm text-fg-muted">No desk phones set up yet.</p>}
+      {!phones && !error && <p className="px-4 py-10 text-center text-sm text-fg-subtle">Loading…</p>}
+      <ul className="divide-y divide-line">
+        {(phones ?? []).map((p) => (
+          <li key={p.mac} className="flex items-center gap-3 px-4 py-3 flex-wrap sm:flex-nowrap hover:bg-surface-2 transition-colors">
+            <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-tint-green text-ink-green"><Phone className="w-4 h-4" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-semibold text-fg">{p.extension}{names.get(p.extension) ? ` · ${names.get(p.extension)}` : ""}</span>
+                {p.registered ? <span className="badge badge-green">Online</span>
+                  : p.lastFetched ? <span className="badge badge-neutral">Offline</span>
+                  : <span className="badge badge-amber">Waiting for the phone</span>}
+                {!p.byPortal && <span className="badge badge-neutral">Set up in RingLogix</span>}
+                {p.replacedBy && <span className="badge badge-amber">Replaced by {macPretty(p.replacedBy)}</span>}
+                {p.replaces && <span className="badge badge-blue">Replaces {macPretty(p.replaces)}</span>}
+              </span>
+              <span className="block text-xs text-fg-subtle tabular-nums">
+                {p.model} · <span className="font-mono">{macPretty(p.mac)}</span>{p.serial ? ` · S/N ${p.serial}` : ""} · {p.lines.length > 1 ? `lines ${p.lines.join(", ")}` : `line ${p.device}`}
+                {p.parks.length > 0 && ` · park ${p.parks.join(", ")}`}
+                {p.keys.length > 0 && ` · buttons ${p.keys.join(", ")}`}
+              </span>
+              <span className="block text-xs text-fg-subtle">
+                {p.lastFetched ? `Fetched its configuration ${ago(p.lastFetched)}` : "Hasn't fetched its configuration yet. Factory-reset it and plug it in."}
+              </span>
+            </span>
+            {!p.replacedBy && (
+              <span className="flex items-center gap-1 shrink-0">
+                <button onClick={() => setButtonsFor(p)} className="btn btn-sm btn-secondary" data-tip="Change this phone's buttons">
+                  <LayoutGrid /> Buttons
+                </button>
+                <button onClick={() => startFrom(p, "replace")} className="btn btn-sm btn-secondary" data-tip="Set a new phone up exactly like this one">
+                  <Replace /> Replace
+                </button>
+                <button onClick={() => startFrom(p, "existing")} className="btn btn-sm btn-ghost" data-tip={`Another phone on extension ${p.extension}`}>
+                  <Phone /> Add
+                </button>
+              </span>
+            )}
+            {p.replacedBy && (
+              <button onClick={() => remove(p, true)} disabled={removing === p.mac} className="btn btn-sm btn-secondary shrink-0" data-tip="Stop configuring the old phone; its lines stay with the new one">
+                {removing === p.mac ? <RefreshCw className="animate-spin" /> : <Archive />} Retire
+              </button>
+            )}
+            {p.byPortal && !p.replacedBy && (
+              <button onClick={() => remove(p)} disabled={removing === p.mac} className="btn btn-sm btn-danger-ghost shrink-0" data-tip="Stop configuring this phone">
+                {removing === p.mac ? <RefreshCw className="animate-spin" /> : <Trash2 />} Remove
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 
   return (
     <div>
@@ -316,11 +592,16 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
         <div className="flex items-center justify-between gap-3 mb-4">
           <div>
             <h2 className="text-[17px] font-semibold text-fg">Phones</h2>
-            <p className="text-[13px] text-fg-muted">Set up a new person and their phone, add a phone, or replace one. The phone configures itself when it&apos;s plugged in.</p>
+            <p className="text-[13px] text-fg-muted">Every desk phone on this system. Set one up and it configures itself when it&apos;s plugged in.</p>
           </div>
-          <button onClick={() => setVersion((v) => v + 1)} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh">
-            <RefreshCw />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button onClick={() => setVersion((v) => v + 1)} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh">
+              <RefreshCw />
+            </button>
+            <button onClick={() => { setResult(null); setFormError(""); setFormOpen(true); }} className="btn btn-primary">
+              <UserPlus /> Set up a phone
+            </button>
+          </div>
         </div>
       ) : (
         <Header
@@ -356,275 +637,19 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
         <StatCard label="Waiting to be plugged in" value={pending} icon={Clock} tone="bg-tint-amber text-ink-amber" loading={!phones} />
       </div>
 
-      <div className={`grid gap-5 items-start ${embedded ? "2xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]" : "xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]"}`}>
-        <form ref={formRef} onSubmit={submit} className="card overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-line flex items-center gap-3 flex-wrap">
-            <h2 className="section-title">Set up</h2>
-            <span className="segmented ml-auto">
-              <button type="button" className="segmented-item" aria-pressed={mode === "new"} onClick={() => setMode("new")}>New person</button>
-              <button type="button" className="segmented-item" aria-pressed={mode === "existing"} onClick={() => setMode("existing")}>Add a phone</button>
-              <button type="button" className="segmented-item" aria-pressed={mode === "replace"} onClick={() => setMode("replace")}>Replace a phone</button>
-            </span>
-          </div>
-
-          <div className="p-5">
-            {result && (
-              <div className="mb-4 rounded-[12px] bg-tint-green px-4 py-3 space-y-1.5">
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-ink-green mt-0.5 shrink-0" />
-                  <p className="text-sm font-medium text-fg flex-1">Done: extension {result.extension}{result.name ? ` · ${result.name}` : ""}</p>
-                  <button type="button" onClick={() => setResult(null)} className="text-fg-subtle hover:text-fg" aria-label="Dismiss"><X className="w-4 h-4" /></button>
-                </div>
-                <ul className="pl-6 space-y-0.5">
-                  {result.steps.map((s) => <li key={s} className="flex gap-1.5 text-[13px] text-fg-muted"><Check className="w-3.5 h-3.5 mt-0.5 text-ink-green shrink-0" />{s}</li>)}
-                </ul>
-                {result.pin && <p className="pl-6 text-[13px] text-fg">Voicemail PIN: <span className="font-mono font-semibold">{result.pin}</span> (give it to them; it isn&apos;t shown again)</p>}
-              </div>
-            )}
-            {formError && <p className="mb-4 text-[13px] rounded-lg px-3 py-2 bg-tint-rose text-ink-rose">{formError}</p>}
-            <div className="divide-y divide-line">
-
-            {mode === "new" ? (
-              <>
-                <Section icon={UserPlus} title="Person">
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="block"><span className="field-label">First name</span><input className="input" value={firstName} onChange={(e) => setFirstName(e.target.value)} /></label>
-                    <label className="block"><span className="field-label">Last name</span><input className="input" value={lastName} onChange={(e) => setLastName(e.target.value)} /></label>
-                  </div>
-                  <label className="block"><span className="field-label">Email</span><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" /></label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="block">
-                      <span className="field-label">Extension</span>
-                      <input className="input tabular-nums" inputMode="numeric" value={ext} onChange={(e) => setExtension(e.target.value.replace(/\D/g, "").slice(0, 4))} />
-                      {taken && <span className="field-hint text-ink-rose">{ext} is {names.get(ext)}&apos;s.</span>}
-                    </label>
-                    <label className="block">
-                      <span className="field-label">Role</span>
-                      <select className="input" value={role} onChange={(e) => setRole(e.target.value as typeof role)}>
-                        <option value="Basic User">Basic user</option>
-                        <option value="Office Manager">Office manager</option>
-                      </select>
-                    </label>
-                  </div>
-                  <label className="block"><span className="field-label">Department <span className="font-normal text-fg-subtle">(optional)</span></span><input className="input" value={department} onChange={(e) => setDepartment(e.target.value)} /></label>
-                </Section>
-
-                <Section icon={PhoneCall} title="Calling">
-                  <label className="block">
-                    <span className="field-label">Caller ID number</span>
-                    <select className="input" value={cidNumber} onChange={(e) => setCallerIdNumber(e.target.value)}>
-                      {(data?.numbers ?? []).map((n) => <option key={n.number} value={n.number}>{formatPhone(n.number)}{n.label ? ` · ${n.label}` : ""}</option>)}
-                    </select>
-                  </label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="block"><span className="field-label">Caller ID name</span><input className="input" value={cidName} onChange={(e) => setCallerIdName(e.target.value)} maxLength={30} /></label>
-                    <label className="block">
-                      <span className="field-label">Time zone</span>
-                      <select className="input" value={tz} onChange={(e) => setTimeZone(e.target.value)}>
-                        {TIME_ZONES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                      </select>
-                    </label>
-                  </div>
-                </Section>
-
-                <Section icon={Voicemail} title="Voicemail">
-                  <Row title="Voicemail" hint="Takes the call when nobody answers."><Switch on={voicemail} onChange={setVoicemail} label="Voicemail" /></Row>
-                  {voicemail && (
-                    <>
-                      <label className="block">
-                        <span className="field-label">PIN</span>
-                        <input className="input font-mono max-w-40" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="Random" />
-                        <span className="field-hint">For checking messages from the phone, 4 to 10 digits. Leave blank and one is picked.</span>
-                      </label>
-                      <Row title="Email voicemails to them" hint="Each message arrives as an audio attachment."><Switch on={vmEmail} onChange={setVmEmail} label="Email voicemails" /></Row>
-                    </>
-                  )}
-                </Section>
-              </>
-            ) : mode === "replace" ? (
-              <Section icon={Replace} title="Phone being replaced">
-                <label className="block">
-                  <span className="field-label">Old phone</span>
-                  <Select
-                    searchable
-                    value={oldMac}
-                    onChange={(v) => { setOldMac(v); setModel(""); }}
-                    placeholder="Choose the phone, or press Replace on it in the list"
-                    options={(current?.phones ?? []).filter((p) => !p.replacedBy).map((p) => ({
-                      value: p.mac,
-                      label: `${p.extension}${names.get(p.extension) ? ` · ${names.get(p.extension)}` : ""} · ${p.model} · ${macPretty(p.mac)}`,
-                    }))}
-                  />
-                </label>
-                {oldPhone && (
-                  <div className="rounded-[12px] bg-surface-2 px-3.5 py-3 text-[13px] text-fg-muted space-y-1">
-                    <p className="font-medium text-fg">The new phone gets exactly this:</p>
-                    <p>{oldPhone.lines.length === 1 ? "Line" : "Lines"} {oldPhone.lines.join(", ")}</p>
-                    {(oldPhone.parks.length > 0 || oldPhone.keys.length > 0) && (
-                      <p>
-                        {oldPhone.parks.length > 0 && `Park ${oldPhone.parks.join(", ")}`}
-                        {oldPhone.parks.length > 0 && oldPhone.keys.length > 0 && " · "}
-                        {oldPhone.keys.length > 0 && `Buttons for ${oldPhone.keys.join(", ")}`}
-                      </p>
-                    )}
-                    <p>Its settings and button layout, as they are in RingLogix. The extension itself doesn&apos;t change, and the old phone keeps working until you retire it.</p>
-                  </div>
-                )}
-              </Section>
-            ) : (
-              <Section icon={UserPlus} title="Extension">
-                <label className="block">
-                  <span className="field-label">Who is the phone for?</span>
-                  <select className="input" value={existing} onChange={(e) => setExisting(e.target.value)}>
-                    <option value="" disabled>Choose an extension</option>
-                    {(data?.extensions ?? []).map((x) => <option key={x.user} value={x.user}>{x.user} · {x.name}</option>)}
-                  </select>
-                  <span className="field-hint">It rings along with their other phones. Nothing they already have changes.</span>
-                </label>
-              </Section>
-            )}
-
-            <Section icon={Phone} title={mode === "replace" ? "New phone" : "Desk phone"}>
-              {mode === "new" && <Row title="Ship a desk phone" hint="Leave off for someone who only uses the app."><Switch on={withPhone} onChange={setWithPhone} label="Desk phone" /></Row>}
-              {phoneOn && (
-                <>
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="block">
-                      <span className="field-label">MAC address</span>
-                      <input ref={macRef} className="input font-mono uppercase" value={mac} onChange={(e) => setMac(e.target.value)} placeholder="80:5E:C0:12:34:56" autoComplete="off" spellCheck={false} />
-                      {mac && digits.length !== 12 && <span className="field-hint text-ink-rose">{digits.length}/12 characters (0-9, A-F)</span>}
-                    </label>
-                    <label className="block">
-                      <span className="field-label">Serial <span className="font-normal text-fg-subtle">(optional)</span></span>
-                      <input className="input font-mono" value={serial} onChange={(e) => setSerial(e.target.value)} autoComplete="off" spellCheck={false} />
-                    </label>
-                  </div>
-                  <label className="block">
-                    <span className="field-label">Model</span>
-                    <select className="input" value={chosenModel} onChange={(e) => setModel(e.target.value)} disabled={!data?.models.length}>
-                      {(data?.models ?? []).map((m) => <option key={m} value={m}>Yealink {m}</option>)}
-                    </select>
-                  </label>
-                  {mode !== "replace" && parkSpots.length > 0 && (
-                    <div>
-                      <span className="field-label">Park buttons</span>
-                      <p className="field-hint mb-2">Press one during a call to park it; anyone can press it to pick the call up.</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {parkSpots.map((p) => {
-                          const on = !noParks.includes(p.spot);
-                          return (
-                            <button
-                              type="button"
-                              key={p.spot}
-                              onClick={() => setNoParks((n) => (on ? [...n, p.spot] : n.filter((x) => x !== p.spot)))}
-                              aria-pressed={on}
-                              className={`badge cursor-pointer transition-colors ${on ? "bg-brand text-[#fff]" : "badge-neutral hover:bg-fill-strong"}`}
-                            >
-                              {on && <Check className="w-3 h-3" />}{p.label} · {p.spot}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                  {mode !== "replace" && <div>
-                    <span className="field-label">Buttons for colleagues</span>
-                    <p className="field-hint mb-2">Each one lights up when that person is on a call; pressing it calls them.</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {keyChoices.map((x) => {
-                        const on = keys.includes(x.user);
-                        return (
-                          <button
-                            type="button"
-                            key={x.user}
-                            onClick={() => toggleKey(x.user)}
-                            aria-pressed={on}
-                            className={`badge cursor-pointer transition-colors ${on ? "bg-brand text-[#fff]" : "badge-neutral hover:bg-fill-strong"}`}
-                          >
-                            {on && <Check className="w-3 h-3" />}{x.user} · {x.name.split(" ")[0]}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p className="field-hint mt-2">
-                      Key 1 is their line{parkCount > 0 ? `, keys 2 to ${parkCount + 1} park` : ""}
-                      {keys.length > 0 ? `, then ${keys.length === 1 ? "one colleague" : `${keys.length} colleagues`} in the order picked` : ""}.
-                    </p>
-                  </div>}
-                </>
-              )}
-            </Section>
-            </div>
-          </div>
-
-          <div className="px-5 py-3.5 border-t border-line bg-surface-2/60 flex items-center gap-3">
-            <p className="text-[13px] text-fg-muted flex-1 min-w-0">
-              {missing.length ? `Still needed: ${missing.join(", ")}.` : "Everything is done in RingLogix at once, or nothing is."}
-            </p>
-            <button type="submit" disabled={saving || missing.length > 0 || !current} className="btn btn-primary shrink-0">
-              {saving ? <RefreshCw className="animate-spin" /> : <CheckCircle2 />} {mode === "new" ? "Create extension" : mode === "replace" ? "Replace phone" : "Set up phone"}
-            </button>
-          </div>
-        </form>
-
-        <section className="card overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-line flex items-center gap-2">
-            <h2 className="section-title">Desk phones</h2>
-            {waiting && <span className="badge badge-amber ml-auto"><RefreshCw className="w-3 h-3 animate-spin" /> Watching for the phone</span>}
-          </div>
-          {phones && phones.length === 0 && <p className="px-4 py-10 text-center text-sm text-fg-muted">No desk phones set up yet.</p>}
-          {!phones && !error && <p className="px-4 py-10 text-center text-sm text-fg-subtle">Loading…</p>}
-          <ul className="divide-y divide-line">
-            {(phones ?? []).map((p) => (
-              <li key={p.mac} className="flex items-center gap-3 px-4 py-3 flex-wrap sm:flex-nowrap hover:bg-surface-2 transition-colors">
-                <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-tint-green text-ink-green"><Phone className="w-4 h-4" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-semibold text-fg">{p.extension}{names.get(p.extension) ? ` · ${names.get(p.extension)}` : ""}</span>
-                    {p.registered ? <span className="badge badge-green">Online</span>
-                      : p.lastFetched ? <span className="badge badge-neutral">Offline</span>
-                      : <span className="badge badge-amber">Waiting for the phone</span>}
-                    {!p.byPortal && <span className="badge badge-neutral">Set up in RingLogix</span>}
-                    {p.replacedBy && <span className="badge badge-amber">Replaced by {macPretty(p.replacedBy)}</span>}
-                    {p.replaces && <span className="badge badge-blue">Replaces {macPretty(p.replaces)}</span>}
-                  </span>
-                  <span className="block text-xs text-fg-subtle tabular-nums">
-                    {p.model} · <span className="font-mono">{macPretty(p.mac)}</span>{p.serial ? ` · S/N ${p.serial}` : ""} · {p.lines.length > 1 ? `lines ${p.lines.join(", ")}` : `line ${p.device}`}
-                    {p.parks.length > 0 && ` · park ${p.parks.join(", ")}`}
-                    {p.keys.length > 0 && ` · buttons ${p.keys.join(", ")}`}
-                  </span>
-                  <span className="block text-xs text-fg-subtle">
-                    {p.lastFetched ? `Fetched its configuration ${ago(p.lastFetched)}` : "Hasn't fetched its configuration yet. Factory-reset it and plug it in."}
-                  </span>
-                </span>
-                {!p.replacedBy && (
-                  <span className="flex items-center gap-1 shrink-0">
-                    <button onClick={() => setButtonsFor(p)} className="btn btn-sm btn-secondary" data-tip="Change this phone's buttons">
-                      <LayoutGrid /> Buttons
-                    </button>
-                    <button onClick={() => startFrom(p, "replace")} className="btn btn-sm btn-secondary" data-tip="Set a new phone up exactly like this one">
-                      <Replace /> Replace
-                    </button>
-                    <button onClick={() => startFrom(p, "existing")} className="btn btn-sm btn-ghost" data-tip={`Another phone on extension ${p.extension}`}>
-                      <Phone /> Add
-                    </button>
-                  </span>
-                )}
-                {p.replacedBy && (
-                  <button onClick={() => remove(p, true)} disabled={removing === p.mac} className="btn btn-sm btn-secondary shrink-0" data-tip="Stop configuring the old phone; its lines stay with the new one">
-                    {removing === p.mac ? <RefreshCw className="animate-spin" /> : <Archive />} Retire
-                  </button>
-                )}
-                {p.byPortal && !p.replacedBy && (
-                  <button onClick={() => remove(p)} disabled={removing === p.mac} className="btn btn-sm btn-danger-ghost shrink-0" data-tip="Stop configuring this phone">
-                    {removing === p.mac ? <RefreshCw className="animate-spin" /> : <Trash2 />} Remove
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      {embedded ? (
+        <>
+          {listEl}
+          <Drawer open={formOpen} onClose={() => setFormOpen(false)} width="lg" title="Set up a phone" subtitle="A new person and their phone, another phone, or a replacement">
+            {formEl}
+          </Drawer>
+        </>
+      ) : (
+        <div className="grid gap-5 items-start xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
+          {formEl}
+          {listEl}
+        </div>
+      )}
       {buttonsFor && current && (
         <ButtonEditor
           phone={buttonsFor}

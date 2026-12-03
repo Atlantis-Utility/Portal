@@ -444,14 +444,79 @@ export async function setupExtension(domain: string, input: SetupInput): Promise
   }
 }
 
-/** Removes a portal-made phone and its device. Phones set up elsewhere are refused. */
-export async function removeDeskPhone(domain: string, macInput: string): Promise<void> {
+/**
+ * Everything needed to put a phone back exactly as it was: its MAC entry,
+ * its button layout, and (for a phone removed with its device) which device
+ * to recreate. Taken before a remove or retire, kept in the change log.
+ */
+export interface PhoneSnapshot {
+  mac: string;
+  extension: string;
+  device: string;
+  /** The device went too, so undoing recreates it. */
+  deviceDeleted: boolean;
+  row: Record<string, unknown>;
+  layout: Record<string, unknown> | null;
+}
+
+async function snapshotOf(domain: string, mac: string, row: Record<string, unknown>, deviceDeleted: boolean): Promise<PhoneSnapshot> {
+  const conf = await coreApi("GET", `/domains/${enc(domain)}/phoneconfiguration/${enc(mac)}`);
+  const layout = conf.status === 200 ? (conf.data as Record<string, unknown> | null) : null;
+  const phone = toPhone(row);
+  return {
+    mac,
+    extension: phone.extension,
+    device: deviceDeleted ? readNote(String(row.notes ?? "")).device : phone.device,
+    deviceDeleted,
+    row: Object.fromEntries(Object.entries(row).filter(([k]) => !/password/i.test(k))),
+    layout: layout && String(layout["phoneconfiguration-mac-address"] ?? "").toLowerCase() === mac && Array.isArray(layout["phoneconfiguration-buttons"]) ? layout : null,
+  };
+}
+
+/** Puts a removed or retired phone back from its snapshot. */
+export async function restorePhone(domain: string, snap: PhoneSnapshot): Promise<DeskPhone> {
+  const mac = normalizeMac(snap.mac);
+  if (!mac) throw new ProvisioningError("That isn't a MAC address.");
+  if (await readPhone(domain, mac)) throw new ProvisioningError("That MAC address is set up again already.", 409);
+  if (snap.deviceDeleted && snap.device && snap.extension) {
+    const exists = await coreApi("GET", `/domains/${enc(domain)}/users/${enc(snap.extension)}/devices/${enc(snap.device)}`);
+    if (exists.status !== 200) await createDevice(domain, snap.extension, snap.device);
+  }
+  const body: Record<string, unknown> = { domain };
+  for (const [k, v] of Object.entries(snap.row)) if (copyable(k) && v !== null && v !== undefined) body[k] = v;
+  body["device-provisioning-mac-address"] = mac;
+  body.notes = snap.row.notes ?? "";
+  const res = await coreApi("POST", `/domains/${enc(domain)}/phones`, body);
+  if (!ok(res.status)) fail("phone", "create", res.status, res.data);
+  if (snap.layout) {
+    const copy: Record<string, unknown> = {
+      "phoneconfiguration-mac-address": mac,
+      "phoneconfiguration-description": snap.layout["phoneconfiguration-description"] ?? "",
+      "phoneconfiguration-brand": snap.layout["phoneconfiguration-brand"] || "Yealink",
+      "phoneconfiguration-model": snap.layout["phoneconfiguration-model"] || String(snap.row["device-models-brand-and-model"] ?? "").replace(/^Yealink\s+/, ""),
+      "phoneconfiguration-domain": domain,
+      "phoneconfiguration-buttons": snap.layout["phoneconfiguration-buttons"],
+    };
+    for (const k of ["phoneconfiguration-directory", "phoneconfiguration-extra", "phoneconfiguration-sidecars"]) {
+      const v = snap.layout[k];
+      if (v && v !== "" && !(Array.isArray(v) && !v.length)) copy[k] = v;
+    }
+    await coreApi("POST", `/domains/${enc(domain)}/phoneconfiguration`, copy);
+  }
+  const row = await readPhone(domain, mac);
+  if (!row) throw new ProvisioningError("RingLogix accepted the phone but doesn't list it.", 502);
+  return withButtons(toPhone(row), await readButtons(domain, mac));
+}
+
+/** Removes a portal-made phone and its device. Phones set up elsewhere are refused. Returns what it removed. */
+export async function removeDeskPhone(domain: string, macInput: string): Promise<PhoneSnapshot> {
   const mac = normalizeMac(macInput);
   if (!mac) throw new ProvisioningError("That isn't a MAC address.");
   const row = await readPhone(domain, mac);
   if (!row) throw new ProvisioningError("That phone isn't set up.", 404);
   const phone = toPhone(row);
   if (!phone.byPortal) throw new ProvisioningError("This phone was set up in RingLogix, not here; change it there.", 403);
+  const snap = await snapshotOf(domain, mac, row, Boolean(readNote(String(row.notes ?? "")).device));
   const res = await coreApi("DELETE", `/domains/${enc(domain)}/phones/${enc(mac)}`);
   if (!ok(res.status)) fail("phone", "delete", res.status, res.data);
   await coreApi("DELETE", `/domains/${enc(domain)}/phoneconfiguration/${enc(mac)}`).catch(() => null);
@@ -459,6 +524,7 @@ export async function removeDeskPhone(domain: string, macInput: string): Promise
   if (device && phone.extension) {
     await coreApi("DELETE", `/domains/${enc(domain)}/users/${enc(phone.extension)}/devices/${enc(device)}`).catch(() => null);
   }
+  return snap;
 }
 
 // What a phone entry carries that isn't the phone's own state: copied as-is
@@ -560,14 +626,17 @@ export async function replaceDeskPhone(domain: string, input: ReplaceInput): Pro
  * and button layout go; the lines and devices it shared with its
  * replacement stay. Only phones something else replaced can be retired.
  */
-export async function retireDeskPhone(domain: string, macInput: string): Promise<void> {
+export async function retireDeskPhone(domain: string, macInput: string): Promise<PhoneSnapshot> {
   const mac = normalizeMac(macInput);
   if (!mac) throw new ProvisioningError("That isn't a MAC address.");
   const phones = await listDeskPhones(domain);
   const phone = phones.find((p) => p.mac === mac);
   if (!phone) throw new ProvisioningError("That phone isn't set up.", 404);
   if (!phone.replacedBy) throw new ProvisioningError("Only a phone that has been replaced can be retired.", 403);
+  const row = await readPhone(domain, mac);
+  const snap = await snapshotOf(domain, mac, row ?? {}, false);
   const res = await coreApi("DELETE", `/domains/${enc(domain)}/phones/${enc(mac)}`);
   if (!ok(res.status)) fail("phone", "delete", res.status, res.data);
   await coreApi("DELETE", `/domains/${enc(domain)}/phoneconfiguration/${enc(mac)}`).catch(() => null);
+  return snap;
 }

@@ -263,7 +263,20 @@ export async function addAgent(ctx: SystemCtx, q: string, who: { user?: string; 
     action: "create",
     summary: `Added ${who.device ?? who.user} to queue ${q}`,
     read: () => findAgent(ctx.domain, q, id),
-    write: () => core("POST", `${qPath(ctx.domain, q)}/agents`, { "callqueue-agent-id": id }),
+    write: async () => {
+      const res = await core("POST", `${qPath(ctx.domain, q)}/agents`, { "callqueue-agent-id": id });
+      // "Agent exists in queue already" (409) also happens for a moment right
+      // after the same agent was removed; it's done once they're listed.
+      if (res.status === 409) {
+        for (let i = 0; i < 4; i++) {
+          if (await findAgent(ctx.domain, q, id)) return { status: 200, data: null };
+          await new Promise((r) => setTimeout(r, 1000));
+          const again = await core("POST", `${qPath(ctx.domain, q)}/agents`, { "callqueue-agent-id": id });
+          if (again.status !== 409) return again;
+        }
+      }
+      return res;
+    },
     check: (x) => x !== null,
   });
   return after as Agent;

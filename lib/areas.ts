@@ -79,7 +79,7 @@ export const AREAS: Area[] = [
   { href: "/tasks",        accent: "rose",   icon: KanbanSquare },
   { href: "/notes",        accent: "pink",   icon: StickyNote },
   { href: "/accounts",     accent: "indigo", icon: Building2 },
-  { href: "/phones",       accent: "green",  icon: Phone },
+  { href: "/phone-system", accent: "green",  icon: Phone },
   { href: "/integrations", accent: "teal",   icon: Plug },
   { href: "/logs",         accent: "slate",  icon: ScrollText },
   { href: "/settings",     accent: "slate",  icon: Settings2 },

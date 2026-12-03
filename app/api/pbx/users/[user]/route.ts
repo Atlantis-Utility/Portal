@@ -1,0 +1,59 @@
+import { NextResponse } from "next/server";
+import { listDeskPhones } from "@/lib/provisioning";
+import { getForwarding } from "@/lib/pbx/forwarding";
+import { PbxError, refuse, requireSystem } from "@/lib/pbx/guard";
+import { deleteUser, getUser, listDevices, setVoicemailPin, updateUser, type UserPatch } from "@/lib/pbx/users";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Ctx = { params: Promise<{ user: string }> };
+const account = (req: Request) => new URL(req.url).searchParams.get("account");
+
+/** One extension: its settings, forwarding, devices and desk phones. */
+export async function GET(req: Request, { params }: Ctx) {
+  try {
+    const ctx = await requireSystem(account(req));
+    const { user } = await params;
+    const [u, forwarding, devices, phones] = await Promise.all([
+      getUser(ctx.domain, user),
+      getForwarding(ctx.domain, user),
+      listDevices(ctx.domain, user),
+      listDeskPhones(ctx.domain),
+    ]);
+    if (!u) throw new PbxError(`There's no extension ${user}.`, 404);
+    return NextResponse.json({ user: u, forwarding, devices, phones: phones.filter((p) => p.extension === user || p.lines.some((l) => l.replace(/\D+$/, "") === user)) });
+  } catch (err) {
+    return refuse(err);
+  }
+}
+
+/** { patch?: UserPatch, pin?: string }: settings, and/or a new voicemail PIN. */
+export async function PATCH(req: Request, { params }: Ctx) {
+  try {
+    const body = (await req.json().catch(() => ({}))) as { patch?: UserPatch; pin?: string };
+    const ctx = await requireSystem(account(req));
+    const { user } = await params;
+    let u = null;
+    if (body.patch && Object.keys(body.patch).length) u = await updateUser(ctx, user, body.patch);
+    if (body.pin) await setVoicemailPin(ctx, user, String(body.pin));
+    if (!u && !body.pin) throw new PbxError("Nothing to change.");
+    return NextResponse.json({ user: u ?? (await getUser(ctx.domain, user)) });
+  } catch (err) {
+    return refuse(err);
+  }
+}
+
+/** Deletes an extension. The body must repeat the extension number, as typed confirmation. */
+export async function DELETE(req: Request, { params }: Ctx) {
+  try {
+    const body = (await req.json().catch(() => ({}))) as { confirm?: string };
+    const ctx = await requireSystem(account(req));
+    const { user } = await params;
+    if (String(body.confirm ?? "") !== user) throw new PbxError(`Type ${user} to confirm.`);
+    await deleteUser(ctx, user);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return refuse(err);
+  }
+}

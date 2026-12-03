@@ -50,7 +50,7 @@ export const NAV_PAGES: NavPage[] = [
   { href: "/notes",      label: "Notes",     section: "Workspace" },
 
   { href: "/accounts",   label: "Accounts",  section: "Administration", staffOnly: true },
-  { href: "/phones",     label: "Phone setup", section: "Administration", staffOnly: true, impliedBy: "/accounts" },
+  { href: "/phone-system", label: "Phone system", section: "Administration", staffOnly: true, impliedBy: "/accounts" },
   { href: "/integrations", label: "Integrations", section: "Administration" },
   { href: "/logs",       label: "Logs",      section: "Administration" },
   { href: "/settings",   label: "Settings",  section: "Administration" },

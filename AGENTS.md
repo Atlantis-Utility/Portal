@@ -196,11 +196,25 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   the body. Verified end to end with a test extension 198 and a
   locally-administered MAC 2026-12-02; whether a factory-fresh phone finds
   RingLogix on its own (Yealink RPS) is not yet verified.
+- **Phone system area** (`/phone-system`, `lib/pbx/`, `/api/pbx/*`, staff
+  only, any customer picked at the top): every change goes through
+  `pbxWrite` (read, write, read back, check, log to `pbx_changes`), because
+  RingLogix answers 202 "Accepted" even to writes it ignores. Verified on a
+  test extension 2026-12-02: `PUT /users/{u}` is a partial update (name,
+  caller ID, time zone, voicemail, `voicemail-login-pin`); answer rules are
+  `PUT /users/{u}/answerrules/{timeframe}` (`*` = default) and **must carry
+  `enabled: "yes"` and `is-active`** or nothing changes. Forward targets are
+  `user_102`, `vmail_198`, `queue_500`, `aa_<name>` or a bare number;
+  simultaneous-ring entries are `<OwnDevices>`, `102` or `102;delay=10`.
+  Queues and attendants are users too; `lib/pbx/users.ts` says which.
+  **There are webhooks after all**: v2 `/domains/{d}/subscriptions` lists a
+  live one (the Teams SMS bot, model `message`), so Messages could stop
+  polling; not yet tried.
 - Which extension a person calls as lives in `phone_extensions`, admin-set
   in Edit Profile. Never on `employees.data`: any signed-in user can write
   that row, and the value decides whose SIP password the browser gets.
-- Still refused: `domain/read`, `reseller/read`, and there is no webhook,
-  so Messages polls.
+- Still refused: `domain/read`, `reseller/read` (v1). Messages polls, though
+  v2 webhooks (`/subscriptions`) exist; see Phone system above.
 
 **Microsoft** signs people in (Supabase `azure` provider) and provides the
 calendar. The refresh token lands in the `outlook_refresh` cookie. Every

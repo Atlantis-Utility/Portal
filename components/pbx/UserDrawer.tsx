@@ -55,7 +55,7 @@ const macPretty = (m: string) => m.toUpperCase().match(/.{1,2}/g)?.join(":") ?? 
 const randomPin = () => String(Math.floor(100000 + Math.random() * 900000));
 
 export default function UserDrawer({
-  user, onClose, onChanged, people, queues, roles,
+  user, onClose, onChanged, people, queues, roles, initialTab = "profile",
 }: {
   user: string | null;
   onClose: () => void;
@@ -63,10 +63,12 @@ export default function UserDrawer({
   people: Choice[];
   queues: Choice[];
   roles: string[];
+  /** The tab it opens on (a queue's overflow opens on Forwarding). */
+  initialTab?: Tab;
 }) {
   const { query } = usePbx();
   const [detail, setDetail] = useState<{ key: string; data: Detail | null; error: string }>({ key: "", data: null, error: "" });
-  const [tab, setTab] = useState<Tab>("profile");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [version, setVersion] = useState(0);
   const key = user ? `${user}|${query}|${version}` : "";
 
@@ -84,7 +86,7 @@ export default function UserDrawer({
 
   // A different extension opens on Profile.
   const [shownFor, setShownFor] = useState<string | null>(null);
-  if (user !== shownFor) { setShownFor(user); setTab("profile"); }
+  if (user !== shownFor) { setShownFor(user); setTab(initialTab); }
 
   if (!user) return null;
   const d = detail.key === key ? detail.data : null;

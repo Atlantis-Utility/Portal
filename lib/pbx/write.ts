@@ -25,7 +25,7 @@ function serial<T>(domain: string, run: () => Promise<T>): Promise<T> {
 }
 
 /** A core call that retries once, after a pause, on 429. */
-export async function core(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown) {
+export async function core(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown) {
   let res = await coreApi(method, path, body);
   if (res.status === 429) {
     await new Promise((r) => setTimeout(r, 1200));

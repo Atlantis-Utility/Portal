@@ -218,6 +218,14 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   **Auto-attendant menus can't be written through v2**: POST and PUT with a
   menu in every documented shape answer 202 and store nothing, so the
   Auto attendants section is read-only until RingLogix says what it wants.
+  Part 3 (queues, verified on test queues): `POST /callqueues` on an
+  existing user; `PUT /callqueues/{q}` once applied only some fields of a
+  mixed body, so `updateQueue` re-sends what didn't stick one by one;
+  agents are `user@domain` or `sip:device@domain`, logged in/out with
+  `PATCH /agents/{id}/login|logout`, ordered with
+  `callqueue-agent-dispatch-order-ordinal` (reads back as `ordinal-order`).
+  Park spots are queues with dispatch type "Call Park" (710-719 only, the
+  `sip:71?@*` rule). There is no paging-group API.
 - Which extension a person calls as lives in `phone_extensions`, admin-set
   in Edit Profile. Never on `employees.data`: any signed-in user can write
   that row, and the value decides whose SIP password the browser gets.

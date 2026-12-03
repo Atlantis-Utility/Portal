@@ -25,7 +25,7 @@ const SECTIONS: Array<{ href: string; label: string; icon: React.ElementType; so
   { href: "/phone-system/attendants", label: "Auto attendants", icon: Network },
   { href: "/phone-system/queues", label: "Queues & ring groups", icon: ListOrdered },
   { href: "/phone-system/park", label: "Park & paging", icon: ParkingSquare },
-  { href: "/phone-system/audio", label: "Greetings & hold music", icon: Music, soon: true },
+  { href: "/phone-system/audio", label: "Greetings & hold music", icon: Music },
   { href: "/phone-system/texting", label: "Texting", icon: MessageSquareText, soon: true },
   { href: "/phone-system/settings", label: "Settings", icon: Settings2, soon: true },
   { href: "/phone-system/changes", label: "Change log", icon: ScrollText },

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Phone, RefreshCw, CheckCircle2, Clock, Trash2, Wifi, UserPlus, Voicemail, PhoneCall, Check, X, Replace, Archive } from "lucide-react";
+import { Phone, RefreshCw, CheckCircle2, Clock, Trash2, Wifi, UserPlus, Voicemail, PhoneCall, Check, X, Replace, Archive, LayoutGrid } from "lucide-react";
+import ButtonEditor from "@/components/pbx/ButtonEditor";
 import Header from "@/components/layout/Header";
 import StatCard from "@/components/ui/StatCard";
 import Select from "@/components/ui/Select";
@@ -173,6 +174,7 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
   const [formError, setFormError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [buttonsFor, setButtonsFor] = useState<DeskPhone | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const macRef = useRef<HTMLInputElement>(null);
 
@@ -597,6 +599,9 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
                 </span>
                 {!p.replacedBy && (
                   <span className="flex items-center gap-1 shrink-0">
+                    <button onClick={() => setButtonsFor(p)} className="btn btn-sm btn-secondary" data-tip="Change this phone's buttons">
+                      <LayoutGrid /> Buttons
+                    </button>
                     <button onClick={() => startFrom(p, "replace")} className="btn btn-sm btn-secondary" data-tip="Set a new phone up exactly like this one">
                       <Replace /> Replace
                     </button>
@@ -620,6 +625,16 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
           </ul>
         </section>
       </div>
+      {buttonsFor && current && (
+        <ButtonEditor
+          phone={buttonsFor}
+          query={acct}
+          people={current.extensions}
+          parks={current.parks}
+          onClose={() => setButtonsFor(null)}
+          onSaved={() => { setButtonsFor(null); setVersion((v) => v + 1); }}
+        />
+      )}
     </div>
   );
 }

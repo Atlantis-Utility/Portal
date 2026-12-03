@@ -226,6 +226,16 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   `callqueue-agent-dispatch-order-ordinal` (reads back as `ordinal-order`).
   Park spots are queues with dispatch type "Call Park" (710-719 only, the
   `sip:71?@*` rule). There is no paging-group API.
+  Part 4 (verified 2026-12-03 on a test extension and phone): `PUT
+  /phoneconfiguration/{mac}` replaces the whole button list (POST for a
+  phone with none). Greetings and hold music are `POST /users/{u}/greetings`
+  and `/moh` (domain or user) with `{synchronous, script, voice_id}` (TTS)
+  or `{script, convert, encoding, base64_file}`; **a POST without `index`
+  overwrites slot 1**, so the next free index is always sent; `PUT|DELETE
+  .../{index}`. The greeting that plays is the user's
+  `voicemail-greeting-index` (0 = standard). Voices: `GET
+  /users/{u}/voices/en-US` (26). Uploads are capped at 3 MB because Vercel
+  refuses bodies over 4.5 MB.
 - Which extension a person calls as lives in `phone_extensions`, admin-set
   in Edit Profile. Never on `employees.data`: any signed-in user can write
   that row, and the value decides whose SIP password the browser gets.

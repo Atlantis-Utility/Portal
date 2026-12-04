@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Phone, RefreshCw, CheckCircle2, Clock, Trash2, Wifi, UserPlus, Voicemail, PhoneCall, Check, X, Replace, Archive, LayoutGrid } from "lucide-react";
+import { Phone, RefreshCw, CheckCircle2, Clock, Trash2, Wifi, UserPlus, Voicemail, PhoneCall, Check, X, Replace, Archive, LayoutGrid, ArrowLeftRight } from "lucide-react";
 import ButtonEditor from "@/components/pbx/ButtonEditor";
 import Header from "@/components/layout/Header";
 import StatCard from "@/components/ui/StatCard";
@@ -351,12 +351,14 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
   }
 
   // From a phone in the list: replace it, or give its extension another phone.
-  function startFrom(p: DeskPhone, to: "replace" | "existing") {
-    setMode(to);
+  function startFrom(p: DeskPhone, to: "replace" | "existing" | "use") {
+    setMode(to === "use" ? "replace" : to);
     setResult(null);
     setFormError("");
     setModel("");
-    if (to === "replace") setOldMac(p.mac);
+    if (to === "replace") { setOldMac(p.mac); if (macDigits(mac) === p.mac) { setMac(""); setTakeOver(false); } }
+    // A spare phone first: whose phone it replaces is picked next, on purpose.
+    else if (to === "use") { setMac(macPretty(p.mac)); setTakeOver(true); setOldMac(""); setRetireOld(false); }
     else setExisting(p.extension);
     if (embedded) setFormOpen(true);
     else formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -458,13 +460,22 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
                 searchable
                 value={oldMac}
                 onChange={(v) => { setOldMac(v); setModel(""); }}
-                placeholder="Choose the phone, or press Replace on it in the list"
-                options={(current?.phones ?? []).filter((p) => !p.replacedBy).map((p) => ({
+                placeholder={inUse ? `Which phone does ${inUse.extension}'s phone replace?` : "Choose the phone, or press Replace on it in the list"}
+                options={(current?.phones ?? []).filter((p) => !p.replacedBy && p.mac !== inUse?.mac).map((p) => ({
                   value: p.mac,
                   label: `${p.extension}${names.get(p.extension) ? ` · ${names.get(p.extension)}` : ""} · ${p.model} · ${macPretty(p.mac)}`,
                 }))}
               />
             </label>
+            {oldPhone && !digits && (
+              <button
+                type="button"
+                className="text-[13px] text-brand hover:underline text-left"
+                onClick={() => { setMac(macPretty(oldPhone.mac)); setTakeOver(true); setOldMac(""); setModel(""); }}
+              >
+                Meant {oldPhone.extension}&apos;s phone to be the new one? Use it as the new phone instead
+              </button>
+            )}
             {oldPhone && (
               <div className="rounded-[12px] bg-surface-2 px-3.5 py-3 text-[13px] text-fg-muted space-y-1">
                 <p className="font-medium text-fg">The new phone gets exactly this:</p>
@@ -650,6 +661,11 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
                 <button onClick={() => startFrom(p, "replace")} className="btn btn-sm btn-secondary" data-tip="Set a new phone up exactly like this one">
                   <Replace /> Replace
                 </button>
+                {SPARE_NAME.test(names.get(p.extension) ?? "") && (
+                  <button onClick={() => startFrom(p, "use")} className="btn btn-sm btn-secondary" data-tip="Give this spare phone to another extension, set up exactly like that extension's phone">
+                    <ArrowLeftRight /> Use elsewhere
+                  </button>
+                )}
                 <button onClick={() => startFrom(p, "existing")} className="btn btn-sm btn-ghost" data-tip={`Another phone on extension ${p.extension}`}>
                   <Phone /> Add
                 </button>

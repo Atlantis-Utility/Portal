@@ -2,7 +2,7 @@ import "server-only";
 import { removeDeskPhone, restorePhone, type PhoneSnapshot } from "@/lib/provisioning";
 import { activeGreeting, deleteAudio, listAudio, replaceAudio, setActiveGreeting, type AudioFile, type AudioKind } from "./audio";
 import { deleteAttendant, menuGreeting, restoreMenu, setMenuGreeting, getAttendant, type MenuTier } from "./attendants";
-import { getButtons, saveButtons, type Button, type Feature } from "./buttons";
+import { getButtons, inputsOf, keySig, saveButtons, type Button, type ButtonInput } from "./buttons";
 import { logChange, type Change } from "./changes";
 import { getForwarding, setForwarding, type Forwarding } from "./forwarding";
 import { PbxError, type SystemCtx } from "./guard";
@@ -266,10 +266,16 @@ export async function undoChange(ctx: SystemCtx, c: Change): Promise<string> {
     }
     case "buttons": {
       const mac = c.key;
-      const b = (c.before as Button[]).filter((x) => !x.locked), a = (Array.isArray(c.after) ? (c.after as Button[]) : []).filter((x) => !x.locked);
-      const now = (await getButtons(ctx.domain, mac)).buttons.filter((x) => !x.locked);
-      const sig = (bs: Button[]) => bs.map((x) => `${x.order}:${x.feature}:${x.target}`).join(",");
-      stillAsLeft(sig(now) === sig(a));
+      // Older entries used `locked` for "kept"; inputsOf reads both shapes.
+      const before = inputsOf(c.before as Array<Partial<Button>>);
+      const left = inputsOf(Array.isArray(c.after) ? (c.after as Array<Partial<Button>>) : []);
+      const now = inputsOf((await getButtons(ctx.domain, mac)).buttons);
+      const sig = (bs: ButtonInput[]) => bs.map((x, i) => (x.feature ? keySig({ order: i + 1, feature: x.feature, target: x.target, locked: Boolean(x.locked) }) : "")).filter(Boolean).join(",");
+      const plain = (bs: ButtonInput[]) => bs.map((x, i) => (x.feature ? `${i + 1}:${x.feature}:${x.feature === "queue_status" ? "" : x.target}` : "")).filter(Boolean).join(",");
+      // Padlocks weren't logged before 2026-12-04; compare without them then.
+      const oldEntry = (c.after as Array<Partial<Button>> | null)?.some((x) => x.kept === undefined);
+      stillAsLeft(oldEntry ? plain(now) === plain(left) : sig(now) === sig(left));
+      const b = before.filter((x) => x.feature);
       if (!b.length) {
         await pbxWrite(ctx, {
           resource: "buttons", key: mac, action, summary,
@@ -278,7 +284,7 @@ export async function undoChange(ctx: SystemCtx, c: Change): Promise<string> {
           check: (exists) => !exists,
         });
       } else {
-        await saveButtons(uctx, mac, "", b.map((x) => ({ feature: x.feature as Feature, target: x.target, label: x.label })));
+        await saveButtons(uctx, mac, "", before);
       }
       return "The phone's buttons are back as they were.";
     }

@@ -11,7 +11,7 @@ interface DrawerProps {
   subtitle?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  width?: "md" | "lg";
+  width?: "md" | "lg" | "xl";
 }
 
 export default function Drawer({
@@ -51,7 +51,7 @@ export default function Drawer({
       {/* Panel — full-bleed on phones, fixed width once there's room for it */}
       <div
         className={`absolute right-0 top-0 h-full w-full bg-surface border-l border-line shadow-lg flex flex-col ${
-          width === "lg" ? "sm:max-w-150" : "sm:max-w-120"
+          width === "xl" ? "sm:max-w-275" : width === "lg" ? "sm:max-w-150" : "sm:max-w-120"
         }`}
       >
         {/* Header */}

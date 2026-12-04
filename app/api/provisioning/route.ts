@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { logChange } from "@/lib/pbx/changes";
-import { listDeskPhones, replaceDeskPhone, setupExtension, setupOptions, yealinkModels, type NewPerson } from "@/lib/provisioning";
+import { listDeskPhones, replaceDeskPhone, retireDeskPhone, setupExtension, setupOptions, yealinkModels, type NewPerson } from "@/lib/provisioning";
 import { accountChoices, refuse, requirePhoneSetup } from "./guard";
 
 export const runtime = "nodejs";
@@ -36,14 +36,29 @@ export async function POST(req: Request) {
       extension?: string;
       person?: NewPerson;
       phone?: { mac?: string; model?: string; serial?: string; keys?: string[]; parks?: string[] };
-      replace?: { oldMac?: string; mac?: string; model?: string; serial?: string };
+      replace?: { oldMac?: string; mac?: string; model?: string; serial?: string; takeOver?: boolean; retireOld?: boolean };
     };
     const actor = await requirePhoneSetup(body.accountId);
     if (body.replace) {
       const r = body.replace;
-      const result = await replaceDeskPhone(actor.domain, { oldMac: String(r.oldMac ?? ""), mac: String(r.mac ?? ""), model: String(r.model ?? ""), serial: String(r.serial ?? ""), by: actor.by });
+      const pretty = (m: string) => m.toUpperCase().match(/.{2}/g)?.join(":") ?? m;
+      const oldMac = String(r.oldMac ?? "").toLowerCase().replace(/[^0-9a-f]/g, "");
+      const { movedFrom, ...result } = await replaceDeskPhone(actor.domain, { oldMac, mac: String(r.mac ?? ""), model: String(r.model ?? ""), serial: String(r.serial ?? ""), by: actor.by, takeOver: Boolean(r.takeOver) });
       const mac = result.phone?.mac ?? "";
-      await logChange(actor, { resource: "replace", key: mac, action: "create", summary: `Set up ${mac.toUpperCase().match(/.{2}/g)?.join(":")} to replace the phone on extension ${result.extension}`, after: { mac, oldMac: String(r.oldMac ?? "").toLowerCase().replace(/[^0-9a-f]/g, ""), extension: result.extension } });
+      // Logged in the order made, so undoing from the newest down puts it all back.
+      if (movedFrom) {
+        await logChange(actor, { resource: "phone", key: mac, action: "delete", summary: `Took the phone ${pretty(mac)} off extension ${movedFrom.extension} to use it for ${result.extension}`, before: movedFrom });
+      }
+      await logChange(actor, { resource: "replace", key: mac, action: "create", summary: `Set up ${pretty(mac)} to replace the phone on extension ${result.extension}`, after: { mac, oldMac, extension: result.extension } });
+      if (r.retireOld) {
+        try {
+          const snap = await retireDeskPhone(actor.domain, oldMac);
+          await logChange(actor, { resource: "retire", key: snap.mac, action: "delete", summary: `Retired the old phone ${pretty(snap.mac)} (extension ${snap.extension})`, before: snap });
+          result.steps = result.steps.filter((s) => !s.startsWith("The old phone stays")).concat(`Retired the old phone ${pretty(oldMac)}`);
+        } catch (err) {
+          result.steps.push(`The old phone ${pretty(oldMac)} couldn't be retired yet (${(err as Error).message}); retire it from the list`);
+        }
+      }
       return NextResponse.json(result);
     }
     const result = await setupExtension(actor.domain, {

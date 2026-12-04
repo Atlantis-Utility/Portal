@@ -258,6 +258,12 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
 - Which extension a person calls as lives in `phone_extensions`, admin-set
   in Edit Profile. Never on `employees.data`: any signed-in user can write
   that row, and the value decides whose SIP password the browser gets.
+- **Moving a phone between extensions** is Replace with "Move it here"
+  (`takeOver`): the phone's entry and layout come off the extension it was
+  on (snapshotted, undoable), then it's set up as the old phone's copy.
+  `GET /phoneconfiguration/{mac}` is 404 for a phone with no layout and 429
+  on bursts, so layouts are read through `readLayout` (retries, throws):
+  a refused read must never pass for "no buttons". Verified 2026-12-03.
 - **Forwarding is refused for "No Portal" users** (2026-12-03): answer
   rules (v2 `/users/{u}/answerrules`, v1 `answerrule/read`) and user
   timeframes answer 401 "Issue with timeframe access" (reason only in the

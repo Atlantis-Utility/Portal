@@ -179,6 +179,9 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
   const [removing, setRemoving] = useState<string | null>(null);
   const [buttonsFor, setButtonsFor] = useState<DeskPhone | null>(null);
   // Inside the Phone system area the form opens in a side panel.
+  // Replace: the new phone is already set up elsewhere here (move it), and retire the old one straight away.
+  const [takeOver, setTakeOver] = useState(false);
+  const [retireOld, setRetireOld] = useState(false);
   const [formOpen, setFormOpen] = useState(() => {
     try { return embedded && new URLSearchParams(window.location.search).has("replace"); } catch { return false; }
   });
@@ -237,6 +240,10 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
   else if (mode === "replace" && !oldPhone) missing.push("the phone being replaced");
   if (phoneOn && digits.length !== 12) missing.push("MAC address");
   if (mode === "replace" && oldPhone && digits === oldPhone.mac) missing.push("the new phone's MAC (that's the old one's)");
+  // The "new" phone is one already set up on this system, on another extension.
+  const inUse = mode === "replace" && digits.length === 12 && digits !== oldMac ? current?.phones.find((p) => p.mac === digits) ?? null : null;
+  if (inUse && !takeOver) missing.push(`a tick to move the phone off ${inUse.extension}`);
+  if (mode !== "replace" && digits.length === 12 && current?.phones.some((p) => p.mac === digits)) missing.push("a MAC that isn't set up already");
 
   const total = phones?.length ?? 0;
   const online = phones?.filter((p) => p.registered).length ?? 0;
@@ -253,7 +260,7 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
     const usePin = pin || randomPin();
     const body = mode === "replace" ? {
       accountId: current?.account.id,
-      replace: { oldMac, mac: digits, model: chosenModel, serial },
+      replace: { oldMac, mac: digits, model: chosenModel, serial, takeOver: Boolean(inUse && takeOver), retireOld },
     } : {
       accountId: current?.account.id,
       extension: ext,
@@ -271,7 +278,7 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
     setResult({ ...(b as Result), pin: mode === "new" && voicemail ? usePin : undefined, name: mode === "new" ? `${firstName} ${lastName}`.trim() : names.get(ext) });
     toast.success(mode === "new" ? `Extension ${ext} is set up.` : mode === "replace" ? `New phone set up like the old one on ${ext}.` : `Phone set up on ${ext}.`);
     setFirstName(""); setLastName(""); setEmail(""); setExtension(""); setDepartment("");
-    setPin(""); setMac(""); setSerial(""); setKeys([]); setNoParks([]); setExisting(""); setOldMac(""); setModel("");
+    setPin(""); setMac(""); setSerial(""); setKeys([]); setNoParks([]); setExisting(""); setOldMac(""); setModel(""); setTakeOver(false); setRetireOld(false);
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* fine */ }
     // A ?mac= link has done its job; don't refill the next form from it.
     if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
@@ -432,6 +439,11 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
                 <p>Its settings and button layout, as they are in RingLogix. The extension itself doesn&apos;t change, and the old phone keeps working until you retire it.</p>
               </div>
             )}
+            {oldPhone && (
+              <Row title="Retire the old phone straight away" hint="RingLogix stops configuring it as soon as the new one is set up. Leave off to retire it later, once the new phone is online.">
+                <Switch on={retireOld} onChange={setRetireOld} label="Retire the old phone" />
+              </Row>
+            )}
           </Section>
         ) : (
           <Section icon={UserPlus} title="Extension">
@@ -461,6 +473,19 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
                   <input className="input font-mono" value={serial} onChange={(e) => setSerial(e.target.value)} autoComplete="off" spellCheck={false} />
                 </label>
               </div>
+              {inUse && (
+                <div className="rounded-[12px] bg-tint-amber px-3.5 py-3 text-[13px] text-ink-amber space-y-2">
+                  <p>
+                    This phone is set up on extension <b>{inUse.extension}{names.get(inUse.extension) ? ` · ${names.get(inUse.extension)}` : ""}</b> now.
+                    Moving it takes it off {inUse.extension} and gives it {oldPhone ? `${oldPhone.extension}'s` : "the old phone's"} setup instead.
+                    Extension {inUse.extension} itself stays as it is, just without this phone.
+                  </p>
+                  <label className="flex items-center gap-2 font-medium cursor-pointer">
+                    <input type="checkbox" checked={takeOver} onChange={(e) => setTakeOver(e.target.checked)} />
+                    Move it here
+                  </label>
+                </div>
+              )}
               <label className="block">
                 <span className="field-label">Model</span>
                 <select className="input" value={chosenModel} onChange={(e) => setModel(e.target.value)} disabled={!data?.models.length}>

@@ -126,12 +126,28 @@ function toPhone(x: Record<string, unknown>): DeskPhone {
 type Button = Record<string, unknown>;
 
 /** The phone's button layout from RingLogix's button builder; null if it has none. */
+/**
+ * A phone's button layout read, retried on 429: RingLogix rate-limits bursts,
+ * and a refused read must never pass for "this phone has no buttons" (a
+ * replacement would then be made without them). Throws unless it's a clean
+ * 200 or 404.
+ */
+async function readLayout(domain: string, mac: string): Promise<Record<string, unknown> | null> {
+  for (let i = 0; ; i++) {
+    const { status, data } = await coreApi("GET", `/domains/${enc(domain)}/phoneconfiguration/${enc(mac)}`);
+    if (status === 404) return null;
+    if (status === 200) {
+      const c = data as Record<string, unknown> | null;
+      return c && String(c["phoneconfiguration-mac-address"] ?? "").toLowerCase() === mac && Array.isArray(c["phoneconfiguration-buttons"]) ? c : null;
+    }
+    if ((status === 429 || status >= 500) && i < 4) { await new Promise((r) => setTimeout(r, 800 * (i + 1))); continue; }
+    fail("phoneconfiguration", "read", status, data);
+  }
+}
+
 async function readButtons(domain: string, mac: string): Promise<Button[] | null> {
-  const { status, data } = await coreApi("GET", `/domains/${enc(domain)}/phoneconfiguration/${enc(mac)}`);
-  if (status !== 200) return null;
-  const c = data as { "phoneconfiguration-mac-address"?: string; "phoneconfiguration-buttons"?: Button[] } | null;
-  if (String(c?.["phoneconfiguration-mac-address"] ?? "").toLowerCase() !== mac) return null;
-  return Array.isArray(c?.["phoneconfiguration-buttons"]) ? c["phoneconfiguration-buttons"] : [];
+  const c = await readLayout(domain, mac);
+  return c ? (c["phoneconfiguration-buttons"] as Button[]) : null;
 }
 
 function withButtons(p: DeskPhone, buttons: Button[] | null): DeskPhone {
@@ -152,7 +168,11 @@ export async function listDeskPhones(domain: string): Promise<DeskPhone[]> {
   if (status === 404) return [];
   if (status !== 200) fail("phone", "list", status, data);
   const phones = (Array.isArray(data) ? data : []).map((x) => toPhone(x as Record<string, unknown>));
-  const withLayout = await Promise.all(phones.map(async (p) => withButtons(p, await readButtons(domain, p.mac).catch(() => null))));
+  // A few at a time: all at once, RingLogix refuses some with 429.
+  const withLayout: DeskPhone[] = [];
+  for (let i = 0; i < phones.length; i += 6) {
+    withLayout.push(...await Promise.all(phones.slice(i, i + 6).map(async (p) => withButtons(p, await readButtons(domain, p.mac).catch(() => null)))));
+  }
   const successor = new Map(withLayout.filter((p) => p.replaces).map((p) => [p.replaces, p.mac]));
   return withLayout
     .map((p) => ({ ...p, replacedBy: successor.get(p.mac) ?? "" }))
@@ -463,8 +483,7 @@ export interface PhoneSnapshot {
 }
 
 async function snapshotOf(domain: string, mac: string, row: Record<string, unknown>, deviceDeleted: boolean): Promise<PhoneSnapshot> {
-  const conf = await coreApi("GET", `/domains/${enc(domain)}/phoneconfiguration/${enc(mac)}`);
-  const layout = conf.status === 200 ? (conf.data as Record<string, unknown> | null) : null;
+  const layout = await readLayout(domain, mac);
   const phone = toPhone(row);
   return {
     mac,
@@ -548,6 +567,12 @@ export interface ReplaceInput {
   model?: string;
   serial?: string;
   by: string;
+  /**
+   * The new phone is already set up on this system (on another extension):
+   * take it off there first. Its old entry and layout go; the extension it
+   * was on keeps its device and everything else.
+   */
+  takeOver?: boolean;
 }
 
 /**
@@ -556,7 +581,7 @@ export interface ReplaceInput {
  * Nothing about the extensions changes, and the old phone keeps working
  * until it's unplugged or retired.
  */
-export async function replaceDeskPhone(domain: string, input: ReplaceInput): Promise<SetupResult> {
+export async function replaceDeskPhone(domain: string, input: ReplaceInput): Promise<SetupResult & { movedFrom?: PhoneSnapshot }> {
   const oldMac = normalizeMac(input.oldMac);
   const mac = normalizeMac(input.mac);
   if (!oldMac) throw new ProvisioningError("Pick the phone being replaced.");
@@ -564,7 +589,11 @@ export async function replaceDeskPhone(domain: string, input: ReplaceInput): Pro
   if (mac === oldMac) throw new ProvisioningError("That's the old phone's MAC. Enter the new phone's.");
   const old = await readPhone(domain, oldMac);
   if (!old) throw new ProvisioningError("The phone being replaced isn't set up on this phone system any more.", 404);
-  if (await readPhone(domain, mac)) throw new ProvisioningError("That MAC address is already set up. Remove it first to set it up again.", 409);
+  const existing = await readPhone(domain, mac);
+  if (existing && !input.takeOver) {
+    const on = toPhone(existing).extension;
+    throw new ProvisioningError(`That phone is set up${on ? ` on extension ${on}` : ""} already. Tick "Move it here" to take it off there and use it for this one.`, 409);
+  }
 
   let brandModel = String(old["device-models-brand-and-model"] ?? "");
   const wanted = clean(input.model);
@@ -582,13 +611,23 @@ export async function replaceDeskPhone(domain: string, input: ReplaceInput): Pro
   body.notes = [NOTE, `replaces ${oldMac}`, serial && `serial ${serial}`, input.by && `by ${input.by}`].filter(Boolean).join(" · ");
 
   // The old phone's button layout, if it has one.
-  const conf = await coreApi("GET", `/domains/${enc(domain)}/phoneconfiguration/${enc(oldMac)}`);
-  const layout = conf.status === 200 ? (conf.data as Record<string, unknown> | null) : null;
-  const hasLayout = Boolean(layout && String(layout["phoneconfiguration-mac-address"] ?? "").toLowerCase() === oldMac && Array.isArray(layout["phoneconfiguration-buttons"]));
+  const layout = await readLayout(domain, oldMac);
+  const hasLayout = Boolean(layout);
 
   const steps: string[] = [];
   const undo: Array<() => Promise<unknown>> = [];
+  let movedFrom: PhoneSnapshot | undefined;
   try {
+    if (existing) {
+      // Take the phone off the extension it's on now; put back if anything fails.
+      const snap = await snapshotOf(domain, mac, existing, false);
+      await coreApi("DELETE", `/domains/${enc(domain)}/phoneconfiguration/${enc(mac)}`);
+      const gone = await coreApi("DELETE", `/domains/${enc(domain)}/phones/${enc(mac)}`);
+      if (!ok(gone.status)) fail("phone", "delete", gone.status, gone.data);
+      undo.push(() => restorePhone(domain, snap));
+      movedFrom = snap;
+      steps.push(`Took the phone off extension ${snap.extension || "?"} (that extension stays as it is)`);
+    }
     const res = await coreApi("POST", `/domains/${enc(domain)}/phones`, body);
     if (!ok(res.status)) fail("phone", "create", res.status, res.data);
     undo.push(() => coreApi("DELETE", `/domains/${enc(domain)}/phones/${enc(mac)}`));
@@ -617,7 +656,7 @@ export async function replaceDeskPhone(domain: string, input: ReplaceInput): Pro
     }
     const phone = withButtons(toPhone(row), await readButtons(domain, mac));
     steps.push("The old phone stays set up until you retire it");
-    return { extension: oldPhone.extension, created: false, phone, steps };
+    return { extension: oldPhone.extension, created: false, phone, steps, movedFrom };
   } catch (err) {
     for (const u of undo.reverse()) await u().catch(() => null);
     throw err;

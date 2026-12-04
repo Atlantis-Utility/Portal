@@ -258,6 +258,39 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
 - Which extension a person calls as lives in `phone_extensions`, admin-set
   in Edit Profile. Never on `employees.data`: any signed-in user can write
   that row, and the value decides whose SIP password the browser gets.
+- **Phone keys, every kind** (`lib/pbx/buttons.ts`, verified 2026-12-04 on
+  a throwaway phone; names from a survey of 403 customer phones):
+  `line`, `shared_line`, `blf`, `park` (target = extension/spot),
+  `speed_dial` (number), `dtmf` (digits), `queue_status` (target "", ALL
+  queues; a queue given is dropped), `timeframe_status` (target = timeframe
+  name, extra `{timeframe, targetUser}`, "" = the company's routing), and
+  `""` = an unassigned key that holds its place. `button-locked: 1` is the
+  padlock. BLF target "All" + `{dynamic: true}` fills the rest with every
+  colleague. Sidecar keys are `type: expansion_module` and are left alone.
+- **Fax** is Pangea behind RingLogix: v1 `fax/read` (domain) lists fax
+  accounts (number, user, email flags, a `pangea` block with fax-to-email
+  and email-to-fax settings; `E2FNOPASS`, `FAXTOEMAILEMAIL`). There is no
+  v2 fax route, and no API here to list or send faxes: inbound arrives by
+  email, outbound is email-to-fax. **We don't build on Pangea: our fax
+  numbers are forwarded to HumbleFax**, which has a real API.
+- **HumbleFax** (`api.humblefax.com`, docs on that page; Basic auth with
+  `HUMBLEFAX_ACCESS_KEY:HUMBLEFAX_SECRET_KEY`; over 5 requests/s blocks the
+  IP for 60s). It's one **reseller account for many customers**: `/numbers`
+  lists 11 numbers, each with a `departmentName` (WDG, Sunset Dental,
+  "Atlantis Fax Relay" 18057653002…) and the HumbleFax users who can see
+  it; `/users/` has 27. `/incomingFaxes|sentFaxes?timeFrom&timeTo` (epoch
+  seconds) search history; `/incomingFax/{id}` and `/sentFax/{id}` give
+  details, `/download` the PDF. Sending is `/quickSendFax`, or `/tmpFax` +
+  `/attachment/{tmpId}` + `/tmpFax/{tmpId}/send`. Webhooks (`/webhook`,
+  max 10) are not set up yet. Customers already send by email (`source:
+  "email"`). Read-only checks 2026-12-04.
+  The Fax page (`/fax`, `lib/fax.ts`) shows an account only the numbers
+  `fax_numbers` gives it (migration-fax.sql; Atlantis = 18057653002, the
+  relay, which had no traffic in 120 days). Lists filter by `toNumber` /
+  `fromNumber`; a PDF is served only after checking its number is the
+  account's. Portal sends carry a `uuid` that `fax_sends` maps to the
+  sender's name. Webhooks carry no signature, so a receiver must put a
+  secret in its URL.
 - **Moving a phone between extensions** is Replace with "Move it here"
   (`takeOver`): the phone's entry and layout come off the extension it was
   on (snapshotted, undoable), then it's set up as the old phone's copy.

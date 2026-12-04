@@ -41,6 +41,7 @@ export const NAV_PAGES: NavPage[] = [
   { href: "/messages",   label: "Messages",  section: "Communications" },
   { href: "/inbox",      label: "Inbox",     section: "Communications", impliedBy: "/messages" },
   { href: "/workflows",  label: "Workflows", section: "Communications" },
+  { href: "/fax",        label: "Fax",       section: "Communications" },
 
   { href: "/contacts",   label: "Contacts",  section: "People" },
   { href: "/employees",  label: "Users",     section: "People" },

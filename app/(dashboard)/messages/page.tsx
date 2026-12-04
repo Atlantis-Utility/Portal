@@ -6,8 +6,9 @@ import Select from "@/components/ui/Select";
 import {
   MessageSquare, RefreshCw, AlertCircle, BellOff,
   Send, Check, MailOpen, Mail, PanelRight, Search, Tag as TagIcon, Paperclip,
-  Inbox, Phone, UserPlus, ExternalLink, ChevronLeft, PenSquare, X, Pencil, Trash2, ListPlus,
+  Inbox, Phone, UserPlus, ExternalLink, ChevronLeft, PenSquare, X, Pencil, Trash2, ListPlus, Mic, Square,
 } from "lucide-react";
+import { useDictation } from "@/lib/use-dictation";
 import { formatPhone } from "@/lib/utils";
 import { useToast } from "@/lib/toast";
 import { useConfirm } from "@/lib/confirm";
@@ -211,6 +212,8 @@ function Thread({
   const [error, setError] = useState("");
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  // Talk instead of type: what's said lands in the box as text, to check and send.
+  const dictation = useDictation({ value: draft, onChange: setDraft, onError: (m) => toast.error(m) });
   // A picture or file waiting to go with the next reply, with a preview URL
   // for pictures.
   const [attachment, setAttachment] = useState<{ file: File; preview: string } | null>(null);
@@ -314,6 +317,7 @@ function Thread({
   async function send() {
     const text = draft.trim();
     if ((!text && !attachment) || sending || preparing) return;
+    dictation.cancel();
     setSending(true);
     const sentFile = attachment;
     try {
@@ -582,9 +586,21 @@ function Thread({
               const pasted = Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/"));
               if (pasted) { e.preventDefault(); attach(pasted); }
             }}
-            placeholder={attachment ? "Add a message (optional)…" : `Reply to ${them}…`}
+            placeholder={dictation.listening ? "Listening… say your message" : attachment ? "Add a message (optional)…" : `Reply to ${them}…`}
             className="flex-1 resize-none text-sm text-fg placeholder:text-fg-subtle bg-surface-2 border border-line rounded-lg px-3 py-2 min-h-9 max-h-32 outline-none focus:border-brand focus:bg-input transition-colors"
           />
+          {dictation.supported && (
+            <button
+              type="button"
+              onClick={dictation.toggle}
+              disabled={sending}
+              aria-pressed={dictation.listening}
+              data-tip={dictation.listening ? "Stop (what you said stays in the box)" : "Talk instead of typing"}
+              className={`btn btn-icon shrink-0 ${dictation.listening ? "btn-danger" : "btn-secondary"}`}
+            >
+              {dictation.listening ? <Square className="fill-current" /> : <Mic />}
+            </button>
+          )}
           {onSchedule && (
             <button
               onClick={() => onSchedule(draft)}

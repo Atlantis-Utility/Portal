@@ -258,6 +258,16 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
 - Which extension a person calls as lives in `phone_extensions`, admin-set
   in Edit Profile. Never on `employees.data`: any signed-in user can write
   that row, and the value decides whose SIP password the browser gets.
+- **Forwarding is refused for "No Portal" users** (2026-12-03): answer
+  rules (v2 `/users/{u}/answerrules`, v1 `answerrule/read`) and user
+  timeframes answer 401 "Issue with timeframe access" (reason only in the
+  Warning header) for every user whose `user-scope` is "No Portal" (41/41),
+  on five customers sampled, and 200 for every other role (69/69). About 100
+  customers hit it; a few with "No Portal" people read fine (Bread Basket,
+  Golden State Flowers, Lemonwood), so it isn't the role alone. Not ours to fix: ask RingLogix. The user
+  drawer opens without forwarding meanwhile. "No Portal" is just a role (no
+  portal login), so those users are still people; inbound routes are the
+  `system-` service code.
 - Still refused: `domain/read`, `reseller/read` (v1). Messages polls, though
   v2 webhooks (`/subscriptions`) exist; see Phone system above.
 

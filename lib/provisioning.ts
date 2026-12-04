@@ -224,7 +224,10 @@ export async function setupOptions(domain: string): Promise<SetupOptions> {
     ...(Array.isArray(attendants.data) ? attendants.data : []).map((a) => String((a as { user?: string }).user ?? "")),
   ]);
   const roster = users
-    .filter((u) => /^\d{3,4}$/.test(String(u.user)) && !notPeople.has(String(u.user)) && u["user-scope"] !== "No Portal" && String(u.email ?? "").includes("@"))
+    // "No Portal" is a role, not "not a person" (West Coast's staff all have
+    // it); the inbound routes 001-006 carry a system- service code instead.
+    .filter((u) => /^\d{3,4}$/.test(String(u.user)) && !notPeople.has(String(u.user)) && !String(u["service-code"] ?? "").startsWith("system-")
+      && !(u["user-scope"] === "No Portal" && /^paging\b/i.test(String(u["name-first-name"] ?? ""))) && String(u.email ?? "").includes("@"))
     .map((u) => ({ user: String(u.user), name: `${u["name-first-name"] ?? ""} ${u["name-last-name"] ?? ""}`.replace(/\s+\.?$/, "").replace(/\s+/g, " ").trim() }))
     .sort((a, b) => a.user.localeCompare(b.user, undefined, { numeric: true }));
   const taken = new Set(users.map((u) => String(u.user)));

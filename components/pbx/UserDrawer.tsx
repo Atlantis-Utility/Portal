@@ -47,7 +47,7 @@ interface Forwarding {
 }
 interface Device { device: string; registered: boolean; userAgent: string; ip: string; registeredAt: string }
 interface DeskPhone { mac: string; model: string; device: string; registered: boolean; lastFetched: string | null }
-interface Detail { user: PbxUser; forwarding: Forwarding[]; devices: Device[]; phones: DeskPhone[] }
+interface Detail { user: PbxUser; forwarding: Forwarding[]; forwardingError?: string; devices: Device[]; phones: DeskPhone[] }
 
 type Tab = "profile" | "voicemail" | "forwarding" | "devices";
 
@@ -110,7 +110,8 @@ export default function UserDrawer({
         {!d && !detail.error && <p className="py-10 text-center text-sm text-fg-subtle">Loading…</p>}
         {d && tab === "profile" && <ProfileTab key={`p${key}`} u={d.user} roles={roles} query={query} onSaved={reload} onDeleted={() => { onChanged(); onClose(); }} />}
         {d && tab === "voicemail" && <VoicemailTab key={`v${key}`} u={d.user} query={query} onSaved={reload} />}
-        {d && tab === "forwarding" && <ForwardingTab key={`f${key}`} u={d.user} rules={d.forwarding} people={people} queues={queues} query={query} onSaved={reload} />}
+        {d && tab === "forwarding" && d.forwardingError && <p className="text-[13px] rounded-lg px-3 py-2 bg-tint-amber text-ink-amber">{d.forwardingError}</p>}
+        {d && tab === "forwarding" && !d.forwardingError && <ForwardingTab key={`f${key}`} u={d.user} rules={d.forwarding} people={people} queues={queues} query={query} onSaved={reload} />}
         {d && tab === "devices" && <DevicesTab d={d} />}
       </div>
     </Drawer>

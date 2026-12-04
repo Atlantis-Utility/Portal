@@ -598,7 +598,10 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
             <button onClick={() => setVersion((v) => v + 1)} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh">
               <RefreshCw />
             </button>
-            <button onClick={() => { setResult(null); setFormError(""); setFormOpen(true); }} className="btn btn-primary">
+            <button onClick={() => { setMode("replace"); setOldMac(""); setModel(""); setResult(null); setFormError(""); setFormOpen(true); }} className="btn btn-secondary" data-tip="A new phone set up exactly like an old one">
+              <Replace /> Replace a phone
+            </button>
+            <button onClick={() => { setMode("new"); setResult(null); setFormError(""); setFormOpen(true); }} className="btn btn-primary">
               <UserPlus /> Set up a phone
             </button>
           </div>

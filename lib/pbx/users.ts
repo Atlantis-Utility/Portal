@@ -83,7 +83,10 @@ function kindOf(x: Raw, np: { queues: Set<string>; attendants: Set<string> }): U
   const u = s(x.user);
   if (np.queues.has(u)) return "queue";
   if (np.attendants.has(u)) return "attendant";
-  if (!/^\d{2,5}$/.test(u) || u === "api" || x["user-scope"] === "No Portal" || x.service_code || s(x["service-code"]).startsWith("system-")) return "system";
+  // "No Portal" is only a role (no RingLogix portal login): West Coast ACPS
+  // and Sash Door give it to every person. Routes say so by service code.
+  const paging = x["user-scope"] === "No Portal" && /^paging\b/i.test(s(x["name-first-name"]));
+  if (!/^\d{2,5}$/.test(u) || u === "api" || paging || x.service_code || s(x["service-code"]).startsWith("system-")) return "system";
   return "person";
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw, Trash2, Plus, X, Phone, Smartphone, Monitor, KeyRound, CheckCircle2 } from "lucide-react";
+import { RefreshCw, Trash2, Plus, X, Phone, Smartphone, Monitor, KeyRound, CheckCircle2, Replace } from "lucide-react";
 import Drawer from "@/components/ui/Drawer";
 import { useToast } from "@/lib/toast";
 import { formatPhone } from "@/lib/utils";
@@ -112,7 +112,7 @@ export default function UserDrawer({
         {d && tab === "voicemail" && <VoicemailTab key={`v${key}`} u={d.user} query={query} onSaved={reload} />}
         {d && tab === "forwarding" && d.forwardingError && <p className="text-[13px] rounded-lg px-3 py-2 bg-tint-amber text-ink-amber">{d.forwardingError}</p>}
         {d && tab === "forwarding" && !d.forwardingError && <ForwardingTab key={`f${key}`} u={d.user} rules={d.forwarding} people={people} queues={queues} query={query} onSaved={reload} />}
-        {d && tab === "devices" && <DevicesTab d={d} />}
+        {d && tab === "devices" && <DevicesTab d={d} query={query} />}
       </div>
     </Drawer>
   );
@@ -372,7 +372,7 @@ function RuleEditor({ u, rule, people, allPeople, queues, query, onSaved }: { u:
   );
 }
 
-function DevicesTab({ d }: { d: Detail }) {
+function DevicesTab({ d, query }: { d: Detail; query: string }) {
   const icon = (ua: string, device: string) => /snap\s*mobile|iphone|android/i.test(ua) ? Smartphone : /portal|webphone|chrome/i.test(ua) || device.endsWith("pt") || device.endsWith("wp") ? Monitor : Phone;
   return (
     <div className="space-y-5">
@@ -412,6 +412,9 @@ function DevicesTab({ d }: { d: Detail }) {
                 </span>
                 <span className="block text-xs text-fg-subtle"><span className="font-mono">{macPretty(p.mac)}</span> · line {p.device}</span>
               </span>
+              <a href={`/phone-system/phones?${query}${query ? "&" : ""}replace=${p.mac}`} className="btn btn-sm btn-secondary shrink-0" data-tip="Set a new phone up exactly like this one">
+                <Replace /> Replace
+              </a>
             </li>
           ))}
         </ul>

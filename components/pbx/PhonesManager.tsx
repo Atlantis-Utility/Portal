@@ -74,6 +74,8 @@ function readDraft(): Draft {
     const q = new URLSearchParams(window.location.search);
     if (q.get("mac")) draft.mac = q.get("mac") ?? "";
     if (q.get("serial")) draft.serial = q.get("serial") ?? "";
+    // ?replace=<mac>: from a person's Devices tab, straight to replacing it.
+    if (q.get("replace")) { draft.mode = "replace"; draft.oldMac = macDigits(q.get("replace") ?? ""); draft.mac = ""; draft.serial = ""; draft.model = ""; }
   } catch { /* not in a browser */ }
   return draft;
 }
@@ -177,7 +179,9 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
   const [removing, setRemoving] = useState<string | null>(null);
   const [buttonsFor, setButtonsFor] = useState<DeskPhone | null>(null);
   // Inside the Phone system area the form opens in a side panel.
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(() => {
+    try { return embedded && new URLSearchParams(window.location.search).has("replace"); } catch { return false; }
+  });
   const formRef = useRef<HTMLFormElement>(null);
   const macRef = useRef<HTMLInputElement>(null);
 

@@ -35,7 +35,9 @@ const nice = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString(un
 const emptyWeek = (): Week => ({ monday: [{ from: "09:00", to: "17:00" }], tuesday: [{ from: "09:00", to: "17:00" }], wednesday: [{ from: "09:00", to: "17:00" }], thursday: [{ from: "09:00", to: "17:00" }], friday: [{ from: "09:00", to: "17:00" }], saturday: [], sunday: [] });
 
 export default function PbxTimeframesPage() {
-  const { data, error, reload } = usePbxData<{ timeframes: Timeframe[] }>("/api/pbx/schedules");
+  // The API still answers under its old name, "schedules".
+  const { data: raw, error, reload } = usePbxData<{ schedules: Timeframe[] }>("/api/pbx/schedules");
+  const data = raw ? { timeframes: raw.schedules ?? [] } : null;
   const [open, setOpen] = useState<Timeframe | "new" | null>(null);
 
   return (

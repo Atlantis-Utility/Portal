@@ -10,7 +10,7 @@ import { formatPhone } from "@/lib/utils";
 
 interface Overview {
   people: number;
-  phones: { total: number; online: number; offline: Array<{ mac: string; extension: string; model: string; lastFetched: string | null }> };
+  phones: { total: number; online: number; offline: Array<{ mac: string; extension: string; name: string; model: string; serial: string; lastOnline: string | null }> };
   queues: { total: number; empty: Array<{ queue: string; name: string; waiting: number }> };
   numbers: { total: number; unrouted: Array<{ number: string; label: string }> };
   liveCalls: number;
@@ -18,6 +18,30 @@ interface Overview {
 }
 
 const macPretty = (m: string) => m.toUpperCase().match(/.{1,2}/g)?.join(":") ?? m;
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+/** One kind of problem: a heading with its count and where to fix it, then its rows. */
+function IssueGroup({ icon: Icon, title, count, link, linkLabel, children }: {
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  count: number;
+  link: string;
+  linkLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="border-b border-line last:border-b-0">
+      <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-2.5">
+        <span className="w-7 h-7 rounded-lg flex items-center justify-center bg-tint-amber text-ink-amber shrink-0"><Icon className="w-3.5 h-3.5" /></span>
+        <h4 className="text-[13px] font-semibold text-fg">{title}</h4>
+        <span className="badge badge-amber">{count}</span>
+        <Link href={link} className="ml-auto text-[13px] text-brand hover:underline">{linkLabel}</Link>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 export default function PhoneSystemOverview() {
@@ -44,7 +68,7 @@ export default function PhoneSystemOverview() {
         <StatCard label="Needs a look" value={issues} icon={AlertTriangle} tone={issues ? "bg-tint-amber text-ink-amber" : "bg-tint-slate text-ink-slate"} loading={!data} alert={issues > 0} />
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-2 items-start">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start">
         <section className="card overflow-hidden">
           <div className="px-4 py-3.5 border-b border-line"><h3 className="section-title">Needs a look</h3></div>
           {!data ? (
@@ -52,36 +76,58 @@ export default function PhoneSystemOverview() {
           ) : issues === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-fg-muted flex items-center justify-center gap-2"><CheckCircle2 className="w-4 h-4 text-ink-green" /> All phones online, every queue staffed, every number routed.</p>
           ) : (
-            <ul className="divide-y divide-line">
-              {data.phones.offline.map((p) => (
-                <li key={p.mac} className="flex items-center gap-3 px-4 py-3">
-                  <span className="w-8 h-8 rounded-lg flex items-center justify-center bg-tint-amber text-ink-amber shrink-0"><Phone className="w-4 h-4" /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-fg">Phone offline · {p.extension}</span>
-                    <span className="block text-xs text-fg-subtle">{p.model} · <span className="font-mono">{macPretty(p.mac)}</span>{p.lastFetched ? ` · last seen ${when(p.lastFetched)}` : " · never connected"}</span>
-                  </span>
-                  <Link href={href("/phone-system/phones")} className="btn btn-sm btn-ghost">Phones</Link>
-                </li>
-              ))}
-              {data.queues.empty.map((q) => (
-                <li key={q.queue} className="flex items-center gap-3 px-4 py-3">
-                  <span className="w-8 h-8 rounded-lg flex items-center justify-center bg-tint-amber text-ink-amber shrink-0"><ListOrdered className="w-4 h-4" /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-fg">Nobody logged in · {q.queue}{q.name ? ` ${q.name}` : ""}</span>
-                    <span className="block text-xs text-fg-subtle">{q.waiting ? `${q.waiting} waiting now` : "Calls to this queue won't be answered by an agent"}</span>
-                  </span>
-                </li>
-              ))}
-              {data.numbers.unrouted.map((n) => (
-                <li key={n.number} className="flex items-center gap-3 px-4 py-3">
-                  <span className="w-8 h-8 rounded-lg flex items-center justify-center bg-tint-amber text-ink-amber shrink-0"><Hash className="w-4 h-4" /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-fg">Number goes nowhere · {formatPhone(n.number)}</span>
-                    <span className="block text-xs text-fg-subtle">{n.label || "Switched off or not routed"}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div>
+              {data.phones.offline.length > 0 && (
+                <IssueGroup icon={Phone} title="Desk phones offline" count={data.phones.offline.length} link={href("/phone-system/phones")} linkLabel="Phones">
+                  <div className="hidden sm:grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_9.5rem_7rem] gap-3 px-4 pb-1.5 text-[11px] font-medium uppercase tracking-wide text-fg-subtle">
+                    <span>Extension</span><span>Model</span><span>MAC address</span><span className="text-right">Last online</span>
+                  </div>
+                  <ul className="divide-y divide-line border-t border-line">
+                    {data.phones.offline.map((p) => (
+                      <li key={p.mac} className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_9.5rem_7rem] items-center gap-x-3 gap-y-0.5 px-4 py-2.5">
+                        <span className="min-w-0 flex items-center gap-2">
+                          <span className="text-sm font-semibold text-fg tabular-nums">{p.extension}</span>
+                          <span className="text-sm text-fg-muted truncate">{p.name || "No name"}</span>
+                        </span>
+                        <span className="text-[13px] text-fg-muted truncate order-3 sm:order-0 col-span-2 sm:col-span-1">
+                          {p.model.replace(/^Yealink\s+/, "Yealink ")}{p.serial ? <span className="text-fg-subtle"> · S/N {p.serial}</span> : null}
+                        </span>
+                        <span className="font-mono text-[12.5px] text-fg-muted order-4 sm:order-0 col-span-2 sm:col-span-1">{macPretty(p.mac)}</span>
+                        <span className="text-[13px] text-right tabular-nums order-2 sm:order-0">
+                          {p.lastOnline ? <span className="text-fg-muted">{day(p.lastOnline)}</span> : <span className="badge badge-neutral">Never</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </IssueGroup>
+              )}
+              {data.queues.empty.length > 0 && (
+                <IssueGroup icon={ListOrdered} title="Queues with nobody logged in" count={data.queues.empty.length} link={href("/phone-system/queues")} linkLabel="Queues">
+                  <ul className="divide-y divide-line border-t border-line">
+                    {data.queues.empty.map((q) => (
+                      <li key={q.queue} className="flex items-center gap-3 px-4 py-2.5">
+                        <span className="text-sm font-semibold text-fg tabular-nums">{q.queue}</span>
+                        <span className="text-sm text-fg-muted truncate flex-1 min-w-0">{q.name || "No name"}</span>
+                        {q.waiting > 0 ? <span className="badge badge-rose">{q.waiting} waiting</span> : <span className="text-[13px] text-fg-subtle">No agents</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </IssueGroup>
+              )}
+              {data.numbers.unrouted.length > 0 && (
+                <IssueGroup icon={Hash} title="Numbers that go nowhere" count={data.numbers.unrouted.length} link={href("/phone-system/numbers")} linkLabel="Numbers">
+                  <ul className="divide-y divide-line border-t border-line">
+                    {data.numbers.unrouted.map((n) => (
+                      <li key={n.number} className="flex items-center gap-3 px-4 py-2.5">
+                        <span className="text-sm font-semibold text-fg tabular-nums">{formatPhone(n.number)}</span>
+                        <span className="text-sm text-fg-muted truncate flex-1 min-w-0">{n.label || "No label"}</span>
+                        <span className="text-[13px] text-fg-subtle">Off or not routed</span>
+                      </li>
+                    ))}
+                  </ul>
+                </IssueGroup>
+              )}
+            </div>
           )}
         </section>
 

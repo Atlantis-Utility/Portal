@@ -52,6 +52,8 @@ export interface DeskPhone {
   /** When the phone last pulled its config; null if it never has. */
   lastFetched: string | null;
   registered: boolean;
+  /** When its line 1 last signed in (by any phone on that line); null if never. */
+  lastOnline: string | null;
   createdAt: string | null;
   /** Set up from the portal (so the portal may remove it). */
   byPortal: boolean;
@@ -102,6 +104,7 @@ function toPhone(x: Record<string, unknown>): DeskPhone {
   const device = /^sip:([^@]+)@/.exec(uri)?.[1] ?? "";
   const note = readNote(String(x.notes ?? ""));
   const fetched = String(x["device-provisioning-last-retrieved-datetime"] ?? "");
+  const signedIn = String(x["device-sip-registration-datetime"] ?? "");
   return {
     mac: String(x["device-provisioning-mac-address"] ?? ""),
     model: String(x["device-models-brand-and-model"] ?? ""),
@@ -109,6 +112,7 @@ function toPhone(x: Record<string, unknown>): DeskPhone {
     extension: String(x.user ?? "") || device.replace(/\D+$/, ""),
     lastFetched: fetched && !fetched.startsWith("0000") ? fetched : null,
     registered: x["device-sip-registration-state"] === "registered",
+    lastOnline: signedIn && !signedIn.startsWith("0000") ? signedIn : null,
     createdAt: String(x["created-datetime"] ?? "") || null,
     byPortal: note.byPortal,
     serial: note.serial,

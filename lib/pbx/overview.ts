@@ -12,7 +12,7 @@ import { readList } from "./write";
 
 export interface Overview {
   people: number;
-  phones: { total: number; online: number; offline: Array<{ mac: string; extension: string; model: string; lastFetched: string | null }> };
+  phones: { total: number; online: number; offline: Array<{ mac: string; extension: string; name: string; model: string; serial: string; lastOnline: string | null }> };
   queues: { total: number; empty: Array<{ queue: string; name: string; waiting: number }> };
   numbers: { total: number; unrouted: Array<{ number: string; label: string }> };
   liveCalls: number;
@@ -30,6 +30,7 @@ export async function overview(accountId: string, domain: string): Promise<Overv
     loadLiveCalls(domain).catch(() => []),
     listChanges(accountId, 6).catch(() => ({ changes: [], missing: true })),
   ]);
+  const names = new Map(users.map((u) => [u.user, u.name]));
   // Park spots are queues too, and nobody logs in to them.
   const realQueues = queues.filter((q) => !/^park/i.test(String(q.description ?? "")) && !/^7[1-4]\d$/.test(String(q.callqueue ?? "")));
   return {
@@ -37,7 +38,10 @@ export async function overview(accountId: string, domain: string): Promise<Overv
     phones: {
       total: phones.length,
       online: phones.filter((p) => p.registered).length,
-      offline: phones.filter((p) => !p.registered && !p.replacedBy).map((p) => ({ mac: p.mac, extension: p.extension, model: p.model, lastFetched: p.lastFetched })),
+      offline: phones
+        .filter((p) => !p.registered && !p.replacedBy)
+        .map((p) => ({ mac: p.mac, extension: p.extension, name: names.get(p.extension) ?? "", model: p.model, serial: p.serial, lastOnline: p.lastOnline }))
+        .sort((a, b) => a.extension.localeCompare(b.extension, undefined, { numeric: true })),
     },
     queues: {
       total: realQueues.length,

@@ -237,12 +237,12 @@ function toCall(r: RawCall): CallRecord | null {
  * The last `days` of calls. The window runs whole days in UTC so the cache
  * key (and RingLogix's answer) holds still between polls.
  */
-export async function loadCalls(domain: string, days = 7): Promise<CallRecord[]> {
+export async function loadCalls(domain: string, days = 7, limit = 500): Promise<CallRecord[]> {
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
   const start = utc(today.getTime() - (days - 1) * 86_400_000);
   const end = utc(today.getTime() + 86_400_000 - 1000);
-  const rows = ((await withRetry(() => getCallHistory(domain, start, end))) ?? []) as RawCall[];
+  const rows = ((await withRetry(() => getCallHistory(domain, start, end, limit))) ?? []) as RawCall[];
   return rows.map(toCall).filter((c): c is CallRecord => Boolean(c)).sort((a, b) => b.at - a.at);
 }
 

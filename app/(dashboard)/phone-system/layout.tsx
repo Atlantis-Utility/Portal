@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutGrid, Users, Phone, ScrollText, Hash, CalendarClock, Network, ListOrdered, ParkingSquare,
-  Music, MessageSquareText, Settings2,
+  Music, MessageSquareText, Settings2, History,
 } from "lucide-react";
 import Select from "@/components/ui/Select";
 import { useAuth } from "@/lib/auth-context";
@@ -17,7 +17,13 @@ import { PbxProvider, usePbx } from "@/components/pbx/PbxProvider";
  */
 
 const GROUPS: Array<{ label: string; items: Array<{ href: string; label: string; icon: React.ElementType }> }> = [
-  { label: "", items: [{ href: "/phone-system", label: "Overview", icon: LayoutGrid }] },
+  {
+    label: "",
+    items: [
+      { href: "/phone-system", label: "Overview", icon: LayoutGrid },
+      { href: "/phone-system/calls", label: "Call history", icon: History },
+    ],
+  },
   {
     label: "People & devices",
     items: [
@@ -38,7 +44,7 @@ const GROUPS: Array<{ label: string; items: Array<{ href: string; label: string;
   {
     label: "Media & texting",
     items: [
-      { href: "/phone-system/audio", label: "Recordings", icon: Music },
+      { href: "/phone-system/audio", label: "Hold music & greetings", icon: Music },
       { href: "/phone-system/texting", label: "Texting", icon: MessageSquareText },
     ],
   },
@@ -81,14 +87,13 @@ function Shell({ children }: { children: React.ReactNode }) {
               </span>
             )}
           </div>
-          <p className="text-sm text-fg-muted mt-1">Manage a customer&apos;s RingLogix setup. Changes apply straight away and are kept in the change log.</p>
         </div>
         <Select
           className="w-full sm:w-80"
           searchable
           value={accountId}
           onChange={setAccount}
-          options={accounts.map((a) => ({ value: a.id, label: a.isHome ? `${a.name} (us)` : a.name }))}
+          options={accounts.map((a) => ({ value: a.id, label: a.name }))}
           placeholder="Loading customers…"
           disabled={!accounts.length}
         />

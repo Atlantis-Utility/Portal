@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Phone, RefreshCw, CheckCircle2, Clock, Trash2, Wifi, UserPlus, Voicemail, PhoneCall, Check, X, Replace, Archive, LayoutGrid, ArrowLeftRight } from "lucide-react";
+import { Phone, RefreshCw, CheckCircle2, Clock, Trash2, Wifi, UserPlus, Voicemail, PhoneCall, Check, X, Replace, Archive, LayoutGrid, ArrowLeftRight, Plus } from "lucide-react";
 import ButtonEditor from "@/components/pbx/ButtonEditor";
 import Header from "@/components/layout/Header";
 import StatCard from "@/components/ui/StatCard";
@@ -29,6 +29,7 @@ interface DeskPhone {
   extension: string;
   lastFetched: string | null;
   registered: boolean;
+  lastOnline: string | null;
   createdAt: string | null;
   byPortal: boolean;
   serial: string;
@@ -632,55 +633,80 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
       {!phones && !error && <p className="px-4 py-10 text-center text-sm text-fg-subtle">Loading…</p>}
       <ul className="divide-y divide-line">
         {(phones ?? []).map((p) => (
-          <li key={p.mac} className="flex items-center gap-3 px-4 py-3 flex-wrap sm:flex-nowrap hover:bg-surface-2 transition-colors">
-            <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-tint-green text-ink-green"><Phone className="w-4 h-4" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-semibold text-fg">{p.extension}{names.get(p.extension) ? ` · ${names.get(p.extension)}` : ""}</span>
-                {p.registered ? <span className="badge badge-green">Online</span>
-                  : p.lastFetched ? <span className="badge badge-neutral">Offline</span>
-                  : <span className="badge badge-amber">Waiting for the phone</span>}
-                {!p.byPortal && <span className="badge badge-neutral">Set up in RingLogix</span>}
-                {p.replacedBy && <span className="badge badge-amber">Replaced by {macPretty(p.replacedBy)}</span>}
-                {p.replaces && <span className="badge badge-blue">Replaces {macPretty(p.replaces)}</span>}
+          <li key={p.mac} className="px-4 py-3.5 hover:bg-surface-2/60 transition-colors">
+            <div className="flex items-start gap-3">
+              <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${p.registered ? "bg-tint-green text-ink-green" : p.lastFetched || p.lastOnline ? "bg-surface-2 text-fg-subtle" : "bg-tint-amber text-ink-amber"}`}>
+                <Phone className="w-4 h-4" />
               </span>
-              <span className="block text-xs text-fg-subtle tabular-nums">
-                {p.model} · <span className="font-mono">{macPretty(p.mac)}</span>{p.serial ? ` · S/N ${p.serial}` : ""} · {p.lines.length > 1 ? `lines ${p.lines.join(", ")}` : `line ${p.device}`}
-                {p.parks.length > 0 && ` · park ${p.parks.join(", ")}`}
-                {p.keys.length > 0 && ` · buttons ${p.keys.join(", ")}`}
-              </span>
-              <span className="block text-xs text-fg-subtle">
-                {p.lastFetched ? `Fetched its configuration ${ago(p.lastFetched)}` : "Hasn't fetched its configuration yet. Factory-reset it and plug it in."}
-              </span>
-            </span>
-            {!p.replacedBy && (
-              <span className="flex items-center gap-1 shrink-0">
-                <button onClick={() => setButtonsFor(p)} className="btn btn-sm btn-secondary" data-tip="Change this phone's buttons">
-                  <LayoutGrid /> Buttons
-                </button>
-                <button onClick={() => startFrom(p, "replace")} className="btn btn-sm btn-secondary" data-tip="Set a new phone up exactly like this one">
-                  <Replace /> Replace
-                </button>
-                {SPARE_NAME.test(names.get(p.extension) ?? "") && (
-                  <button onClick={() => startFrom(p, "use")} className="btn btn-sm btn-secondary" data-tip="Give this spare phone to another extension, set up exactly like that extension's phone">
-                    <ArrowLeftRight /> Use elsewhere
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-semibold text-fg tabular-nums">{p.extension}</span>
+                  <span className="text-sm text-fg truncate">{names.get(p.extension) || "No name"}</span>
+                  {p.registered ? <span className="badge badge-green">Online</span>
+                    : p.lastFetched || p.lastOnline ? <span className="badge badge-neutral">Offline</span>
+                    : <span className="badge badge-amber">Waiting for the phone</span>}
+                  {p.replacedBy && <span className="badge badge-amber">Replaced by {macPretty(p.replacedBy)}</span>}
+                  {p.replaces && <span className="badge badge-blue">Replaces {macPretty(p.replaces)}</span>}
+                </div>
+                <div className="text-[13px] text-fg-muted flex items-center gap-x-2 gap-y-0.5 flex-wrap">
+                  <span>{p.model}</span>
+                  <span className="text-fg-subtle">·</span>
+                  <span className="font-mono text-[12.5px]">{macPretty(p.mac)}</span>
+                  {p.serial && <><span className="text-fg-subtle">·</span><span>S/N {p.serial}</span></>}
+                  <span className="text-fg-subtle">·</span>
+                  <span className="text-fg-subtle">{p.byPortal ? "Set up in the portal" : "Set up in RingLogix"}</span>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  <span className="badge badge-neutral" data-tip={p.lines.length > 1 ? `Lines ${p.lines.join(", ")}` : undefined}>
+                    {p.lines.length > 1 ? `${p.lines.length} lines` : `Line ${p.device || p.extension}`}
+                  </span>
+                  {p.parks.length > 0 && (
+                    <span className="badge badge-neutral" data-tip={`Park ${p.parks.join(", ")}`}>
+                      {p.parks.length} park {p.parks.length === 1 ? "key" : "keys"}
+                    </span>
+                  )}
+                  {p.keys.length > 0 && (
+                    <span className="badge badge-neutral" data-tip={p.keys.map((k) => `${k}${names.get(k) ? ` ${names.get(k)}` : ""}`).join(", ")}>
+                      {p.keys.length} colleague {p.keys.length === 1 ? "key" : "keys"}
+                    </span>
+                  )}
+                  <span className="text-xs text-fg-subtle ml-1">
+                    {p.registered ? "" : p.lastOnline ? `Last online ${ago(p.lastOnline)}` : ""}
+                    {!p.registered && p.lastOnline && p.lastFetched ? " · " : ""}
+                    {p.lastFetched ? `Setup fetched ${ago(p.lastFetched)}` : !p.lastOnline && !p.registered ? "Not connected yet: factory-reset it and plug it in" : ""}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {!p.replacedBy ? (
+                  <>
+                    <button onClick={() => setButtonsFor(p)} className="btn btn-sm btn-secondary" data-tip="Change this phone's buttons">
+                      <LayoutGrid /> <span className="hidden md:inline">Buttons</span>
+                    </button>
+                    <button onClick={() => startFrom(p, "replace")} className="btn btn-sm btn-secondary" data-tip="Set a new phone up exactly like this one">
+                      <Replace /> <span className="hidden md:inline">Replace</span>
+                    </button>
+                    {SPARE_NAME.test(names.get(p.extension) ?? "") && (
+                      <button onClick={() => startFrom(p, "use")} className="btn btn-sm btn-secondary" data-tip="Give this spare phone to another extension, set up exactly like that extension's phone">
+                        <ArrowLeftRight /> <span className="hidden md:inline">Use elsewhere</span>
+                      </button>
+                    )}
+                    <button onClick={() => startFrom(p, "existing")} className="btn btn-sm btn-ghost btn-icon" aria-label="Add another phone" data-tip={`Another phone on extension ${p.extension}`}>
+                      <Plus />
+                    </button>
+                    {p.byPortal && (
+                      <button onClick={() => remove(p)} disabled={removing === p.mac} className="btn btn-sm btn-danger-ghost btn-icon" aria-label="Remove" data-tip="Stop configuring this phone">
+                        {removing === p.mac ? <RefreshCw className="animate-spin" /> : <Trash2 />}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <button onClick={() => remove(p, true)} disabled={removing === p.mac} className="btn btn-sm btn-secondary" data-tip="Stop configuring the old phone; its lines stay with the new one">
+                    {removing === p.mac ? <RefreshCw className="animate-spin" /> : <Archive />} Retire
                   </button>
                 )}
-                <button onClick={() => startFrom(p, "existing")} className="btn btn-sm btn-ghost" data-tip={`Another phone on extension ${p.extension}`}>
-                  <Phone /> Add
-                </button>
-              </span>
-            )}
-            {p.replacedBy && (
-              <button onClick={() => remove(p, true)} disabled={removing === p.mac} className="btn btn-sm btn-secondary shrink-0" data-tip="Stop configuring the old phone; its lines stay with the new one">
-                {removing === p.mac ? <RefreshCw className="animate-spin" /> : <Archive />} Retire
-              </button>
-            )}
-            {p.byPortal && !p.replacedBy && (
-              <button onClick={() => remove(p)} disabled={removing === p.mac} className="btn btn-sm btn-danger-ghost shrink-0" data-tip="Stop configuring this phone">
-                {removing === p.mac ? <RefreshCw className="animate-spin" /> : <Trash2 />} Remove
-              </button>
-            )}
+              </div>
+            </div>
           </li>
         ))}
       </ul>

@@ -80,6 +80,9 @@ function readDraft(): Draft {
   return draft;
 }
 
+/** An extension name that says nobody's at that desk ("Open Desk 3", "Spare"). */
+const SPARE_NAME = /\b(open|spare|vacant|unassigned|available|unused|extra|empty|temp)\b/i;
+
 const macPretty = (m: string) => m.toUpperCase().match(/.{1,2}/g)?.join(":") ?? m;
 const macDigits = (s: string) => s.toLowerCase().replace(/[^0-9a-f]/g, "");
 const randomPin = () => String(Math.floor(1000 + Math.random() * 9000));
@@ -223,7 +226,12 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
   const cidNumber = callerIdNumber || data?.defaults.callerIdNumber || "";
   const cidName = callerIdName || data?.defaults.callerIdName || "";
   const tz = timeZone || data?.defaults.timeZone || "US/Pacific";
+  const digitsNow = macDigits(mac);
+  // The "new" phone is one already set up on this system, on another extension.
+  const inUse = mode === "replace" && digitsNow.length === 12 && digitsNow !== oldMac ? current?.phones.find((p) => p.mac === digitsNow) ?? null : null;
   const chosenModel = model
+    // A phone moved over is the model it already is, not the old phone's.
+    || (inUse ? inUse.model.replace(/^Yealink\s+/, "") : "")
     || (mode === "replace" && oldPhone ? oldPhone.model.replace(/^Yealink\s+/, "") : "")
     || (data?.models.includes("SIP-T54W") ? "SIP-T54W" : data?.models[0] ?? "");
   const digits = macDigits(mac);
@@ -240,8 +248,6 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
   else if (mode === "replace" && !oldPhone) missing.push("the phone being replaced");
   if (phoneOn && digits.length !== 12) missing.push("MAC address");
   if (mode === "replace" && oldPhone && digits === oldPhone.mac) missing.push("the new phone's MAC (that's the old one's)");
-  // The "new" phone is one already set up on this system, on another extension.
-  const inUse = mode === "replace" && digits.length === 12 && digits !== oldMac ? current?.phones.find((p) => p.mac === digits) ?? null : null;
   if (inUse && !takeOver) missing.push(`a tick to move the phone off ${inUse.extension}`);
   if (mode !== "replace" && digits.length === 12 && current?.phones.some((p) => p.mac === digits)) missing.push("a MAC that isn't set up already");
 
@@ -252,8 +258,42 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
   const parkSpots = data?.parks ?? [];
   const parkCount = parkSpots.filter((p) => !noParks.includes(p.spot)).length;
 
+  // Phones already here that could become the new one: likely-unused first
+  // (a placeholder extension name), then offline ones, then the rest.
+  const spareRank = (p: DeskPhone) => SPARE_NAME.test(names.get(p.extension) ?? "") ? 0 : !p.registered ? 1 : 2;
+  const spares = mode === "replace"
+    ? (current?.phones ?? []).filter((p) => p.mac !== oldMac && !p.replacedBy).sort((a, b) => spareRank(a) - spareRank(b) || a.extension.localeCompare(b.extension, undefined, { numeric: true }))
+    : [];
+
+  /** What a replacement is about to do, one step a line, for the confirmation. */
+  function replacePlan(): string {
+    if (!oldPhone) return "";
+    const who = `${oldPhone.extension}${names.get(oldPhone.extension) ? ` · ${names.get(oldPhone.extension)}` : ""}`;
+    const setup = [
+      `${oldPhone.lines.length === 1 ? "line" : "lines"} ${oldPhone.lines.join(", ")}`,
+      oldPhone.parks.length ? `park ${oldPhone.parks.join(", ")}` : "",
+      oldPhone.keys.length ? `${oldPhone.keys.length} colleague button${oldPhone.keys.length === 1 ? "" : "s"}` : "",
+    ].filter(Boolean).join(", ");
+    return [
+      inUse ? `• ${macPretty(digits)} comes off extension ${inUse.extension}${names.get(inUse.extension) ? ` · ${names.get(inUse.extension)}` : ""}. That extension stays as it is, just without this phone.` : null,
+      `• ${macPretty(digits)} (Yealink ${chosenModel}) is set up exactly like ${who}'s phone: ${setup}, and all its other settings.`,
+      retireOld
+        ? `• The old phone ${macPretty(oldPhone.mac)} is retired: RingLogix stops configuring it.`
+        : `• The old phone ${macPretty(oldPhone.mac)} keeps working until you retire it.`,
+      inUse ? "• Then restart the phone so it picks up its new setup." : "• Then factory-reset the new phone and plug it in.",
+      "",
+      "Every step is in the Change log and can be undone.",
+    ].filter((x) => x !== null).join("\n");
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (mode === "replace" && oldPhone && !(await confirm({
+      title: `Replace ${oldPhone.extension}'s phone?`,
+      description: replacePlan(),
+      confirmLabel: "Replace phone",
+      variant: "warning",
+    }))) return;
     setSaving(true);
     setFormError("");
     // A blank PIN gets a random one, shown once on the confirmation.
@@ -462,6 +502,22 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
           {mode === "new" && <Row title="Ship a desk phone" hint="Leave off for someone who only uses the app."><Switch on={withPhone} onChange={setWithPhone} label="Desk phone" /></Row>}
           {phoneOn && (
             <>
+              {mode === "replace" && spares.length > 0 && (
+                <label className="block">
+                  <span className="field-label">Use a phone that&apos;s already here <span className="font-normal text-fg-subtle">(optional)</span></span>
+                  <Select
+                    searchable
+                    value={inUse?.mac ?? ""}
+                    onChange={(v) => { const p = spares.find((x) => x.mac === v); if (p) { setMac(macPretty(p.mac)); setModel(""); setTakeOver(true); } }}
+                    placeholder={`${spares.filter((p) => spareRank(p) === 0).length || "No"} look${spares.filter((p) => spareRank(p) === 0).length === 1 ? "s" : ""} unused · or type a new phone's MAC below`}
+                    options={spares.map((p) => ({
+                      value: p.mac,
+                      label: `${spareRank(p) === 0 ? "Looks unused" : p.registered ? "In use" : "Offline"} · ${p.extension}${names.get(p.extension) ? ` · ${names.get(p.extension)}` : ""} · ${p.model.replace(/^Yealink\s+/, "")} · ${macPretty(p.mac)}`,
+                    }))}
+                  />
+                  <span className="field-hint">A spare phone on an open desk, say. It comes off its extension and takes over this one&apos;s setup.</span>
+                </label>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="field-label">MAC address</span>

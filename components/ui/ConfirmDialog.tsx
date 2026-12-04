@@ -49,7 +49,7 @@ export default function ConfirmDialog({
         </div>
 
         <h2 className="text-[15px] font-semibold text-fg mb-1">{title}</h2>
-        <p className="text-sm text-fg-muted leading-relaxed mb-5">{description}</p>
+        <p className="text-sm text-fg-muted leading-relaxed mb-5 whitespace-pre-line">{description}</p>
 
         <div className="flex justify-end gap-2">
           <button

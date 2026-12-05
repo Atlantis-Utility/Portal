@@ -284,8 +284,10 @@ function Compose({ numbers, onClose, onSent }: { numbers: Array<{ number: string
   const ready = validTo.length > 0 && !badTo && (files.length > 0 || cover) && total <= MAX_BYTES && !busy;
 
   const add = (list: FileList | null) => {
-    if (!list) return;
-    setFiles((prev) => [...prev, ...Array.from(list)].slice(0, 10));
+    // Copy now: a FileList is live, and the input is cleared right after.
+    const picked = list ? Array.from(list) : [];
+    if (!picked.length) return;
+    setFiles((prev) => [...prev, ...picked].slice(0, 10));
   };
 
   const send = async () => {
@@ -385,7 +387,7 @@ function Compose({ numbers, onClose, onSent }: { numbers: Array<{ number: string
               <span className="block text-sm font-medium text-fg">Cover page</span>
               <span className="block text-xs text-fg-subtle">A first page with who it&apos;s for, a subject and a note</span>
             </span>
-            <input type="checkbox" className="w-4 h-4 accent-[var(--color-brand)]" checked={cover} onChange={(e) => setCover(e.target.checked)} />
+            <input type="checkbox" className="w-4 h-4 accent-(--color-brand)" checked={cover} onChange={(e) => setCover(e.target.checked)} />
           </label>
           {cover && (
             <div className="px-4 pb-4 space-y-3 border-t border-line pt-3">

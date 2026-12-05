@@ -1,4 +1,5 @@
-import { defaultPageOptions, hasPageOption } from "./page-options";
+import { hasPageOption } from "./page-options";
+import { pageAccessOf } from "./api-auth";
 import { currentCaller } from "./tenancy";
 
 /**
@@ -25,7 +26,7 @@ import { currentCaller } from "./tenancy";
 export async function callerHasPageOption(key: string): Promise<boolean> {
   try {
     const c = await currentCaller();
-    return hasPageOption(key, { pageOptions: c.record.pageOptions ?? defaultPageOptions(c.isAdmin) });
+    return hasPageOption(key, { pageOptions: pageAccessOf(c).options });
   } catch (err) {
     console.warn("[page-options] couldn't resolve", key, err);
     return false;

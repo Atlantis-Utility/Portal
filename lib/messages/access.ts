@@ -2,6 +2,7 @@ import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { requirePageAccess, ApiAuthError } from "@/lib/api-auth";
 import { hasPageAccess } from "@/lib/nav-pages";
+import { accountById } from "@/lib/tenancy";
 
 /**
  * Who may see a conversation (supabase/migration-conversation-access.sql).
@@ -103,12 +104,16 @@ export async function setRule(accountId: string, sessionId: string, rule: Access
 
 /** People on the account who could be given a conversation: everyone who holds Messages. */
 export async function messagesUsers(accountId: string): Promise<Array<{ email: string; name: string; isAdmin: boolean }>> {
-  const { data } = await db().from("employees").select("name, email, data").eq("account_id", accountId);
+  const [{ data }, account] = await Promise.all([
+    db().from("employees").select("name, email, data").eq("account_id", accountId),
+    accountById(accountId),
+  ]);
   return ((data ?? []) as Array<{ name: string; email: string; data: { accessRole?: string; access?: string[] } }>)
     .filter((e) => e.email)
     .map((e) => {
       const isAdmin = e.data?.accessRole === "Administrator";
-      const access = e.data?.access ?? (isAdmin ? undefined : []);
+      // Atlantis's own administrators hold every page (lib/api-auth.ts pageAccessOf).
+      const access = isAdmin && account?.isHome ? undefined : e.data?.access ?? (isAdmin ? undefined : []);
       return { email: e.email.toLowerCase(), name: e.name, isAdmin, holds: hasPageAccess("/messages", access) };
     })
     .filter((e) => e.holds)

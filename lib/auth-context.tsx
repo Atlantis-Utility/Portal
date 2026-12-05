@@ -299,7 +299,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const unrestricted = employeeExtra?.accessRole === "Administrator";
 
       setAuthError(null);
-      setAuthUser((prev) => saveSnapshot({
+      setAuthUser((prev) => {
+      // An Administrator on Atlantis's own team holds every page and option
+      // whatever their saved list says; customers' administrators go by it.
+      const staffAdmin = unrestricted && (me ? Boolean(me.isStaffAdmin) : Boolean(prev?.isStaffAdmin));
+      return saveSnapshot({
         user,
         // A refresh whose /api/me call failed keeps what the session already knew.
         account:            me ? (me.account ?? null) : (prev?.account ?? null),
@@ -324,8 +328,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // would otherwise land on a shell with nothing in it, including the
         // Employees page they'd need to grant themselves anything. Anyone
         // non-admin still defaults to [], i.e. nothing until granted.
-        access:             employeeExtra?.access ?? (unrestricted ? undefined : []),
-        pageOptions:        employeeExtra?.pageOptions ?? defaultPageOptions(unrestricted),
+        access:             staffAdmin ? undefined : employeeExtra?.access ?? (unrestricted ? undefined : []),
+        pageOptions:        staffAdmin ? defaultPageOptions(true) : employeeExtra?.pageOptions ?? defaultPageOptions(unrestricted),
         // Same shape as `access`: a list means those panels, undefined
         // means all of them. Someone with an employee record and no list
         // yet gets the default rather than everything, since the panels
@@ -339,7 +343,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         dashboardWidgets:   unrestricted
           ? adminDashboardWidgets(employeeExtra?.dashboard)
           : (employeeExtra?.dashboard ?? defaultDashboardWidgets(employeeExtra?.access)),
-      }));
+      });
+      });
       setLoading(false);
     }
 
@@ -432,12 +437,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               // Same rule as the initial load above: the grant list wins for
               // everyone, and only its absence means unrestricted.
               access:
-                row.data?.access ?? (row.data?.accessRole === "Administrator" ? undefined : []),
+                prev.isStaffAdmin && row.data?.accessRole === "Administrator" ? undefined
+                  : row.data?.access ?? (row.data?.accessRole === "Administrator" ? undefined : []),
               // Revoking billing has to take effect while they're looking
               // at it, like every other grant on this row.
               pageOptions:
-                row.data?.pageOptions ??
-                defaultPageOptions(row.data?.accessRole === "Administrator"),
+                prev.isStaffAdmin && row.data?.accessRole === "Administrator" ? defaultPageOptions(true)
+                  : row.data?.pageOptions ?? defaultPageOptions(row.data?.accessRole === "Administrator"),
               dashboardWidgets:
                 row.data?.accessRole === "Administrator"
                   ? adminDashboardWidgets(row.data?.dashboard)

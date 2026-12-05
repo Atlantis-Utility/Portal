@@ -58,6 +58,19 @@ function actorOf(c: Caller): EmployeeActor {
   };
 }
 
+/**
+ * An Administrator on Atlantis's own team holds every page and every page
+ * option, whatever their saved list says (a new page needs no ticking for
+ * them). Customers' administrators go by their lists.
+ */
+export function pageAccessOf(c: Caller): { access: string[] | undefined; options: string[] } {
+  if (c.isAdmin && c.home.isHome) return { access: undefined, options: defaultPageOptions(true) };
+  return {
+    access: c.record.access ?? (c.isAdmin ? undefined : []),
+    options: c.record.pageOptions ?? defaultPageOptions(c.isAdmin),
+  };
+}
+
 /** Signed in and on some account's team list. */
 export async function requireEmployee(): Promise<EmployeeActor> {
   return actorOf(await currentCaller());
@@ -86,7 +99,7 @@ export async function requirePageAccess(href: string): Promise<EmployeeActor> {
   if (STAFF_ONLY_PAGES.some((p) => href === p || href.startsWith(`${p}/`)) && !(c.home.isHome && c.account.isHome)) {
     throw new ApiAuthError("You don't have access to this page.", 403);
   }
-  const access = c.record.access ?? (c.isAdmin ? undefined : []);
+  const { access } = pageAccessOf(c);
   if (!hasPageAccess(href, access)) throw new ApiAuthError("You don't have access to this page.", 403);
   return actorOf(c);
 }
@@ -101,8 +114,7 @@ export async function requirePageOption(key: string): Promise<EmployeeActor> {
   const c = await currentCaller();
   const option = PAGE_OPTIONS.find((o) => o.key === key);
   if (!option) throw new ApiAuthError("Unknown permission", 500);
-  const access = c.record.access ?? (c.isAdmin ? undefined : []);
-  const options = c.record.pageOptions ?? defaultPageOptions(c.isAdmin);
+  const { access, options } = pageAccessOf(c);
   if (!hasPageAccess(option.page, access) || !options.includes(key)) {
     throw new ApiAuthError(`You need the "${option.label}" permission for this.`, 403);
   }

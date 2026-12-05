@@ -255,6 +255,9 @@ export async function sendFax(actor: { accountId: string; email: string; name: s
     fromNumber: Number(from),
     includeCoversheet: input.cover,
     uuid,
+    // HumbleFax's defaults don't apply here: without these it refuses the fax.
+    pageSize: "Letter",
+    resolution: "Fine",
   };
   if (input.cover) {
     if (input.toName?.trim()) json.toName = input.toName.trim().slice(0, 200);

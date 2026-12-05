@@ -226,6 +226,7 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
       router.push("/employees");
     } catch (err) {
       console.error("[EditEmployeeDrawer] Delete failed:", JSON.stringify(err, Object.getOwnPropertyNames(err ?? {})), err);
+      notifyError(getErrorMessage(err, "Couldn't remove this person."));
       setDeleting(false);
       setConfirmDelete(false);
     }

@@ -98,9 +98,14 @@ export async function updateEmployeeAccess(
   }
 }
 
+// Server-side: a person with a login can't be deleted from the browser
+// (see app/api/employees/[id]/route.ts).
 export async function removeEmployee(id: string): Promise<void> {
-  const { error } = await withRetry(() => supabase.from(TABLE).delete().eq("id", id));
-  if (error) throw error;
+  const res = await fetch(`/api/employees/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error ?? "Couldn't remove this person.");
+  }
 }
 
 /** React hook — returns a live-updated list of all employees. */

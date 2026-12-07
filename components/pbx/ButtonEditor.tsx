@@ -36,7 +36,7 @@ const TONE: Record<string, string> = {
   park: "bg-tint-amber text-ink-amber", queue_status: "bg-tint-violet text-ink-violet", timeframe_status: "bg-tint-violet text-ink-violet",
   speed_dial: "bg-tint-slate text-ink-slate", dtmf: "bg-tint-slate text-ink-slate",
 };
-const DIAGRAM_KIND: Record<string, string> = { line: "line", shared_line: "shared-line", blf: "blf", park: "park", queue_status: "queue", timeframe_status: "timeframe" };
+const DIAGRAM_KIND: Record<string, string> = { line: "line", shared_line: "shared-line", blf: "blf", park: "park", speed_dial: "speed", dtmf: "dtmf", queue_status: "queue", timeframe_status: "timeframe" };
 const blank = (): Slot => ({ feature: "", target: "", label: "", locked: false, dynamic: false, timeframeUser: "" });
 const macPretty = (m: string) => m.toUpperCase().match(/.{1,2}/g)?.join(":") ?? m;
 

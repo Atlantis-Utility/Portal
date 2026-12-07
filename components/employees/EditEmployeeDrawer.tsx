@@ -2,17 +2,15 @@
 
 import { useState, useEffect, useRef } from "react";
 import DateTimePicker from "@/components/ui/DateTimePicker";
-import { useRouter } from "next/navigation";
 import Drawer from "@/components/ui/Drawer";
 import FormField, { inputClass } from "@/components/ui/FormField";
 import Select from "@/components/ui/Select";
-import { updateEmployee, updateEmployeeAccess, removeEmployee } from "@/lib/db/employees";
+import { updateEmployee, updateEmployeeAccess } from "@/lib/db/employees";
 import { logActivity } from "@/lib/activity-log";
 import { pagesFor } from "@/lib/nav-pages";
 import { defaultPageOptions, optionsForPage, PAGE_OPTIONS } from "@/lib/page-options";
 import { availableWidgets, defaultDashboardWidgets, isGrantOnly } from "@/lib/dashboard-widgets";
 import { Check, Lock, Mail } from "lucide-react";
-import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import SetPasswordPanel from "@/components/employees/SetPasswordPanel";
 import PhoneExtensionField from "@/components/employees/PhoneExtensionField";
 import { getErrorMessage } from "@/lib/utils";
@@ -30,7 +28,6 @@ interface Props {
 // exist in a customer's, so they are never offered there.
 
 export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
-  const router = useRouter();
   const { authUser } = useAuth();
   const isAdmin = authUser?.isAdmin ?? false;
   const NAV_PAGES = pagesFor(authUser?.account?.isHome ?? true);
@@ -54,8 +51,6 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
   const [saveError, setSaveError]     = useState("");
   const [inviting, setInviting]       = useState(false);
   const { success, error: notifyError } = useToast();
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting]       = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
 
   // The form is long (Page Access alone can run past a screen's height), and
@@ -210,26 +205,6 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
     }
     setSaving(false);
     onClose();
-  }
-
-  async function handleDelete() {
-    setDeleting(true);
-    try {
-      await removeEmployee(employee.id);
-      logActivity({
-        category: "employees",
-        action: "User removed",
-        detail: `Removed ${employee.name} (${employee.role})`,
-        metadata: { employeeId: employee.id },
-      });
-      onClose();
-      router.push("/employees");
-    } catch (err) {
-      console.error("[EditEmployeeDrawer] Delete failed:", JSON.stringify(err, Object.getOwnPropertyNames(err ?? {})), err);
-      notifyError(getErrorMessage(err, "Couldn't remove this person."));
-      setDeleting(false);
-      setConfirmDelete(false);
-    }
   }
 
   return (
@@ -592,27 +567,6 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
           })}
         </div>
 
-        {/* Danger zone */}
-        <div className="border-t border-line pt-4 mt-2">
-          <p className="text-xs font-medium text-fg-subtle mb-3">Danger Zone</p>
-          <button
-            type="button"
-            onClick={() => setConfirmDelete(true)}
-            className="btn btn-danger-ghost border border-ink-rose/30"
-          >
-            Delete User
-          </button>
-        </div>
-
-        <ConfirmDialog
-          open={confirmDelete}
-          title={`Delete ${employee.name}?`}
-          description={`This will permanently remove ${employee.name} from the system. All their data will be lost and this cannot be undone.`}
-          confirmLabel={deleting ? "Deleting…" : "Yes, Delete"}
-          loading={deleting}
-          onConfirm={handleDelete}
-          onCancel={() => setConfirmDelete(false)}
-        />
       </div>
     </Drawer>
   );

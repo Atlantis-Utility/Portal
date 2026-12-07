@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { AlertTriangle, Trash2 } from "lucide-react";
 import Overlay from "@/components/ui/Overlay";
 
@@ -12,6 +13,12 @@ interface Props {
   onCancel:    () => void;
   loading?:    boolean;
   variant?:    "danger" | "warning";
+  /**
+   * For the most sensitive actions: the confirm button stays off until this
+   * is typed (ignoring case and surrounding spaces), so a stray click or an
+   * Enter can't go through.
+   */
+  confirmText?: string;
 }
 
 export default function ConfirmDialog({
@@ -23,8 +30,16 @@ export default function ConfirmDialog({
   onCancel,
   loading = false,
   variant = "danger",
+  confirmText,
 }: Props) {
   if (!open) return null;
+  return <Dialog {...{ title, description, confirmLabel, onConfirm, onCancel, loading, variant, confirmText }} />;
+}
+
+// Rendered only while open, so the typed confirmation starts empty each time.
+function Dialog({ title, description, confirmLabel, onConfirm, onCancel, loading, variant, confirmText }: Omit<Props, "open">) {
+  const [typed, setTyped] = useState("");
+  const matches = !confirmText || typed.trim().toLowerCase() === confirmText.trim().toLowerCase();
 
   const isDanger = variant === "danger";
 
@@ -51,6 +66,22 @@ export default function ConfirmDialog({
         <h2 className="text-[15px] font-semibold text-fg mb-1">{title}</h2>
         <p className="text-sm text-fg-muted leading-relaxed mb-5 whitespace-pre-line">{description}</p>
 
+        {confirmText && (
+          <label className="block mb-5">
+            <span className="field-label">Type <span className="font-semibold text-fg">{confirmText}</span> to confirm</span>
+            <input
+              className="input"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && matches && !loading) onConfirm(); }}
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              disabled={loading}
+            />
+          </label>
+        )}
+
         <div className="flex justify-end gap-2">
           <button
             onClick={onCancel}
@@ -61,7 +92,7 @@ export default function ConfirmDialog({
           </button>
           <button
             onClick={onConfirm}
-            disabled={loading}
+            disabled={loading || !matches}
             className={`btn ${isDanger ? "btn-danger" : "bg-ink-amber text-white shadow-xs hover:bg-ink-amber/90"}`}
           >
             {loading ? "Please wait…" : confirmLabel}

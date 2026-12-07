@@ -2,17 +2,23 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { getLogs, type ActivityLogEntry } from "@/lib/activity-log";
 import { getAvatarColor, getInitials, formatDate, formatPhone } from "@/lib/utils";
-import { ArrowLeft, Mail, Phone, Pencil, Check } from "lucide-react";
+import { ArrowLeft, Mail, Phone, Pencil, Check, UserMinus } from "lucide-react";
 import type { Employee, EmployeeStatus } from "@/lib/mock-data";
 import { NAV_PAGES as EVERY_PAGE } from "@/lib/nav-pages";
 import { defaultPageOptions, PAGE_OPTIONS } from "@/lib/page-options";
 import { adminDashboardWidgets, availableWidgets, defaultDashboardWidgets, isGrantOnly } from "@/lib/dashboard-widgets";
 import Header from "@/components/layout/Header";
 import EditEmployeeDrawer from "@/components/employees/EditEmployeeDrawer";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import { useAuth } from "@/lib/auth-context";
+import { useToast } from "@/lib/toast";
+import { removeEmployee } from "@/lib/db/employees";
+import { logActivity } from "@/lib/activity-log";
+import { getErrorMessage } from "@/lib/utils";
 
 const statusConfig: Record<EmployeeStatus, { label: string; bg: string; text: string; dot: string }> = {
   active:     { label: "Active",   bg: "bg-tint-green", text: "text-ink-green", dot: "bg-ink-green" },
@@ -49,6 +55,10 @@ export default function EmployeeProfilePage() {
   const [notFound, setNotFound]     = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [logs, setLogs]         = useState<ActivityLogEntry[]>([]);
+  const [removing, setRemoving] = useState<"ask" | "busy" | null>(null);
+  const router = useRouter();
+  const { authUser } = useAuth();
+  const toast = useToast();
 
   // Live subscription for this employee — access, like every other field, comes
   // straight from this row, so permission changes show up immediately.
@@ -72,6 +82,9 @@ export default function EmployeeProfilePage() {
   // Which panels they hold, and which could even be offered: the answer
   // depends on their pages, so it's the same rule the drawer uses.
   const isAdministrator = employee?.accessRole === "Administrator";
+  // Only an administrator removes people, and never themselves.
+  const canRemove = Boolean(authUser?.isUnrestricted)
+    && (employee?.email ?? "").toLowerCase() !== (authUser?.email ?? "").toLowerCase();
   const offerablePanels = availableWidgets(employee?.access);
   const panels = isAdministrator
     ? adminDashboardWidgets(employee?.dashboard)
@@ -379,6 +392,46 @@ export default function EmployeeProfilePage() {
           </section>
         </div>
       </div>
+
+      {/* Removing someone is kept off the edit drawer, behind its own
+          confirmation, so it can't be hit while editing. Administrators only,
+          and never on your own page. */}
+      {canRemove && (
+        <section className="card mt-5 border-ink-rose/30">
+          <div className="px-5 py-4 flex items-center gap-4 flex-wrap">
+            <div className="min-w-0 flex-1">
+              <h2 className="section-title text-ink-rose">Danger zone</h2>
+              <p className="text-[13px] text-fg-muted mt-0.5">Remove {employee.name} from the team. They lose access to the portal straight away.</p>
+            </div>
+            <button type="button" className="btn btn-danger-ghost border border-ink-rose/30" onClick={() => setRemoving("ask")}>
+              <UserMinus /> Remove user
+            </button>
+          </div>
+        </section>
+      )}
+      <ConfirmDialog
+        open={removing !== null}
+        title={`Remove ${employee.name}?`}
+        description={`${employee.name} will be taken off the team and can't sign in to the portal any more. Their portal phone extension is unlinked too.
+
+Their messages, tasks and history stay. You can add the same email back later.`}
+        confirmText={employee.name}
+        confirmLabel="Remove user"
+        loading={removing === "busy"}
+        onCancel={() => setRemoving(null)}
+        onConfirm={async () => {
+          setRemoving("busy");
+          try {
+            await removeEmployee(employee.id);
+            logActivity({ category: "employees", action: "User removed", detail: `Removed ${employee.name} (${employee.role})`, metadata: { employeeId: employee.id } });
+            toast.success(`${employee.name} was removed.`);
+            router.push("/employees");
+          } catch (err) {
+            toast.error(getErrorMessage(err, "Couldn't remove this person."));
+            setRemoving("ask");
+          }
+        }}
+      />
 
       {/* Edit drawer */}
       <EditEmployeeDrawer

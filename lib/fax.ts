@@ -92,13 +92,36 @@ export interface Fax {
   /** Sent from the portal: by whom. Sent by email: the address. */
   sentBy: string;
   source: string;
-  recipients?: Array<{ number: string; status: string; attempts: number }>;
+  recipients?: Recipient[];
+  /** The latest failed call's reason, while retrying or after failing. */
+  lastError?: string;
   /** The tag the portal sent it with (fax_sends.uuid). */
   tag?: string;
 }
 
+/** One recipient of a sent fax, and every call HumbleFax made to them. */
+export interface Recipient {
+  number: string;
+  status: string;
+  calls: Array<{ at: number; status: string; pagesSent: number; reason: string; seconds: number }>;
+}
+
 type Raw = Record<string, unknown>;
-const str = (v: unknown) => (v === null || v === undefined || v === false ? "" : String(v));
+// HumbleFax sometimes sends a status as a one-item array.
+const str = (v: unknown): string => (Array.isArray(v) ? str(v[0]) : v === null || v === undefined || v === false ? "" : String(v));
+
+function recipientOf(r: Raw): Recipient {
+  // `attempts` is a list of attempts, or (in their docs) a single one.
+  const attempts = (Array.isArray(r.attempts) ? r.attempts : r.attempts ? [r.attempts] : []) as Raw[];
+  const calls = attempts.flatMap((a) => (Array.isArray(a.calls) ? a.calls : []) as Raw[]).map((c) => ({
+    at: Number(c.timeStart) * 1000 || 0,
+    status: str(c.status),
+    pagesSent: Number(c.pagesSent) || 0,
+    reason: str(c.failureReason) || str(c.error),
+    seconds: Number(c.transmissionTime) || Math.max(0, Number(c.timeStop) - Number(c.timeStart)) || 0,
+  }));
+  return { number: str(r.toNumber), status: str(r.status), calls: calls.sort((a, b) => (a.at || Infinity) - (b.at || Infinity)) };
+}
 
 function incoming(f: Raw): Fax {
   return {
@@ -117,7 +140,7 @@ function incoming(f: Raw): Fax {
 }
 
 function outgoing(f: Raw): Fax {
-  const recipients = (Array.isArray(f.recipients) ? f.recipients : []) as Raw[];
+  const recipients = ((Array.isArray(f.recipients) ? f.recipients : []) as Raw[]).map(recipientOf);
   const inProgress = Number(f.numInProgress) > 0;
   const failed = Number(f.numFailures) > 0;
   const ok = Number(f.numSuccesses) > 0;
@@ -127,13 +150,14 @@ function outgoing(f: Raw): Fax {
     at: Number(f.timestamp) * 1000,
     status: inProgress ? "in progress" : failed && ok ? "partly sent" : failed ? "failure" : str(f.status) || "success",
     ourNumber: str(f.fromNumber),
-    remote: recipients.map((r) => str(r.toNumber)),
+    remote: recipients.map((r) => r.number),
     remoteName: "",
     pages: Number(f.numPages) || 0,
     subject: str(f.subject),
     sentBy: str(f.senderEmail),
     source: str(f.source),
-    recipients: recipients.map((r) => ({ number: str(r.toNumber), status: str(r.status), attempts: Number(r.numAttempts) || 0 })),
+    recipients,
+    lastError: recipients.flatMap((r) => r.calls).filter((c) => c.reason).sort((a, b) => b.at - a.at)[0]?.reason ?? "",
     tag: str(f.uuid),
   };
 }

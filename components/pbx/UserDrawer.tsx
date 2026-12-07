@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw, Trash2, Plus, X, Phone, Smartphone, Monitor, KeyRound, CheckCircle2, Replace } from "lucide-react";
+import { RefreshCw, Trash2, Plus, X, Phone, Smartphone, Monitor, KeyRound, CheckCircle2, Replace, Copy, Mail, ExternalLink, AlertTriangle } from "lucide-react";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Drawer from "@/components/ui/Drawer";
 import { useToast } from "@/lib/toast";
 import { formatPhone } from "@/lib/utils";
@@ -47,7 +48,8 @@ interface Forwarding {
 }
 interface Device { device: string; registered: boolean; userAgent: string; ip: string; registeredAt: string }
 interface DeskPhone { mac: string; model: string; device: string; registered: boolean; lastFetched: string | null }
-interface Detail { user: PbxUser; forwarding: Forwarding[]; forwardingError?: string; devices: Device[]; phones: DeskPhone[] }
+interface Login { username: string; email: string; role: string; canSignIn: boolean; passwordSet: boolean | null; webAppUrl: string; portalUrl: string }
+interface Detail { user: PbxUser; login?: Login | null; forwarding: Forwarding[]; forwardingError?: string; devices: Device[]; phones: DeskPhone[] }
 
 type Tab = "profile" | "voicemail" | "forwarding" | "devices";
 
@@ -108,7 +110,7 @@ export default function UserDrawer({
         </span>
         {detail.key === key && detail.error && <p className="text-[13px] rounded-lg px-3 py-2 bg-tint-rose text-ink-rose">{detail.error}</p>}
         {!d && !detail.error && <p className="py-10 text-center text-sm text-fg-subtle">Loading…</p>}
-        {d && tab === "profile" && <ProfileTab key={`p${key}`} u={d.user} roles={roles} query={query} onSaved={reload} onDeleted={() => { onChanged(); onClose(); }} />}
+        {d && tab === "profile" && <ProfileTab key={`p${key}`} u={d.user} login={d.login ?? null} roles={roles} query={query} onSaved={reload} onDeleted={() => { onChanged(); onClose(); }} />}
         {d && tab === "voicemail" && <VoicemailTab key={`v${key}`} u={d.user} query={query} onSaved={reload} />}
         {d && tab === "forwarding" && d.forwardingError && <p className="text-[13px] rounded-lg px-3 py-2 bg-tint-amber text-ink-amber">{d.forwardingError}</p>}
         {d && tab === "forwarding" && !d.forwardingError && <ForwardingTab key={`f${key}`} u={d.user} rules={d.forwarding} people={people} queues={queues} query={query} onSaved={reload} />}
@@ -131,7 +133,7 @@ function SaveBar({ changes, saving, onSave, error }: { changes: string[]; saving
   );
 }
 
-function ProfileTab({ u, roles, query, onSaved, onDeleted }: { u: PbxUser; roles: string[]; query: string; onSaved: () => void; onDeleted: () => void }) {
+function ProfileTab({ u, login, roles, query, onSaved, onDeleted }: { u: PbxUser; login: Login | null; roles: string[]; query: string; onSaved: () => void; onDeleted: () => void }) {
   const toast = useToast();
   const [f, setF] = useState({
     firstName: u.firstName, lastName: u.lastName, email: u.email, role: u.role, department: u.department, timeZone: u.timeZone,
@@ -193,6 +195,8 @@ function ProfileTab({ u, roles, query, onSaved, onDeleted }: { u: PbxUser; roles
           <Field label="Department" optional><input className="input" value={f.department} onChange={(e) => set("department", e.target.value)} /></Field>
         </div>
       </section>
+
+      {login && <SignIn login={login} user={u.user} query={query} />}
 
       <section className="space-y-3 pt-4 border-t border-line">
         <h3 className="section-title">Calling</h3>
@@ -421,5 +425,91 @@ function DevicesTab({ d, query }: { d: Detail; query: string }) {
       </section>
       {d.user.callerIdNumber && <p className="text-xs text-fg-subtle">Calls out as {formatPhone(d.user.callerIdNumber)}{d.user.callerIdName ? ` (${d.user.callerIdName})` : ""}.</p>}
     </div>
+  );
+}
+
+/**
+ * How they sign in to RingLogix's own apps (SNAPmobile, the web app) until
+ * they move to this one. RingLogix won't let anyone set a password through
+ * its API, so the way to give someone one is RingLogix's set-up email: a
+ * link where they choose it themselves.
+ */
+function SignIn({ login, user, query }: { login: Login; user: string; query: string }) {
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sentTo, setSentTo] = useState("");
+
+  async function send() {
+    setSending(true);
+    try {
+      const j = (await pbxSend(query, `/api/pbx/users/${user}/setup-email`, "POST", {})) as { email?: string };
+      setSentTo(j.email ?? login.email);
+      toast.success(`Set-up email sent to ${j.email ?? login.email}.`);
+      setAsking(false);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const status = login.passwordSet === null ? null : login.passwordSet
+    ? <span className="badge badge-green inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3" />Password set</span>
+    : <span className="badge badge-amber inline-flex items-center gap-1"><AlertTriangle className="w-3 h-3" />No password yet</span>;
+
+  return (
+    <section className="space-y-3 pt-4 border-t border-line">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="section-title">Sign-in for SNAPmobile and the web app</h3>
+        {status}
+      </div>
+      <div className="rounded-xl border border-line divide-y divide-line">
+        <div className="flex items-center gap-3 px-3 py-2.5">
+          <span className="text-[13px] text-fg-muted w-24 shrink-0">Username</span>
+          <span className="text-sm font-medium text-fg tabular-nums flex-1 min-w-0 truncate">{login.username}</span>
+          <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Copy the username" data-tip="Copy"
+            onClick={() => navigator.clipboard.writeText(login.username).then(() => toast.success("Username copied."))}><Copy /></button>
+        </div>
+        <div className="flex items-center gap-3 px-3 py-2.5">
+          <span className="text-[13px] text-fg-muted w-24 shrink-0">Password</span>
+          <span className="text-[13px] text-fg flex-1">
+            {login.passwordSet ? "Chosen by them. Nobody else can see it, here or in RingLogix." : "Not set yet. Send the set-up email so they can choose one."}
+          </span>
+        </div>
+        <div className="flex items-center gap-3 px-3 py-2.5">
+          <span className="text-[13px] text-fg-muted w-24 shrink-0">Apps</span>
+          <span className="text-[13px] text-fg flex-1 flex flex-wrap gap-x-4 gap-y-1">
+            <span className="inline-flex items-center gap-1"><Smartphone className="w-3.5 h-3.5 text-fg-subtle" />SNAPmobile (App Store / Google Play)</span>
+            <a className="inline-flex items-center gap-1 text-ink-blue" href={login.webAppUrl} target="_blank" rel="noreferrer"><Monitor className="w-3.5 h-3.5" />Web app <ExternalLink className="w-3 h-3" /></a>
+            <a className="inline-flex items-center gap-1 text-ink-blue" href={login.portalUrl} target="_blank" rel="noreferrer">User portal <ExternalLink className="w-3 h-3" /></a>
+          </span>
+        </div>
+      </div>
+      {!login.canSignIn && (
+        <p className="text-[13px] rounded-lg px-3 py-2 bg-tint-amber text-ink-amber">
+          Their role is &quot;No Portal&quot;: RingLogix keeps them out of the web portal and web app. If they can&apos;t sign in to SNAPmobile either, give them the &quot;Basic User&quot; role above.
+        </p>
+      )}
+      <div className="flex items-center gap-3 flex-wrap">
+        <button type="button" className="btn btn-secondary" onClick={() => setAsking(true)} disabled={!login.email}>
+          <Mail />{login.passwordSet ? "Send a new set-up link" : "Send set-up email"}
+        </button>
+        <span className="text-[12px] text-fg-subtle">
+          {sentTo ? `Sent to ${sentTo}. Once they choose a password it shows here within a few minutes.`
+            : login.email ? `Goes to ${login.email.split(/[;,]/)[0]}. They pick their own password from the link.` : "Add their email above first."}
+        </span>
+      </div>
+      <ConfirmDialog
+        open={asking}
+        variant="warning"
+        title="Send the set-up email?"
+        description={`RingLogix emails ${login.email.split(/[;,]/)[0]} a link to set up their account and choose a password, then sign in to SNAPmobile and the web app as ${login.username}.${login.passwordSet ? " They already have a password; using the link replaces it." : ""}`}
+        confirmLabel="Send email"
+        loading={sending}
+        onConfirm={send}
+        onCancel={() => setAsking(false)}
+      />
+    </section>
   );
 }

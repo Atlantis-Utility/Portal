@@ -4,6 +4,7 @@ import { getForwarding } from "@/lib/pbx/forwarding";
 import { PbxError, refuse, requireSystem } from "@/lib/pbx/guard";
 import { RingLogixError } from "@/lib/ringlogix";
 import { deleteUser, getUser, listDevices, setVoicemailPin, updateUser, type UserPatch } from "@/lib/pbx/users";
+import { loginInfo } from "@/lib/pbx/login";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,8 @@ export async function GET(req: Request, { params }: Ctx) {
       listDeskPhones(ctx.domain),
     ]);
     if (!u) throw new PbxError(`There's no extension ${user}.`, 404);
-    return NextResponse.json({ user: u, forwarding, forwardingError, devices, phones: phones.filter((p) => p.extension === user || p.lines.some((l) => l.replace(/\D+$/, "") === user)) });
+    const login = await loginInfo(ctx.domain, user, u).catch(() => null);
+    return NextResponse.json({ user: u, login, forwarding, forwardingError, devices, phones: phones.filter((p) => p.extension === user || p.lines.some((l) => l.replace(/\D+$/, "") === user)) });
   } catch (err) {
     return refuse(err);
   }

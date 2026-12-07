@@ -22,6 +22,8 @@ export interface PbxUser {
   lastName: string;
   name: string;
   email: string;
+  /** What they sign in to RingLogix's apps with: "105@285177". */
+  loginUsername: string;
   role: string;
   department: string;
   site: string;
@@ -54,6 +56,7 @@ function toUser(x: Raw, kind: UserKind): PbxUser {
     lastName,
     name: `${firstName} ${lastName}`.replace(/\s+/g, " ").trim(),
     email: s(x.email),
+    loginUsername: s(x["login-username"]),
     role: s(x["user-scope"]),
     department: s(x.department),
     site: s(x.site),

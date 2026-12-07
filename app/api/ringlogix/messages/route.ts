@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { allows, currentViewer, loadRules } from "@/lib/messages/access";
 import { ApiAuthError } from "@/lib/api-auth";
 import { externalContactsByPhone } from "@/lib/integrations/store";
+import { connectionFor, waConversations } from "@/lib/whatsapp";
 import { getContacts, getMessageSessions, getSubscribers, isConfigured } from "@/lib/ringlogix";
 import { ringlogixFailure } from "@/lib/ringlogix-response";
 import {
@@ -96,6 +97,9 @@ export async function GET() {
   const sharedBook = book(domain, "*");
   // Missing tables before the integrations migration just mean nothing extra.
   const external = externalContactsByPhone(viewer.accountId).catch(() => ({} as Awaited<ReturnType<typeof externalContactsByPhone>>));
+  // WhatsApp threads join the same inbox; before the migration there are none.
+  const whatsapp = waConversations(viewer.accountId, domain).catch(() => [] as SmsConversation[]);
+  const whatsappOn = connectionFor(viewer.accountId).then(Boolean, () => false);
 
   try {
     const { rows, via } = await mailbox;
@@ -105,7 +109,7 @@ export async function GET() {
     const real: SmsConversation[] = rows
       .map(normalizeSession)
       .filter((c) => c.sessionId && (c.lastMessage || c.hasMedia));
-    const everything = sortConversations(dedupeConversations(real));
+    const everything = sortConversations(dedupeConversations([...real, ...(await whatsapp)]));
     // Restricted conversations reach only the people they're shared with;
     // administrators see all of them.
     const rules = await restrictions;
@@ -144,7 +148,7 @@ export async function GET() {
     // away in RingLogix is reflected here without a code change.
     const senders: Array<{ number: string; user: string }> = [];
     for (const c of everything) {
-      if (!c.ourNumber || !c.user) continue;
+      if (c.channel === "whatsapp" || !c.ourNumber || !c.user) continue;
       if (senders.some((x) => x.number === c.ourNumber)) continue;
       senders.push({ number: c.ourNumber, user: c.user });
     }
@@ -157,6 +161,8 @@ export async function GET() {
       names: namesByExtension(subscribers ?? []),
       contacts,
       unread: conversations.filter((c) => c.unread).length,
+      // Whether WhatsApp is connected, so a new conversation can be started on it.
+      whatsapp: await whatsappOn,
       // For administrators, which conversations are restricted (the list
       // marks them). Nobody else needs to know a restriction exists.
       restricted: viewer?.isAdmin

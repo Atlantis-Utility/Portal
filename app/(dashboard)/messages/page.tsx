@@ -24,6 +24,7 @@ import { addTask } from "@/lib/db/tasks";
 import { syncConversationTask } from "@/lib/conversation-tasks";
 import ScheduledMessages, { type SchedulePrefill } from "@/components/messages/ScheduledMessages";
 import AccessSection from "@/components/messages/AccessSection";
+import WhatsAppTemplate from "@/components/messages/WhatsAppTemplate";
 import Header from "@/components/layout/Header";
 import { SCHEDULE_OPTION } from "@/lib/workflows/types";
 import { CalendarClock, Lock } from "lucide-react";
@@ -152,6 +153,17 @@ async function shrinkForMms(file: File): Promise<File> {
   }
 }
 
+/** WhatsApp's green mark, beside a WhatsApp conversation. */
+function WhatsAppMark() {
+  return (
+    <span data-tip="WhatsApp" aria-label="WhatsApp" className="shrink-0 inline-flex items-center justify-center w-3.5 h-3.5 rounded-full" style={{ background: "#25D366", color: "#fff" }}>
+      <svg viewBox="0 0 24 24" className="w-2.5 h-2.5" fill="currentColor" aria-hidden="true">
+        <path d="M12 3.2a8.8 8.8 0 0 0-7.6 13.2L3.2 20.8l4.5-1.2A8.8 8.8 0 1 0 12 3.2Zm4.3 12.3c-.2.5-1 1-1.5 1-.4.1-.9.1-1.5-.1-.3-.1-.8-.3-1.3-.5-2.3-1-3.8-3.3-3.9-3.5-.1-.2-.9-1.2-.9-2.3s.6-1.6.8-1.8c.2-.2.4-.3.6-.3h.4c.1 0 .3 0 .5.4l.7 1.6c.1.1.1.3 0 .4l-.2.4-.3.4c-.1.1-.2.2-.1.4.1.2.6 1 1.3 1.6.9.8 1.6 1 1.8 1.1.2.1.4.1.5-.1l.7-.9c.2-.2.3-.2.5-.1l1.5.7c.2.1.4.2.4.3.1.1.1.6-.1 1.1Z" />
+      </svg>
+    </span>
+  );
+}
+
 /** A colleague by name, a customer by company, anyone else by number. */
 function partyName(
   c: SmsConversation,
@@ -180,7 +192,10 @@ function partyName(
       ? formatPhone(c.remoteExtension) || c.remoteExtension
       : `Extension ${c.remoteExtension}`;
   }
-  return customer || formatPhone(c.remote) || c.remote || "Unknown";
+  // WhatsApp gives the name on their profile; a saved contact still wins.
+  if (customer || c.waName) return customer || c.waName || "";
+  if (c.channel === "whatsapp" && !/^1?\d{10}$/.test(c.remote)) return `+${c.remote}`;
+  return formatPhone(c.remote) || c.remote || "Unknown";
 }
 
 // ── The conversation ────────────────────────────────────────────────────
@@ -201,6 +216,10 @@ function Thread({
   onSent: () => void;
 }) {
   const toast = useToast();
+  // A WhatsApp thread talks to the WhatsApp routes instead of RingLogix.
+  const wa = conversation.channel === "whatsapp";
+  // WhatsApp allows free-form replies only within 24 hours of their last message.
+  const waWindowOpen = wa && (conversation.waReplyUntil ?? 0) > 0;
   const [messages, setMessages] = useState<SmsMessage[]>([]);
   const [loading, setLoading] = useState(true);
   // A "New" line above what arrived since you last looked, the way a chat
@@ -239,7 +258,7 @@ function Thread({
           user: conversation.user,
           session: conversation.sessionId,
         });
-        const res = await fetch(`/api/ringlogix/messages/thread?${params}`);
+        const res = await fetch(wa ? `/api/whatsapp/thread?session=${encodeURIComponent(conversation.sessionId)}` : `/api/ringlogix/messages/thread?${params}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.message ?? data.error ?? "Couldn't open this conversation");
         if (!alive) return;
@@ -279,7 +298,7 @@ function Thread({
       if (document.visibilityState === "visible") read(true);
     }, 8000);
     return () => { alive = false; clearInterval(timer); };
-  }, [conversation.domain, conversation.user, conversation.sessionId]);
+  }, [conversation.domain, conversation.user, conversation.sessionId, wa]);
 
   // A conversation opens at its newest message, and follows along while
   // you are at the bottom - but never yanks you away from something you
@@ -329,9 +348,9 @@ function Thread({
         form.append("user", conversation.user);
         form.append("text", text);
         form.append("file", sentFile.file);
-        res = await fetch("/api/ringlogix/messages/send", { method: "POST", body: form });
+        res = await fetch(wa ? "/api/whatsapp/send" : "/api/ringlogix/messages/send", { method: "POST", body: form });
       } else {
-        res = await fetch("/api/ringlogix/messages/send", {
+        res = await fetch(wa ? "/api/whatsapp/send" : "/api/ringlogix/messages/send", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -468,7 +487,9 @@ function Thread({
                   }`}
                 >
                   {m.hasMedia && (() => {
-                    const src = (m.localPreview || m.id.startsWith("local-")) ? (m.localPreview ?? "") : `/api/ringlogix/messages/media?${new URLSearchParams({
+                    const src = (m.localPreview || m.id.startsWith("local-")) ? (m.localPreview ?? "")
+                      : wa ? `/api/whatsapp/media?${new URLSearchParams({ session: conversation.sessionId, id: m.id })}`
+                      : `/api/ringlogix/messages/media?${new URLSearchParams({
                       domain: conversation.domain,
                       user: conversation.user,
                       session: conversation.sessionId,
@@ -494,6 +515,13 @@ function Thread({
                           alt={m.text || "Attachment"}
                           loading="lazy"
                           className="rounded-lg max-h-72 w-auto bg-surface-3"
+                          onError={(e) => {
+                            // Gone (WhatsApp keeps media 30 days) or refused: say so instead of a broken picture.
+                            const span = document.createElement("span");
+                            span.className = "flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs bg-surface border border-line";
+                            span.textContent = "Photo (couldn't be loaded)";
+                            e.currentTarget.replaceWith(span);
+                          }}
                         />
                       </a>
                     ) : (
@@ -519,6 +547,11 @@ function Thread({
               </div>
               <p className={`mt-1 text-[11px] text-fg-subtle ${mine ? "mr-10" : "ml-10"}`}>
                 {fullTime(m.at)}
+                {wa && mine && !m.id.startsWith("local-") && (
+                  m.status === "failed"
+                    ? <span className="text-ink-rose"> · Not delivered{m.error ? `: ${m.error}` : ""}</span>
+                    : <span className={m.status === "read" ? "text-ink-blue" : ""}> · {m.status === "read" ? "Read" : m.status === "delivered" ? "Delivered" : m.status === "sent" ? "Sent" : "Sending"}</span>
+                )}
               </p>
             </div>
             </Fragment>
@@ -531,6 +564,14 @@ function Thread({
           it - the route looks the destination up rather than trusting the
           browser, so nothing here can text a stranger. */}
       <div className="border-t border-line p-3 shrink-0">
+        {wa && !waWindowOpen ? (
+          <div className="space-y-2">
+            <p className="text-[12px] text-fg-muted">
+              WhatsApp only allows an approved template until {them} writes back (free replies are open for 24 hours after their last message).
+            </p>
+            <WhatsAppTemplate compact sessionId={conversation.sessionId} onSent={() => { wasAtBottom.current = true; onSent(); }} />
+          </div>
+        ) : (<>
         {attachment && (
           <div className="mb-2 flex items-center gap-2.5 rounded-lg border border-line bg-surface-2 p-2 w-fit max-w-full">
             {attachment.preview ? (
@@ -543,7 +584,7 @@ function Thread({
             )}
             <span className="min-w-0">
               <span className="block text-[13px] text-fg truncate max-w-56">{attachment.file.name}</span>
-              <span className="block text-[11px] text-fg-subtle">{fileSize(attachment.file.size)} · sends as MMS</span>
+              <span className="block text-[11px] text-fg-subtle">{fileSize(attachment.file.size)} · {wa ? "sends on WhatsApp" : "sends as MMS"}</span>
             </span>
             <button
               onClick={clearAttachment}
@@ -620,9 +661,11 @@ function Thread({
           </button>
         </div>
         <p className="text-[11px] text-fg-subtle mt-1.5 px-0.5">
-          From extension {conversation.user || "—"}
-          {conversation.ourNumber ? ` · ${formatPhone(conversation.ourNumber) || conversation.ourNumber}` : ""}
+          {wa
+            ? `WhatsApp · free replies until ${new Date(conversation.waReplyUntil ?? 0).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}`
+            : <>From extension {conversation.user || "—"}{conversation.ourNumber ? ` · ${formatPhone(conversation.ourNumber) || conversation.ourNumber}` : ""}</>}
         </p>
+        </>)}
       </div>
     </div>
   );
@@ -736,8 +779,10 @@ function SaveContact({
  * and the sending number rather than trusting either.
  */
 function NewMessage({
-  senders, domain, suggestions, onClose, onSent, initialTo = "",
+  senders, domain, suggestions, onClose, onSent, initialTo = "", whatsapp = false,
 }: {
+  /** WhatsApp is connected, so a conversation can start there instead. */
+  whatsapp?: boolean;
   senders: Array<{ number: string; user: string }>;
   domain: string;
   /** Numbers we already know: from conversations and the contact book. */
@@ -754,6 +799,7 @@ function NewMessage({
   const [text, setText] = useState("");
   const [groupName, setGroupName] = useState("");
   const [sending, setSending] = useState(false);
+  const [channel, setChannel] = useState<"sms" | "whatsapp">("sms");
 
   // One number, or several separated by commas - which makes it a group.
   const parsed = to
@@ -841,17 +887,62 @@ function NewMessage({
   }
 
   const field = "input";
+  // Which channel, when WhatsApp is connected too.
+  const channelSwitch = whatsapp && (
+    <span className="segmented">
+      <button type="button" className="segmented-item" aria-pressed={channel === "sms"} onClick={() => setChannel("sms")}>Text</button>
+      <button type="button" className="segmented-item" aria-pressed={channel === "whatsapp"} onClick={() => setChannel("whatsapp")}>WhatsApp</button>
+    </span>
+  );
+
+  // WhatsApp only lets a business start a conversation with an approved template.
+  if (whatsapp && channel === "whatsapp") {
+    const waDigits = to.replace(/\D/g, "");
+    const waTo = waDigits.length === 10 ? `1${waDigits}` : waDigits;
+    const waValid = waTo.length >= 8 && waTo.length <= 15;
+    return (
+      <div className="h-full min-h-0 flex flex-col">
+        <header className="flex items-center justify-between gap-3 px-5 py-3 border-b border-line shrink-0">
+          <p className="text-sm font-semibold text-fg">New message</p>
+          <div className="flex items-center gap-2">
+            {channelSwitch}
+            <button onClick={onClose} className="btn btn-ghost btn-sm btn-icon" data-tip="Close"><X /></button>
+          </div>
+        </header>
+        <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-0">
+          <div>
+            <label className="field-label">WhatsApp number</label>
+            <input className={field} placeholder="+1 805 555 0123" value={to} onChange={(e) => setTo(e.target.value)} autoFocus inputMode="tel" />
+            <p className="text-[12px] text-fg-subtle mt-1.5">With the country code. A 10-digit number is taken as US.</p>
+          </div>
+          <div>
+            <label className="field-label">Template</label>
+            <p className="text-[12px] text-fg-muted mb-2">
+              WhatsApp lets a business start a conversation only with an approved template. Once they reply, you can write freely for 24 hours.
+            </p>
+            {waValid
+              ? <WhatsAppTemplate to={waTo} onSent={(sessionId) => onSent(sessionId)} />
+              : <p className="text-[13px] text-fg-subtle">Enter their number to pick a template.</p>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="h-full min-h-0 flex flex-col">
       <header className="flex items-center justify-between gap-3 px-5 py-3 border-b border-line shrink-0">
         <p className="text-sm font-semibold text-fg">New message</p>
-        <button
-          onClick={onClose}
-          className="btn btn-ghost btn-sm btn-icon"
-          data-tip="Close"
-        >
-          <X />
-        </button>
+        <div className="flex items-center gap-2">
+          {channelSwitch}
+          <button
+            onClick={onClose}
+            className="btn btn-ghost btn-sm btn-icon"
+            data-tip="Close"
+          >
+            <X />
+          </button>
+        </div>
       </header>
 
       <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-0">
@@ -1245,7 +1336,7 @@ export default function MessagesPage() {
   if (linkedTo && !toHandled && (conversations.length > 0 || state === "ok")) {
     setToHandled(true);
     const key = linkedTo.slice(-10);
-    const existing = conversations.find((c) => !c.isGroup && (c.remoteNumbers[0] ?? c.remote).slice(-10) === key);
+    const existing = conversations.find((c) => !c.isGroup && c.channel !== "whatsapp" && (c.remoteNumbers[0] ?? c.remote).slice(-10) === key);
     if (existing) setSelected(existing.sessionId);
     else setComposing(true);
     setPane("thread");
@@ -1257,6 +1348,7 @@ export default function MessagesPage() {
   // in the list, and whether I can change who sees a conversation.
   const [restricted, setRestricted] = useState<Set<string>>(() => new Set());
   const [canManageAccess, setCanManageAccess] = useState(false);
+  const [whatsappOn, setWhatsappOn] = useState(false);
   const [error, setError] = useState("");
 
   // Doesn't raise the spinner itself: the first load starts with state
@@ -1284,6 +1376,7 @@ export default function MessagesPage() {
       setSenders(data.senders ?? []);
       setRestricted(new Set<string>(data.restricted ?? []));
       setCanManageAccess(Boolean(data.isAdmin));
+      setWhatsappOn(Boolean(data.whatsapp));
       setState("ok");
       setUnreadMessages(data.unread ?? 0);
       writeInboxCache(data);
@@ -1402,7 +1495,7 @@ export default function MessagesPage() {
     // click that appears to do nothing gets clicked again.
     setConversations((prev) => prev.map((x) => (x.sessionId === c.sessionId ? { ...x, unread: !read } : x)));
     try {
-      const res = await fetch("/api/ringlogix/messages/read", {
+      const res = await fetch(c.channel === "whatsapp" ? "/api/whatsapp/read" : "/api/ringlogix/messages/read", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sessionId: c.sessionId, user: c.user, domain: c.domain, read }),
@@ -1647,6 +1740,7 @@ export default function MessagesPage() {
                       <span className="min-w-0 flex-1">
                         <span className={`flex items-center gap-1 text-sm ${c.unread ? "font-semibold text-fg" : "text-fg-muted"}`}>
                           <span className="truncate">{name}</span>
+                          {c.channel === "whatsapp" && <WhatsAppMark />}
                           {restricted.has(c.sessionId) && (
                             <span data-tip="Only some people can see this" className="shrink-0 text-fg-subtle"><Lock className="w-3 h-3" /></span>
                           )}
@@ -1693,6 +1787,7 @@ export default function MessagesPage() {
                   senders={senders}
                   domain={conversations[0]?.domain ?? ""}
                   suggestions={suggestions}
+                  whatsapp={whatsappOn}
                   onClose={() => { setComposing(false); setPane("list"); }}
                   onSent={(sessionId) => {
                     setComposing(false);
@@ -1737,7 +1832,7 @@ export default function MessagesPage() {
                           {current.isGroup && current.remoteNumbers.length > 1
                             ? `Group · ${current.remoteNumbers.length} people`
                             : current.remote
-                              ? formatPhone(current.remote) || current.remote
+                              ? <>{current.channel === "whatsapp" && <><WhatsAppMark /> WhatsApp · </>}{current.channel === "whatsapp" && !/^1?\d{10}$/.test(current.remote) ? `+${current.remote}` : formatPhone(current.remote) || current.remote}</>
                               : `Extension ${current.remoteExtension}`}
                           {current.muted && (
                             <span className="inline-flex items-center gap-1"><BellOff className="w-3 h-3" /> muted</span>
@@ -1771,7 +1866,7 @@ export default function MessagesPage() {
                             </button>
                           )}
                         </>
-                      ) : (
+                      ) : current.channel === "whatsapp" ? null : (
                         <button
                           onClick={() => { setDraftName(current.name); setRenaming(true); }}
                           data-tip={current.name ? "Rename this conversation" : "Give this conversation a name"}
@@ -1786,7 +1881,7 @@ export default function MessagesPage() {
                       {!renaming && (
                       <button
                         onClick={() => setRead(current, current.unread)}
-                        data-tip={current.unread ? "Mark read, here and in Teams" : "Mark unread, here and in Teams"}
+                        data-tip={current.channel === "whatsapp" ? (current.unread ? "Mark read (they see it as read on WhatsApp)" : "Mark unread here") : current.unread ? "Mark read, here and in Teams" : "Mark unread, here and in Teams"}
                         className="btn btn-secondary btn-sm"
                       >
                         {current.unread ? <MailOpen /> : <Mail />}

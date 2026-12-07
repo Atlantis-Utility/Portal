@@ -16,7 +16,7 @@ import {
 } from "@/lib/integrations/catalog";
 import { showTime } from "@/lib/workflows/schedule";
 
-const CATEGORIES: ProviderCategory[] = ["CRM", "Spreadsheets", "Webhooks & automation", "Scheduling", "Billing"];
+const CATEGORIES: ProviderCategory[] = ["Messaging", "CRM", "Spreadsheets", "Webhooks & automation", "Scheduling", "Billing"];
 
 /**
  * Integrations: other systems connected to this one.
@@ -438,8 +438,49 @@ function ConnectForm({
 
 // ── The incoming webhook's URL, shown once ───────────────────────────────
 
+/** One value to copy, with its own Copy button. */
+function CopyField({ label, value }: { label: string; value: string }) {
+  const toast = useToast();
+  return (
+    <div>
+      <p className="field-label">{label}</p>
+      <div className="flex gap-2">
+        <input readOnly value={value} className="input flex-1 min-w-0 font-mono text-xs" onFocus={(e) => e.target.select()} />
+        <button onClick={() => navigator.clipboard.writeText(value).then(() => toast.success("Copied."))} className="btn btn-primary shrink-0"><Copy /> Copy</button>
+      </div>
+    </div>
+  );
+}
+
+/** WhatsApp's webhook: the callback URL and verify token to paste into Meta. */
+function WhatsAppHook({ url, onClose }: { url: string; onClose: () => void }) {
+  const token = url.split("/").pop() ?? "";
+  return (
+    <Overlay onDismiss={onClose} className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3 md:p-6">
+      <div className="bg-surface border border-line rounded-xl shadow-lg w-full max-w-lg p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <p className="section-title">Point WhatsApp here</p>
+          <button onClick={onClose} className="btn btn-sm btn-ghost btn-icon"><X /></button>
+        </div>
+        <p className="text-xs text-ink-rose bg-tint-rose rounded-lg px-3 py-2">
+          Copy both now. They&apos;re only shown this once; if they&apos;re lost, remove WhatsApp here and connect it again.
+        </p>
+        <CopyField label="Callback URL" value={url} />
+        <CopyField label="Verify token" value={token} />
+        <ol className="text-[13px] text-fg-muted list-decimal pl-5 space-y-1">
+          <li>In Meta&apos;s developer dashboard, open WhatsApp → Configuration → Webhook → Edit.</li>
+          <li>Paste the callback URL and verify token, then Verify and save.</li>
+          <li>Under Webhook fields, subscribe to <span className="font-medium text-fg">messages</span>.</li>
+          <li>Back here, press Test on the WhatsApp connection.</li>
+        </ol>
+      </div>
+    </Overlay>
+  );
+}
+
 function HookUrl({ url, onClose }: { url: string; onClose: () => void }) {
   const toast = useToast();
+  if (url.includes("/api/whatsapp/hook/")) return <WhatsAppHook url={url} onClose={onClose} />;
   const example = `curl -X POST '${url}' \\\n  -H 'Content-Type: application/json' \\\n  -d '{"name":"Jane Example","phone":"555-555-0100","email":"jane@example.com"}'`;
   return (
     <Overlay onDismiss={onClose} className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3 md:p-6">

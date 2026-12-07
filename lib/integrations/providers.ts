@@ -83,6 +83,163 @@ const hubspot: Connector = {
   },
 };
 
+// ── Zoho CRM ─────────────────────────────────────────────────────────────
+//
+// A "Self Client" from api-console.zoho.com: its client id and secret, plus a
+// one-time grant code generated there with ZOHO_SCOPES. The code lasts a few
+// minutes, so it's swapped for a refresh token the moment the connection is
+// saved (prepareSecret) and never kept. Each data centre has its own
+// accounts server; the token answer names the API server to use.
+
+export const ZOHO_SCOPES = "ZohoCRM.modules.contacts.READ,ZohoCRM.modules.leads.READ,ZohoCRM.users.READ";
+
+const ZOHO_ACCOUNTS: Record<string, string> = {
+  com: "https://accounts.zoho.com", us: "https://accounts.zoho.com",
+  eu: "https://accounts.zoho.eu", in: "https://accounts.zoho.in",
+  "com.au": "https://accounts.zoho.com.au", au: "https://accounts.zoho.com.au",
+  jp: "https://accounts.zoho.jp", ca: "https://accounts.zohocloud.ca",
+  sa: "https://accounts.zoho.sa", uk: "https://accounts.zoho.uk",
+};
+
+function zohoAccounts(config: Record<string, unknown>): string {
+  const dc = String(config.dataCenter ?? "com").trim().toLowerCase().replace(/^\./, "").replace(/^zoho\./, "") || "com";
+  const host = ZOHO_ACCOUNTS[dc];
+  if (!host) throw new Error(`"${dc}" isn't a Zoho data centre. Use com (US), eu, in, com.au, jp, ca, sa or uk.`);
+  return host;
+}
+
+interface ZohoTokens { access_token: string; refresh_token?: string; api_domain?: string }
+
+async function zohoToken(accounts: string, params: Record<string, string>): Promise<ZohoTokens> {
+  let res: Response;
+  try {
+    res = await fetch(`${accounts}/oauth/v2/token?${new URLSearchParams(params)}`, { method: "POST", signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
+  } catch {
+    throw new Error("Couldn't reach Zoho.");
+  }
+  const body = (await res.json().catch(() => ({}))) as Partial<ZohoTokens> & { error?: string };
+  if (!res.ok || !body.access_token) {
+    const why = body.error === "invalid_code" ? "That grant code has expired or was already used. Generate a new one and paste it within a few minutes."
+      : body.error === "invalid_client" || body.error === "invalid_client_secret" ? "Zoho didn't accept the client ID and secret. Copy them again from the Self Client."
+      : body.error === "invalid_token" ? "Zoho no longer accepts this connection. Generate a new grant code and save it here."
+      : `Zoho refused the sign-in${body.error ? ` (${body.error})` : ""}. Check the data centre matches the Zoho account.`;
+    throw new Error(why);
+  }
+  return body as ZohoTokens;
+}
+
+async function zohoAccess({ config, secret }: ConnectorInput): Promise<{ token: string; api: string }> {
+  if (!secret.refreshToken) throw new Error("Paste a fresh grant code from the Self Client to connect.");
+  const t = await zohoToken(zohoAccounts(config), {
+    grant_type: "refresh_token",
+    client_id: String(config.clientId ?? ""),
+    client_secret: secret.clientSecret ?? "",
+    refresh_token: secret.refreshToken,
+  });
+  return { token: t.access_token, api: (t.api_domain || secret.apiDomain || "https://www.zohoapis.com").replace(/\/$/, "") };
+}
+
+/** Swaps a just-pasted grant code for the refresh token kept from then on. */
+async function zohoPrepare(config: Record<string, unknown>, secret: Record<string, string>): Promise<Record<string, string>> {
+  const code = (secret.code ?? "").trim();
+  const out = { ...secret };
+  delete out.code;
+  if (!code) {
+    if (!out.refreshToken) throw new Error("Paste the grant code from the Self Client to connect.");
+    return out;
+  }
+  const t = await zohoToken(zohoAccounts(config), {
+    grant_type: "authorization_code",
+    client_id: String(config.clientId ?? ""),
+    client_secret: secret.clientSecret ?? "",
+    code,
+  });
+  if (!t.refresh_token) throw new Error("Zoho didn't hand out a refresh token. Generate a new grant code and try again.");
+  return { ...out, refreshToken: t.refresh_token, apiDomain: t.api_domain ?? "" };
+}
+
+const ZOHO_MODULES = [
+  { module: "Contacts", fields: "Full_Name,First_Name,Last_Name,Email,Phone,Mobile,Account_Name,Title" },
+  { module: "Leads", fields: "Full_Name,First_Name,Last_Name,Email,Phone,Mobile,Company,Lead_Status,Title" },
+] as const;
+
+const zoho: Connector = {
+  async test(input) {
+    const { token, api } = await zohoAccess(input);
+    const auth = { headers: { Authorization: `Zoho-oauthtoken ${token}` } };
+    const scopeHelp = `Generate the grant code with these scopes: ${ZOHO_SCOPES}`;
+    const me = (await getJson(`${api}/crm/v7/users?type=CurrentUser`, auth, "Zoho CRM").catch((e) => {
+      if (/ 40[13]/.test(String(e))) throw new Error(`This connection can't read the Zoho user. ${scopeHelp}`);
+      throw e;
+    })) as { users?: Array<{ full_name?: string }> } | null;
+    for (const m of ZOHO_MODULES) {
+      await getJson(`${api}/crm/v7/${m.module}?fields=Email&per_page=1`, auth, "Zoho CRM").catch((e) => {
+        if (/ 40[13]/.test(String(e))) throw new Error(`This connection can't read ${m.module}. ${scopeHelp}`);
+        throw e;
+      });
+    }
+    const who = me?.users?.[0]?.full_name;
+    return `Connected to Zoho CRM${who ? ` as ${who}` : ""}. Contacts and leads can be read.`;
+  },
+
+  async pull(input) {
+    const { token, api } = await zohoAccess(input);
+    const auth = { headers: { Authorization: `Zoho-oauthtoken ${token}` } };
+    const out: IncomingContact[] = [];
+    for (const m of ZOHO_MODULES) {
+      let pageToken = "";
+      let page = 1;
+      while (out.length < MAX_RECORDS) {
+        const url = `${api}/crm/v7/${m.module}?fields=${m.fields}&per_page=200` + (pageToken ? `&page_token=${encodeURIComponent(pageToken)}` : `&page=${page}`);
+        // An empty module answers 204, which reads as null.
+        const body = (await getJson(url, auth, "Zoho CRM")) as { data?: Array<Record<string, unknown>>; info?: { more_records?: boolean; next_page_token?: string } } | null;
+        for (const r of body?.data ?? []) {
+          const account = r.Account_Name as { name?: string } | null | undefined;
+          const mapped = mapRecord({
+            id: r.id,
+            name: String(r.Full_Name ?? "") || [r.First_Name, r.Last_Name].filter(Boolean).join(" "),
+            email: r.Email,
+            mobile: r.Mobile,
+            phone: r.Phone,
+            company: m.module === "Leads" ? r.Company : account?.name,
+          });
+          out.push({
+            externalId: `${m.module.toLowerCase()}:${String(r.id)}`,
+            name: mapped.name, company: mapped.company, email: mapped.email, phone: mapped.phone,
+            fields: { ...r, Account_Name: account?.name ?? "", module: m.module },
+          });
+        }
+        if (!body?.info?.more_records) break;
+        pageToken = body.info.next_page_token ?? "";
+        page++;
+      }
+    }
+    return out;
+  },
+};
+
+/**
+ * Turns what was typed into what's kept, before it's sealed. Zoho's grant
+ * code becomes a refresh token here; others keep what they were given.
+ */
+export async function prepareSecret(provider: string, config: Record<string, unknown>, secret: Record<string, string>): Promise<Record<string, string>> {
+  return provider === "zoho" ? zohoPrepare(config, secret) : secret;
+}
+
+// ── WhatsApp ─────────────────────────────────────────────────────────────
+
+const whatsapp: Connector = {
+  async test({ config, secret }) {
+    const phoneNumberId = String(config.phoneNumberId ?? "").trim();
+    if (!/^\d{6,20}$/.test(phoneNumberId)) throw new Error("The phone number ID is the long number from WhatsApp → API Setup, not the phone number.");
+    if (!secret.accessToken) throw new Error("Paste the permanent access token.");
+    if (!secret.appSecret) throw new Error("Paste the app secret, so messages from Meta can be checked.");
+    const { describeNumber } = await import("@/lib/whatsapp");
+    const n = await describeNumber({ token: secret.accessToken, phoneNumberId });
+    return `Connected to WhatsApp: ${n.number || phoneNumberId}${n.name ? ` (${n.name})` : ""}${n.quality ? `, quality ${n.quality.toLowerCase()}` : ""}. Make sure the webhook is set in Meta so replies arrive.`;
+  },
+};
+
 // ── Google Sheets ────────────────────────────────────────────────────────
 
 interface ServiceAccount { client_email?: string; private_key?: string; token_uri?: string }
@@ -220,6 +377,8 @@ export function checkOutgoingUrl(raw: string): URL {
 
 export const CONNECTORS: Partial<Record<string, Connector>> = {
   hubspot,
+  zoho,
+  whatsapp,
   google_sheets: googleSheets,
   webhook_in: webhookIn,
   webhook_out: webhookOut,

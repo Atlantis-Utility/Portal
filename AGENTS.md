@@ -310,6 +310,30 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
 - Still refused: `domain/read`, `reseller/read` (v1). Messages polls, though
   v2 webhooks (`/subscriptions`) exist; see Phone system above.
 
+**WhatsApp** (`lib/whatsapp.ts`, Meta's Cloud API, Graph v23.0) is an
+`integrations` row with provider `whatsapp` per account: config
+`phoneNumberId`, `wabaId`; secret `accessToken` (a System User token; the
+24-hour one dies), `appSecret`. Meta posts to that row's private URL
+`/api/whatsapp/hook/<token>`; the token doubles as Meta's verify token,
+and every POST is checked against `X-Hub-Signature-256` (HMAC of the raw
+body with the app secret). `getByHookHash` takes the provider, so a
+WhatsApp URL can't post contacts and vice versa. Messages live in
+`whatsapp_messages` (migration-whatsapp.sql) and join the Messages inbox
+as conversations with `channel: "whatsapp"` and session id `wa:<wa_id>`,
+so access rules, notes, tags and tasks work unchanged; the thread, send,
+read and media calls switch to `/api/whatsapp/*`. Free-form replies are
+only allowed 24 hours after the customer's last message; otherwise (and to
+start a conversation) only an approved template (`/api/whatsapp/templates`).
+Webhook security checked on the dev server 2026-12-07; not yet run against a
+real WhatsApp number.
+
+**Zoho CRM** (`lib/integrations/providers.ts`): a Self Client's id and
+secret plus a grant code made with `ZOHO_SCOPES`; `prepareSecret` swaps the
+code for a refresh token on save (the code dies in minutes and is never
+kept). The data centre picks the accounts server; the token answer names
+the API server. Reads Contacts and Leads (v7, 200 a page). Not yet run
+against a real Zoho account.
+
 **Microsoft** signs people in (Supabase `azure` provider) and provides the
 calendar. The refresh token lands in the `outlook_refresh` cookie. Every
 grant that writes that cookie must request the same scopes

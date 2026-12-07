@@ -7,6 +7,7 @@ import {
 } from "@/lib/integrations/store";
 import { newHookToken } from "@/lib/integrations/crypto";
 import { deliver, syncIntegration, testIntegration } from "@/lib/integrations/engine";
+import { prepareSecret } from "@/lib/integrations/providers";
 import { PAGE, refuse, splitValues } from "@/lib/integrations/api";
 
 export const runtime = "nodejs";
@@ -47,7 +48,9 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     switch (body.do) {
       case "update": {
         if (!provider) return NextResponse.json({ error: "Unknown integration." }, { status: 400 });
-        const { config, secret } = splitValues(provider, body.values ?? {}, { config: row.config, secret: secretOf(row) });
+        const split = splitValues(provider, body.values ?? {}, { config: row.config, secret: secretOf(row) });
+        const { config } = split;
+        const secret = await prepareSecret(provider.id, config, split.secret);
         const updated = await patchIntegration(actor.accountId, id, {
           name: String(body.name ?? row.name).trim().slice(0, 80) || provider.label,
           config,

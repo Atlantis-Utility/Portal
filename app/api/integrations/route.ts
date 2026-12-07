@@ -4,6 +4,7 @@ import { appOrigin } from "@/lib/app-origin";
 import { providerById } from "@/lib/integrations/catalog";
 import { insertIntegration, listIntegrations, sealSecret } from "@/lib/integrations/store";
 import { newHookToken } from "@/lib/integrations/crypto";
+import { prepareSecret } from "@/lib/integrations/providers";
 import { PAGE, refuse, splitValues } from "@/lib/integrations/api";
 
 export const runtime = "nodejs";
@@ -29,8 +30,11 @@ export async function POST(req: NextRequest) {
     const provider = providerById(String(body.provider ?? ""));
     if (!provider?.available) return NextResponse.json({ error: "That integration isn't available yet." }, { status: 400 });
 
-    const { config, secret } = splitValues(provider, body.values ?? {}, { config: {}, secret: {} });
-    const hook = provider.id === "webhook_in" ? newHookToken() : null;
+    const split = splitValues(provider, body.values ?? {}, { config: {}, secret: {} });
+    const { config } = split;
+    const secret = await prepareSecret(provider.id, config, split.secret);
+    // Incoming webhooks and WhatsApp each get a private URL; only its hash is kept.
+    const hook = provider.id === "webhook_in" || provider.id === "whatsapp" ? newHookToken() : null;
 
     const row = await insertIntegration({
       accountId: actor.accountId,
@@ -44,7 +48,7 @@ export async function POST(req: NextRequest) {
     });
     console.log(`[integrations] ${actor.email} connected ${provider.id} (${row.id})`);
     return NextResponse.json(
-      { id: row.id, hookUrl: hook ? `${appOrigin(req)}/api/hooks/${hook.token}` : null },
+      { id: row.id, hookUrl: hook ? `${appOrigin(req)}${provider.id === "whatsapp" ? "/api/whatsapp/hook/" : "/api/hooks/"}${hook.token}` : null },
       { status: 201 },
     );
   } catch (err) {

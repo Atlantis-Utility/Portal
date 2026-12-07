@@ -102,12 +102,13 @@ export async function getIntegration(accountId: string, id: string): Promise<Int
   return (data as IntegrationRow) ?? null;
 }
 
-export async function getByHookHash(hash: string): Promise<IntegrationRow | null> {
+/** The connection a private webhook URL belongs to, of the kind the route serves (so a WhatsApp URL can't post contacts). */
+export async function getByHookHash(hash: string, provider: "webhook_in" | "whatsapp" = "webhook_in"): Promise<IntegrationRow | null> {
   const { data, error } = await db()
     .from("integrations")
     .select("*")
     .eq("hook_token_hash", hash)
-    .eq("provider", "webhook_in")
+    .eq("provider", provider)
     .maybeSingle();
   if (error) throw error;
   return (data as IntegrationRow) ?? null;

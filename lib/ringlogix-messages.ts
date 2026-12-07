@@ -91,6 +91,12 @@ export interface SmsConversation {
   /** A name somebody gave the conversation, where one was given. */
   name: string;
   hasMedia: boolean;
+  /** Where it happens: a text through RingLogix (the default) or WhatsApp. */
+  channel?: "sms" | "whatsapp";
+  /** WhatsApp: the name on their WhatsApp profile. */
+  waName?: string;
+  /** WhatsApp: until when a free-form reply is allowed (ms); 0 = only a template. */
+  waReplyUntil?: number;
 }
 
 export interface SmsMessage {
@@ -132,6 +138,10 @@ export interface SmsMessage {
    * until RingLogix lists the real message (which has no id to fetch yet).
    */
   localPreview?: string;
+  /** WhatsApp: the kind of message (text, image, document, template…). */
+  waType?: string;
+  /** WhatsApp: why it didn't go through. */
+  error?: string;
 }
 
 /**

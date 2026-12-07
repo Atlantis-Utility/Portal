@@ -12,12 +12,13 @@ export type ProviderId =
   | "google_sheets"
   | "webhook_in"
   | "webhook_out"
+  | "whatsapp"
   // Planned:
   | "salesforce" | "zoho" | "pipedrive" | "freshsales" | "activecampaign" | "copper"
   | "gohighlevel" | "monday" | "airtable" | "calendly" | "quickbooks" | "stripe"
   | "dynamics" | "zapier" | "make" | "n8n";
 
-export type ProviderCategory = "CRM" | "Spreadsheets" | "Webhooks & automation" | "Scheduling" | "Billing";
+export type ProviderCategory = "Messaging" | "CRM" | "Spreadsheets" | "Webhooks & automation" | "Scheduling" | "Billing";
 
 /** A field the person fills in to connect. */
 export interface ConnectField {
@@ -54,6 +55,26 @@ const syncMinutesField: ConnectField = {
 };
 
 export const PROVIDERS: Provider[] = [
+  {
+    id: "whatsapp",
+    label: "WhatsApp",
+    category: "Messaging",
+    blurb: "Send and receive WhatsApp in Messages, beside your texts, through your own WhatsApp Business number (Meta's Cloud API).",
+    available: true,
+    syncs: false,
+    fields: [
+      { key: "phoneNumberId", label: "Phone number ID", placeholder: "123456789012345", help: "In Meta's developer dashboard: WhatsApp → API Setup, under the number. Not the phone number itself." },
+      { key: "wabaId", label: "WhatsApp Business Account ID", placeholder: "102345678901234", help: "On the same page. Needed for templates (to start a conversation)." },
+      { key: "accessToken", label: "Permanent access token", secret: true, multiline: true, help: "A System User token from Meta Business Settings with whatsapp_business_messaging and whatsapp_business_management. The temporary 24-hour token stops working tomorrow." },
+      { key: "appSecret", label: "App secret", secret: true, help: "The Meta app's App Secret (App settings → Basic). Every message Meta sends here is checked against it." },
+    ],
+    howTo: [
+      "In developers.facebook.com, open (or create) a Business app with the WhatsApp product, and add your business number under WhatsApp → API Setup.",
+      "Copy the Phone number ID and WhatsApp Business Account ID from that page.",
+      "In Meta Business Settings → System users, create a user, give it the app and the WhatsApp account, and generate a permanent token with whatsapp_business_messaging and whatsapp_business_management.",
+      "Copy the App secret from App settings → Basic, then save. You'll get a callback URL and verify token to paste into WhatsApp → Configuration → Webhook, subscribed to \"messages\".",
+    ],
+  },
   {
     id: "hubspot",
     label: "HubSpot",
@@ -140,10 +161,30 @@ export const PROVIDERS: Provider[] = [
       },
     ],
   },
+  {
+    id: "zoho",
+    label: "Zoho CRM",
+    category: "CRM",
+    blurb: "Brings your Zoho CRM contacts and leads in, so texts and calls show who they are. Read-only: nothing is written back.",
+    available: true,
+    syncs: true,
+    fields: [
+      { key: "dataCenter", label: "Data centre", placeholder: "com", help: "Where the Zoho account lives: com (US), eu, in, com.au, jp, ca, sa or uk. It's the end of the address you sign in at: crm.zoho.com is com." },
+      { key: "clientId", label: "Client ID", placeholder: "1000.XXXXXXXXXX" },
+      { key: "clientSecret", label: "Client secret", secret: true },
+      { key: "code", label: "Grant code", secret: true, optional: true, help: "Made in the Self Client and good for a few minutes, so paste it and save straight away. Only needed to connect, or to reconnect." },
+      syncMinutesField,
+    ],
+    howTo: [
+      "Sign in to api-console.zoho.com with the Zoho CRM account, then Add Client → Self Client → Create.",
+      "Copy the Client ID and Client Secret into this form.",
+      "On the Generate Code tab, enter the scope ZohoCRM.modules.contacts.READ,ZohoCRM.modules.leads.READ,ZohoCRM.users.READ, pick 10 minutes and press Create.",
+      "Paste that code as the grant code and save straight away.",
+    ],
+  },
   // ── Planned ──
   ...([
     ["salesforce", "Salesforce", "CRM"],
-    ["zoho", "Zoho CRM", "CRM"],
     ["pipedrive", "Pipedrive", "CRM"],
     ["freshsales", "Freshsales", "CRM"],
     ["activecampaign", "ActiveCampaign", "CRM"],

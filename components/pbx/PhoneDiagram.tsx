@@ -20,6 +20,25 @@ export function keysPerPage(model: string): number {
   return /T53|T43|T33/i.test(model) ? 8 : 10;
 }
 
+/**
+ * How the phone pages its keys. Up to one screenful, every key is a key. Past
+ * that, the last key of each page becomes the Page key (RingLogix's "Page
+ * Scroll"), so each page holds one key fewer: on a T54W, keys 1-9 are page
+ * 1, keys 10-18 page 2, and so on. `used` is the number of keys up to and
+ * including the last one assigned.
+ */
+export function pageLayout(model: string, used: number): { slots: number; perPage: number; paged: boolean } {
+  const slots = keysPerPage(model);
+  const paged = used > slots;
+  return { slots, perPage: paged ? slots - 1 : slots, paged };
+}
+
+/** Keys up to and including the last one assigned. */
+export const usedKeys = (keys: ReadonlyArray<unknown>) => {
+  for (let i = keys.length - 1; i >= 0; i--) if (keys[i]) return i + 1;
+  return 0;
+};
+
 // Icon colour per kind on the screen.
 const KIND_TONE: Record<string, string> = {
   line: "#22c55e",
@@ -75,11 +94,11 @@ export default function PhoneDiagram({ model, keys, selected, onSelect }: {
   selected: number | null;
   onSelect: (i: number) => void;
 }) {
-  const per = keysPerPage(model);
+  const { slots: per, perPage, paged } = pageLayout(model, usedKeys(keys));
   const side = per / 2;
-  const pages = Math.max(1, Math.ceil(Math.max(keys.length, 1) / per));
-  const page = selected === null ? 0 : Math.floor(selected / per);
-  const first = page * per;
+  const pages = Math.max(1, Math.ceil(Math.max(keys.length, 1) / perPage));
+  const page = selected === null ? 0 : Math.min(pages - 1, Math.floor(selected / perPage));
+  const first = page * perPage;
 
   // Geometry (viewBox units).
   const W = 560, H = 500;
@@ -155,6 +174,20 @@ export default function PhoneDiagram({ model, keys, selected, onSelect }: {
 
         {Array.from({ length: per }, (_, i) => {
           const { n, left, cy } = slot(i);
+          if (paged && i === per - 1) {
+            // The Page key: pressing it turns to the next page.
+            const next = ((page + 1) % pages) * perPage;
+            const kx = mod.x + mod.w - 12 - 26;
+            return (
+              <g key={i} onClick={() => onSelect(next)} className="cursor-pointer">
+                <rect x={kx} y={cy - 4.5} width="26" height="9" rx="4.5" fill={DARK_KEY} stroke={DARK_KEY_EDGE} strokeWidth="1" />
+                <g transform={`translate(${scr.x + scr.w - 9}, ${cy})`} fill="none" stroke="#cbd5e1" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="-4" y="-4.5" width="8" height="9" rx="1.2" /><path d="M-1.8 -1.5 H1.8 M-1.8 1 H1.8" />
+                </g>
+                <text x={scr.x + scr.w - 18} y={cy + 3.6} textAnchor="end" fontSize="10" fill="#cbd5e1" fontFamily={FONT}>Page {page + 1}/{pages}</text>
+              </g>
+            );
+          }
           const k = keys[n];
           const exists = n < keys.length;
           const on = selected === n;

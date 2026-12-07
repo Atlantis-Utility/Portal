@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, CheckCircle2, Eraser, Lock, LockOpen, RefreshCw, Ro
 import Drawer from "@/components/ui/Drawer";
 import Select from "@/components/ui/Select";
 import { useToast } from "@/lib/toast";
-import PhoneDiagram, { keysPerPage, type DiagramKey } from "./PhoneDiagram";
+import PhoneDiagram, { pageLayout, usedKeys, type DiagramKey } from "./PhoneDiagram";
 
 /**
  * A desk phone's keys, edited beside a drawing of the phone: pick a key in
@@ -59,7 +59,6 @@ export default function ButtonEditor({
   const [saving, setSaving] = useState(false);
   const rowRefs = useRef<Record<number, HTMLLIElement | null>>({});
 
-  const per = keysPerPage(phone.model);
   const nameOf = useMemo(() => {
     const m = new Map<string, string>();
     for (const p of people) m.set(p.user, p.name);
@@ -77,9 +76,13 @@ export default function ButtonEditor({
         if (!r.ok) { setError(b.error ?? "Couldn't load the buttons."); return; }
         const data = b as Loaded;
         const keys = data.buttons.filter((x) => !x.kept);
-        const count = Math.max(per * 3, ...keys.map((k) => k.order));
+        // Three pages' worth, or up to the last key that's set if that's further.
+        const last = Math.max(0, ...keys.filter((k) => k.feature).map((k) => k.order));
+        const count = Math.max(pageLayout(phone.model, last).perPage * 3, last);
         const s: Slot[] = Array.from({ length: count }, blank);
+        // Blank keys are blank slots already; writing them would stretch the list.
         for (const k of keys) {
+          if (!k.feature) continue;
           s[k.order - 1] = { feature: k.feature as Feature, target: k.dynamic ? "All" : k.target, label: k.label, locked: k.locked, dynamic: k.dynamic, timeframeUser: k.timeframeUser };
         }
         // A phone with no layout yet starts with its own line on key 1.
@@ -90,7 +93,7 @@ export default function ButtonEditor({
       })
       .catch(() => { if (live) setError("Couldn't load the buttons."); });
     return () => { live = false; };
-  }, [phone.mac, phone.extension, query, people, per]);
+  }, [phone.mac, phone.extension, phone.model, query, people]);
 
   const changed = JSON.stringify(slots) !== JSON.stringify(start);
   const kept = (loaded?.buttons ?? []).filter((x) => x.kept);
@@ -150,8 +153,10 @@ export default function ButtonEditor({
   }
 
   const diagram: Array<DiagramKey | null> = slots.map((s) => (s.feature ? { label: display(s), kind: DIAGRAM_KIND[s.feature] ?? "other" } : null));
-  const pages = Math.ceil(slots.length / per);
-  const page = Math.floor(sel / per);
+  // Past one screenful the phone gives up a key per page to its Page key.
+  const { perPage, paged } = pageLayout(phone.model, usedKeys(slots.map((s) => s.feature)));
+  const pages = Math.ceil(slots.length / perPage);
+  const page = Math.min(pages - 1, Math.floor(sel / perPage));
   const userChoices = (loaded?.users ?? []).map((u) => ({ value: u.user, label: `${u.user} · ${u.name || "No name"}${u.kind !== "person" ? ` (${u.kind})` : ""}` }));
   const personChoices = people.map((p) => ({ value: p.user, label: `${p.user} · ${p.name}` }));
 
@@ -180,8 +185,8 @@ export default function ButtonEditor({
             {pages > 1 && (
               <span className="segmented w-full">
                 {Array.from({ length: pages }, (_, p) => (
-                  <button key={p} type="button" className="segmented-item flex-1" aria-pressed={page === p} onClick={() => pick(p * per)}>
-                    Keys {p * per + 1}–{Math.min(slots.length, (p + 1) * per)}
+                  <button key={p} type="button" className="segmented-item flex-1" aria-pressed={page === p} onClick={() => pick(p * perPage)}>
+                    Keys {p * perPage + 1}–{Math.min(slots.length, (p + 1) * perPage)}
                   </button>
                 ))}
               </span>
@@ -201,11 +206,11 @@ export default function ButtonEditor({
             {Array.from({ length: pages }, (_, p) => (
               <section key={p} className="space-y-2">
                 <h4 className="text-[12px] font-semibold uppercase tracking-wide text-fg-subtle px-1">
-                  Page {p + 1} · keys {p * per + 1}–{Math.min(slots.length, (p + 1) * per)}
+                  Page {p + 1} · keys {p * perPage + 1}–{Math.min(slots.length, (p + 1) * perPage)}
                 </h4>
                 <ol className="space-y-2">
-                  {slots.slice(p * per, (p + 1) * per).map((s, k) => {
-                    const i = p * per + k;
+                  {slots.slice(p * perPage, (p + 1) * perPage).map((s, k) => {
+                    const i = p * perPage + k;
                     const on = sel === i;
                     const kind = kindOf(s.feature);
                     return (
@@ -310,6 +315,15 @@ export default function ButtonEditor({
                       </li>
                     );
                   })}
+                  {paged && (
+                    <li className="rounded-xl border border-dashed border-line bg-surface-2/50 flex items-center gap-3 px-3 py-2" aria-label="Page key">
+                      <span className="w-6 h-6 rounded-full flex items-center justify-center text-[11.5px] font-semibold bg-surface-2 text-fg-subtle shrink-0">P</span>
+                      <span className="min-w-0">
+                        <span className="block text-sm text-fg-muted">Page scroll</span>
+                        <span className="block text-[11.5px] text-fg-subtle">The phone&apos;s last key on every page turns the page; it can&apos;t be changed.</span>
+                      </span>
+                    </li>
+                  )}
                 </ol>
               </section>
             ))}

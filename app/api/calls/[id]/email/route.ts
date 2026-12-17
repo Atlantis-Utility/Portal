@@ -3,16 +3,18 @@ import { ApiAuthError, requireEmployee } from "@/lib/api-auth";
 import { callDetail } from "@/lib/call-intel";
 import { requireCallAccess } from "@/lib/call-access";
 import { isEmailConfigured, sendEmail } from "@/lib/email/resend";
-import { escapeHtml } from "@/lib/email/escape-html";
 import { formatPhone } from "@/lib/utils";
 import { ringlogixFailure } from "@/lib/ringlogix-response";
+import { createServiceRoleClient } from "@/lib/supabase/server";
+import { appOrigin } from "@/lib/app-origin";
+import { avatarIdFor } from "@/lib/avatars";
+import { transcriptEmailHtml } from "@/lib/email/transcript-email";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/i;
 const MAX_TO = 5;
-const stamp = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 /**
  * Emails one call's transcript (and its summary, when there is one) to the
@@ -44,44 +46,43 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const lines = detail.transcript?.lines ?? [];
     if (!lines.length) return NextResponse.json({ error: "This call has no transcript to send." }, { status: 409 });
 
-    const from = escapeHtml(actor.name || actor.email);
-    const heading = escapeHtml(title || "Call transcript");
-    const who = (l: (typeof lines)[number]) =>
-      l.internal || !/^\d{7,}$/.test(l.speaker) ? l.speaker : formatPhone(l.speaker);
+    // Our people with the faces they have in the portal: matched by the
+    // extension that spoke (phone_extensions), then by name. Images are
+    // absolute links to the portal's own avatars, which email can load.
+    const db = createServiceRoleClient();
+    const [{ data: owners }, { data: people }] = await Promise.all([
+      db.from("phone_extensions").select("email, extension").eq("account_id", actor.accountId),
+      db.from("employees").select("name, email, data").eq("account_id", actor.accountId),
+    ]);
+    const byExt = new Map((owners ?? []).map((r) => [String(r.extension), String(r.email).toLowerCase()]));
+    const byEmail = new Map((people ?? []).map((p) => [String(p.email ?? "").toLowerCase(), p]));
+    const byName = new Map((people ?? []).map((p) => [String(p.name ?? "").trim().toLowerCase(), p]));
+    const origin = appOrigin(req);
+    const personOf = (l: (typeof lines)[number]) => {
+      if (!l.internal) return null;
+      const email = l.ext ? byExt.get(l.ext) : undefined;
+      return (email && byEmail.get(email)) || byName.get(l.speaker.trim().toLowerCase()) || null;
+    };
+    const who = (l: (typeof lines)[number]) => {
+      const p = personOf(l);
+      if (p?.name) return String(p.name);
+      return l.internal || !/^\d{7,}$/.test(l.speaker) ? l.speaker : formatPhone(l.speaker);
+    };
+    const face = (l: (typeof lines)[number]) => {
+      if (!l.internal) return `${origin}/avatars/caller.png`;
+      const p = personOf(l);
+      const d = (p?.data ?? {}) as { avatar?: string; gender?: string };
+      return `${origin}/avatars/${avatarIdFor({ avatar: d.avatar, gender: d.gender, email: p?.email ?? (l.ext ? byExt.get(l.ext) : null), name: l.speaker })}.png`;
+    };
 
-    const summary = detail.summary
-      ? `
-      <div style="background:#fcf7f4;border:1px solid #efe4dc;border-radius:12px;padding:16px 18px;margin:0 0 24px;">
-        <p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#b52d00;">Summary</p>
-        <p style="margin:0;font-size:14px;line-height:1.55;">${escapeHtml(detail.summary.summary)}</p>
-        ${detail.summary.nextSteps.length ? `
-        <p style="margin:14px 0 6px;font-size:12px;font-weight:700;color:#6b5f59;">Next steps</p>
-        <ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.55;">
-          ${detail.summary.nextSteps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}
-        </ul>` : ""}
-      </div>`
-      : "";
-
-    const rows = lines.map((l) => `
-        <tr>
-          <td style="vertical-align:top;padding:8px 12px 8px 0;font-size:12px;color:#8a7f79;white-space:nowrap;font-variant-numeric:tabular-nums;">${stamp(l.at)}</td>
-          <td style="vertical-align:top;padding:8px 0;border-bottom:1px solid #f1ebe7;">
-            <div style="font-size:13px;font-weight:700;color:${l.internal ? "#b52d00" : "#1c1513"};">${escapeHtml(who(l))}</div>
-            <div style="font-size:14px;line-height:1.5;color:#1c1513;">${escapeHtml(l.text)}</div>
-          </td>
-        </tr>`).join("");
-
-    const html = `
-    <div style="font-family:Manrope,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:640px;margin:0 auto;color:#1c1513;">
-      <p style="margin:0 0 4px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#df3700;">${escapeHtml(actor.accountName || "Atlantis Portal")}</p>
-      <h1 style="margin:0 0 6px;font-size:22px;line-height:1.3;">${heading}</h1>
-      <p style="margin:0 0 20px;font-size:13px;color:#6b5f59;">Sent by ${from} from the Atlantis Portal.</p>
-      ${note ? `<p style="margin:0 0 20px;font-size:14px;line-height:1.55;border-left:3px solid #df3700;padding:2px 0 2px 12px;">${escapeHtml(note).replace(/\n/g, "<br>")}</p>` : ""}
-      ${summary}
-      <p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#6b5f59;">Transcript</p>
-      <table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;">${rows}</table>
-      <p style="margin:24px 0 0;font-size:12px;color:#8a7f79;">This transcript was written automatically and may contain mistakes.</p>
-    </div>`;
+    const html = transcriptEmailHtml({
+      lines: lines.map((l) => ({ name: who(l), internal: l.internal, face: face(l), text: l.text, at: l.at, key: l.speaker })),
+      title,
+      account: actor.accountName || "",
+      sender: actor.name || actor.email,
+      note,
+      summary: detail.summary ? { text: detail.summary.summary, nextSteps: detail.summary.nextSteps } : null,
+    });
 
     await sendEmail({ to, subject: title ? `Transcript: ${title}` : "Call transcript", html, replyTo: actor.email });
     return NextResponse.json({ ok: true, sent: to.length });

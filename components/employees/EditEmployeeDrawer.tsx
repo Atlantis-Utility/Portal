@@ -219,7 +219,7 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
     <Drawer
       open={open}
       onClose={onClose}
-      title="Edit Profile"
+      title="Edit profile"
       subtitle={`Editing ${employee.name}`}
       footer={
         <>
@@ -234,7 +234,7 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
             disabled={saving}
             className="btn btn-primary"
           >
-            {saving ? "Saving..." : "Save Changes"}
+            {saving ? "Saving..." : "Save changes"}
           </button>
         </>
       }
@@ -247,7 +247,7 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
           </div>
         )}
 
-        <p className="text-xs font-medium text-fg-subtle mb-3">Basic Information</p>
+        <p className="text-xs font-medium text-fg-subtle mb-3">Basic information</p>
 
         <div className="flex items-center gap-4">
           <AvatarEditor
@@ -260,7 +260,7 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
             footnote="Saved with the profile"
           />
           <div className="flex-1 min-w-0">
-            <FormField label="Full Name" required error={errors.name}>
+            <FormField label="Full name" required error={errors.name}>
               <input className={inputClass} value={form.name} onChange={(e) => set("name", e.target.value)} />
             </FormField>
           </div>
@@ -323,7 +323,7 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormField label="Job Title / Role" required error={errors.role}>
+          <FormField label="Job title / role" required error={errors.role}>
             <input className={inputClass} value={form.role} onChange={(e) => set("role", e.target.value)} />
           </FormField>
           <FormField label="Status">
@@ -340,7 +340,7 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormField label="Access Role" hint={isAdmin ? "Workspace permissions" : "Only admins can change this"}>
+          <FormField label="Access role" hint={isAdmin ? "Workspace permissions" : "Only admins can change this"}>
             {isAdmin ? (
               <Select
                 value={form.accessRole}
@@ -360,7 +360,7 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
               </div>
             )}
           </FormField>
-          <FormField label="Start Date">
+          <FormField label="Start date">
             <DateTimePicker
               value={form.startDate}
               onChange={(v) => set("startDate", v)}

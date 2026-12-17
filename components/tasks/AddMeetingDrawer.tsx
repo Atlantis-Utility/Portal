@@ -128,7 +128,7 @@ export default function AddMeetingDrawer({ open, onClose, onAdd }: Props) {
     <Drawer
       open={open}
       onClose={handleClose}
-      title="Schedule Meeting"
+      title="Schedule meeting"
       subtitle="Set up a new meeting with your team"
       width="lg"
       footer={
@@ -151,7 +151,7 @@ export default function AddMeetingDrawer({ open, onClose, onAdd }: Props) {
       <div className="space-y-4">
         <p className="text-xs font-medium text-fg-subtle">Meeting Details</p>
 
-        <FormField label="Meeting Title" required error={errors.title}>
+        <FormField label="Meeting title" required error={errors.title}>
           <input
             className={inputClass}
             placeholder="e.g. Q3 Planning Session"
@@ -198,7 +198,7 @@ export default function AddMeetingDrawer({ open, onClose, onAdd }: Props) {
         </div>
 
         {form.platform !== "in-person" && (
-          <FormField label="Meeting Link" hint="Paste your Zoom / Meet / Teams invite link">
+          <FormField label="Meeting link" hint="Paste your Zoom / Meet / Teams invite link">
             <input
               className={inputClass}
               type="url"

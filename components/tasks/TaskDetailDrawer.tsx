@@ -210,7 +210,7 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
       <Drawer
         open={open}
         onClose={handleClose}
-        title="Edit Task"
+        title="Edit task"
         subtitle="Update task details"
         footer={
           <>
@@ -225,7 +225,7 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
               disabled={saving || !form.title.trim()}
               className="btn btn-primary"
             >
-              {saving ? "Saving…" : "Save Changes"}
+              {saving ? "Saving…" : "Save changes"}
             </button>
           </>
         }
@@ -324,7 +324,7 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
                   onChange={(e) => setF("company", e.target.value)}
                 />
               </FormField>
-              <FormField label="Meeting Date">
+              <FormField label="Meeting date">
                 <DateTimePicker
                   dateOnly
                   value={form.meetingDate}

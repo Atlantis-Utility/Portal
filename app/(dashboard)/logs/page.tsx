@@ -193,7 +193,7 @@ export default function LogsPage() {
   return (
     <div>
       <Header
-        title="Activity Log"
+        title="Activity log"
         subtitle={`${logs.length.toLocaleString()} total entr${logs.length === 1 ? "y" : "ies"}, every change recorded`}
         actions={
           <>

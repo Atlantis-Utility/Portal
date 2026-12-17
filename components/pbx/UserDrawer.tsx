@@ -335,8 +335,8 @@ function RuleEditor({ u, rule, people, allPeople, queues, query, onSaved }: { u:
     <div className="space-y-5">
       {r.always && <p className="text-[13px] rounded-lg px-3 py-2 bg-tint-amber text-ink-amber">Every call is forwarded, so the phones don&apos;t ring.</p>}
       <section className="space-y-3">
-        <Row title="Do Not Disturb" hint="Calls skip the phones and go to the no-answer forward or voicemail.">
-          <Switch on={r.dnd} onChange={(v) => setR({ ...r, dnd: v })} label="Do Not Disturb" />
+        <Row title="Do not disturb" hint="Calls skip the phones and go to the no-answer forward or voicemail.">
+          <Switch on={r.dnd} onChange={(v) => setR({ ...r, dnd: v })} label="Do not disturb" />
         </Row>
         <Row title="Ring their own phones" hint="Desk phone, apps and the portal phone.">
           <Switch on={r.ringOwn} onChange={(v) => setR({ ...r, ringOwn: v })} label="Ring own phones" />

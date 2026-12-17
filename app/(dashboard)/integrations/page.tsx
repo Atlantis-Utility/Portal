@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { usePolling } from "@/lib/use-polling";
 import {
-  Plug, RefreshCw, CheckCircle2, AlertCircle, Clock, Play, Pause, Trash2, Pencil, X, Copy,
+  Plug, RefreshCw, CheckCircle2, AlertCircle, Clock, Play, Pause, Trash2, Pencil, Copy,
   ChevronDown, Send, Link2, KeyRound, Search,
   Webhook,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
-import Overlay from "@/components/ui/Overlay";
+import Modal from "@/components/ui/Modal";
 import { useToast } from "@/lib/toast";
 import { useConfirm } from "@/lib/confirm";
 import {
@@ -516,13 +516,22 @@ function ConnectForm({
   const field = "input";
 
   return (
-    <Overlay onDismiss={onClose} dismissable={!saving} className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3 md:p-6">
-      <div className="bg-surface border border-line rounded-xl shadow-lg w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden">
-        <header className="flex items-center justify-between px-5 py-3.5 border-b border-line shrink-0">
-          <p className="section-title">{existing ? `Edit ${existing.name}` : `Connect ${provider.label}`}</p>
-          <button onClick={onClose} className="btn btn-sm btn-ghost btn-icon"><X /></button>
-        </header>
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+    <Modal
+      onClose={onClose}
+      dismissable={!saving}
+      title={existing ? `Edit ${existing.name}` : `Connect ${provider.label}`}
+      subtitle={provider.category}
+      icon={<ProviderMark id={provider.id} label={provider.label} size="sm" />}
+      iconPlain
+      footer={<>
+        <button onClick={onClose} className="btn btn-secondary">Cancel</button>
+        <button onClick={save} disabled={saving} className="btn btn-primary">
+          {saving && <RefreshCw className="animate-spin" />}
+          {existing ? "Save" : "Connect"}
+        </button>
+      </>}
+    >
+        <div className="space-y-4">
           {provider.howTo && (
             <ol className="text-xs text-fg-muted bg-tint-blue rounded-lg px-4 py-3 space-y-1 list-decimal list-inside">
               {provider.howTo.map((s) => <li key={s}>{s}</li>)}
@@ -592,19 +601,7 @@ function ConnectForm({
             Credentials are encrypted on the server and never shown again. This app only reads from {provider.label}; it doesn&apos;t change anything there.
           </p>
         </div>
-        <footer className="flex justify-end gap-2 px-5 py-3 border-t border-line shrink-0">
-          <button onClick={onClose} className="btn btn-secondary">Cancel</button>
-          <button
-            onClick={save}
-            disabled={saving}
-            className="btn btn-primary"
-          >
-            {saving && <RefreshCw className="animate-spin" />}
-            {existing ? "Save" : "Connect"}
-          </button>
-        </footer>
-      </div>
-    </Overlay>
+    </Modal>
   );
 }
 
@@ -628,12 +625,8 @@ function CopyField({ label, value }: { label: string; value: string }) {
 function WhatsAppHook({ url, onClose }: { url: string; onClose: () => void }) {
   const token = url.split("/").pop() ?? "";
   return (
-    <Overlay onDismiss={onClose} className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3 md:p-6">
-      <div className="bg-surface border border-line rounded-xl shadow-lg w-full max-w-lg p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <p className="section-title">Point WhatsApp here</p>
-          <button onClick={onClose} className="btn btn-sm btn-ghost btn-icon"><X /></button>
-        </div>
+    <Modal onClose={onClose} title="Point WhatsApp here" subtitle="Paste these into Meta's developer dashboard." icon={<Link2 />} footer={<button onClick={onClose} className="btn btn-primary">Done</button>}>
+      <div className="space-y-4">
         <p className="text-xs text-ink-rose bg-tint-rose rounded-lg px-3 py-2">
           Copy both now. They&apos;re only shown this once; if they&apos;re lost, remove WhatsApp here and connect it again.
         </p>
@@ -646,7 +639,7 @@ function WhatsAppHook({ url, onClose }: { url: string; onClose: () => void }) {
           <li>Back here, press Test on the WhatsApp connection.</li>
         </ol>
       </div>
-    </Overlay>
+    </Modal>
   );
 }
 
@@ -655,12 +648,8 @@ function HookUrl({ url, onClose }: { url: string; onClose: () => void }) {
   if (url.includes("/api/whatsapp/hook/")) return <WhatsAppHook url={url} onClose={onClose} />;
   const example = `curl -X POST '${url}' \\\n  -H 'Content-Type: application/json' \\\n  -d '{"name":"Jane Example","phone":"555-555-0100","email":"jane@example.com"}'`;
   return (
-    <Overlay onDismiss={onClose} className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3 md:p-6">
-      <div className="bg-surface border border-line rounded-xl shadow-lg w-full max-w-lg p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <p className="section-title">Your webhook URL</p>
-          <button onClick={onClose} className="btn btn-sm btn-ghost btn-icon"><X /></button>
-        </div>
+    <Modal onClose={onClose} title="Your webhook URL" subtitle="Anything that posts contacts to it adds them here." icon={<Link2 />} footer={<button onClick={onClose} className="btn btn-primary">Done</button>}>
+      <div className="space-y-4">
         <p className="text-xs text-ink-rose bg-tint-rose rounded-lg px-3 py-2">
           Copy it now. It&apos;s only shown this once; if it&apos;s lost, make a new one. Anyone with it can add contacts, so keep it private.
         </p>
@@ -678,6 +667,6 @@ function HookUrl({ url, onClose }: { url: string; onClose: () => void }) {
           <pre className="text-[11px] font-mono bg-surface-2 border border-line rounded-lg p-3 overflow-x-auto whitespace-pre">{example}</pre>
         </div>
       </div>
-    </Overlay>
+    </Modal>
   );
 }

@@ -2,13 +2,15 @@
 
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { DialogFooter, DialogHeader } from "@/components/ui/DialogParts";
 
 interface DrawerProps {
   open: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
+  /** A small icon beside the title. */
+  icon?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
   width?: "md" | "lg" | "xl";
@@ -19,6 +21,7 @@ export default function Drawer({
   onClose,
   title,
   subtitle,
+  icon,
   children,
   footer,
   width = "md",
@@ -54,30 +57,12 @@ export default function Drawer({
           width === "xl" ? "sm:max-w-275" : width === "lg" ? "sm:max-w-150" : "sm:max-w-120"
         }`}
       >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-4 border-b border-line shrink-0">
-          <div className="min-w-0">
-            <h2 className="text-[15px] leading-6 font-semibold text-fg wrap-break-word">{title}</h2>
-            {subtitle && <p className="text-[13px] text-fg-muted mt-0.5 wrap-break-word">{subtitle}</p>}
-          </div>
-          <button
-            onClick={onClose}
-            className="btn btn-ghost btn-sm btn-icon -mr-1.5 shrink-0"
-            aria-label="Close"
-          >
-            <X />
-          </button>
-        </div>
+        <DialogHeader title={title} subtitle={subtitle} icon={icon} onClose={onClose} />
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5">{children}</div>
 
-        {/* Footer — buttons stretch full width when they'd otherwise be cramped */}
-        {footer && (
-          <div className="shrink-0 border-t border-line bg-surface-2 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-end gap-2 sm:gap-3 [&>button]:flex-1 sm:[&>button]:flex-none">
-            {footer}
-          </div>
-        )}
+        {footer && <DialogFooter>{footer}</DialogFooter>}
       </div>
     </div>
 );

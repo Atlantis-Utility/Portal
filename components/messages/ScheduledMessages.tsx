@@ -360,16 +360,15 @@ function Modal({
   onClose, title, action, children,
 }: { onClose?: () => void; title?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <Overlay onDismiss={onClose ?? (() => {})} className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-3 md:p-6">
-      <div className="bg-canvas border border-line rounded-xl shadow-lg w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden">
-        <header className="flex items-center justify-between gap-3 px-5 h-14 border-b border-line bg-surface shrink-0">
-          <p className="flex items-center gap-2 text-sm font-semibold text-fg">
-            <CalendarClock className="w-4 h-4 text-fg-muted" /> {title ?? "Workflow"}
-          </p>
-          <div className="flex items-center gap-2">
+    <Overlay onDismiss={onClose ?? (() => {})} className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[1px] flex items-center justify-center p-3 md:p-6">
+      <div className="bg-canvas border border-line rounded-2xl shadow-xl w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden">
+        <header className="flex items-center gap-3 px-4 sm:px-6 py-4 border-b border-line bg-surface shrink-0">
+          <span className="w-9 h-9 rounded-full bg-brand-tint text-brand-strong flex items-center justify-center shrink-0"><CalendarClock className="w-[18px] h-[18px]" /></span>
+          <h2 className="font-display text-[17px] leading-6 font-bold tracking-[-0.015em] text-fg min-w-0 flex-1 truncate">{title ?? "Workflow"}</h2>
+          <div className="flex items-center gap-2 shrink-0">
             {action}
             {onClose && (
-              <button onClick={onClose} className="btn btn-ghost btn-sm btn-icon" aria-label="Close">
+              <button onClick={onClose} className="btn btn-ghost btn-sm btn-icon -mr-1.5" aria-label="Close" data-tip="Close">
                 <X />
               </button>
             )}

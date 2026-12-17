@@ -154,7 +154,7 @@ export default function AddTaskDrawer({ open, onClose, onAdd, defaultColumn, ini
     <Drawer
       open={open}
       onClose={handleClose}
-      title="New Task"
+      title="New task"
       subtitle="Add a task to the board"
       footer={
         <>

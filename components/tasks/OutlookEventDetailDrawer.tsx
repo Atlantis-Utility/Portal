@@ -262,7 +262,7 @@ export default function OutlookEventDetailDrawer({
       open={open}
       onClose={onClose}
       title={event.title}
-      subtitle="Outlook Calendar event"
+      subtitle="Outlook event"
       footer={
         <>
           {event.htmlLink && (

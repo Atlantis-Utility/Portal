@@ -4,14 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { saveContact } from "@/lib/contact-save";
 import { usePolling } from "@/lib/use-polling";
 import { useConfirm } from "@/lib/confirm";
-import Overlay from "@/components/ui/Overlay";
+import Modal from "@/components/ui/Modal";
 import Header from "@/components/layout/Header";
 import CallLink from "@/components/phone/CallLink";
 import ContactDrawer from "@/components/contacts/ContactDrawer";
 import PersonAvatar from "@/components/ui/PersonAvatar";
 import { useContactMeta, SOURCE_BADGE } from "@/components/contacts/contact-source";
 import ExportMenu from "@/components/ui/ExportMenu";
-import { BookUser, Phone, Search, RefreshCw, AlertCircle, Plus, X, Trash2, MessageSquare, UserRoundPlus, ArrowLeft, Send } from "lucide-react";
+import { BookUser, Phone, Search, RefreshCw, AlertCircle, Plus, Trash2, MessageSquare, UserRoundPlus, ArrowLeft, Send } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { contactText, setPendingShare } from "@/components/messages/ShareContact";
@@ -219,7 +219,7 @@ export default function ContactsPage() {
               className="btn btn-primary"
             >
               <Plus />
-              Add Contact
+              Add contact
             </button>
           </>
         }
@@ -406,15 +406,21 @@ export default function ContactsPage() {
 
       {/* Add Contact Modal */}
       {showModal && (
-        <Overlay onDismiss={() => setShowModal(false)} className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4">
-          <div className="card shadow-lg w-full max-w-md">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-line">
-              <p className="section-title">Add Contact</p>
-              <button onClick={() => { setShowModal(false); setSaveError(""); }} className="btn btn-ghost btn-sm btn-icon">
-                <X />
-              </button>
-            </div>
-            <div className="p-5 space-y-3">
+        <Modal
+          onClose={() => { setShowModal(false); setSaveError(""); }}
+          title="Add contact"
+          subtitle="Saved to the phone system, so it shows on desk phones and in the mobile app."
+          icon={<UserRoundPlus />}
+          dismissable={!saving}
+          footer={<>
+            <button onClick={() => { setShowModal(false); setSaveError(""); }} className="btn btn-secondary">Cancel</button>
+            <button onClick={addContact} disabled={saving} className="btn btn-primary">
+              {saving && <RefreshCw className="animate-spin" />}
+              Add contact
+            </button>
+          </>}
+        >
+            <div className="space-y-4">
               {!user.trim() && (
                 <div>
                   <label className="field-label">Save to extension *</label>
@@ -430,11 +436,11 @@ export default function ContactsPage() {
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="field-label">First Name *</label>
+                  <label className="field-label">First name *</label>
                   <input type="text" value={form.first_name} onChange={(e) => setForm((f) => ({ ...f, first_name: e.target.value }))} className="input" />
                 </div>
                 <div>
-                  <label className="field-label">Last Name *</label>
+                  <label className="field-label">Last name *</label>
                   <input type="text" value={form.last_name} onChange={(e) => setForm((f) => ({ ...f, last_name: e.target.value }))} className="input" />
                 </div>
               </div>
@@ -443,11 +449,11 @@ export default function ContactsPage() {
                 <input type="text" value={form.company} onChange={(e) => setForm((f) => ({ ...f, company: e.target.value }))} className="input" />
               </div>
               <div>
-                <label className="field-label">Work Phone</label>
+                <label className="field-label">Work phone</label>
                 <input type="text" value={form.work_phone} onChange={(e) => setForm((f) => ({ ...f, work_phone: e.target.value }))} className="input" />
               </div>
               <div>
-                <label className="field-label">Cell Phone</label>
+                <label className="field-label">Cell phone</label>
                 <input type="text" value={form.cell_phone} onChange={(e) => setForm((f) => ({ ...f, cell_phone: e.target.value }))} className="input" />
               </div>
               <div>
@@ -456,15 +462,7 @@ export default function ContactsPage() {
               </div>
               {saveError && <p className="text-xs text-ink-rose">{saveError}</p>}
             </div>
-            <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-line">
-              <button onClick={() => { setShowModal(false); setSaveError(""); }} className="btn btn-secondary">Cancel</button>
-              <button onClick={addContact} disabled={saving} className="btn btn-primary">
-                {saving && <RefreshCw className="animate-spin" />}
-                Add Contact
-              </button>
-            </div>
-          </div>
-        </Overlay>
+        </Modal>
       )}
     </div>
   );

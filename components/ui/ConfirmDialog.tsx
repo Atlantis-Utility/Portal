@@ -63,7 +63,7 @@ function Dialog({ title, description, confirmLabel, onConfirm, onCancel, loading
           }
         </div>
 
-        <h2 className="text-[15px] font-semibold text-fg mb-1">{title}</h2>
+        <h2 className="font-display text-[17px] leading-6 font-bold tracking-[-0.015em] text-fg mb-1">{title}</h2>
         <p className="text-sm text-fg-muted leading-relaxed mb-5 whitespace-pre-line">{description}</p>
 
         {confirmText && (

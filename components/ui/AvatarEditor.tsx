@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, X, Smile } from "lucide-react";
-import Overlay from "@/components/ui/Overlay";
+import { Pencil, Smile } from "lucide-react";
+import Modal from "@/components/ui/Modal";
 import Select from "@/components/ui/Select";
 import PersonAvatar from "@/components/ui/PersonAvatar";
 import AvatarPicker from "@/components/ui/AvatarPicker";
@@ -80,17 +80,16 @@ export default function AvatarEditor({
       </span>
 
       {open && (
-        <Overlay onDismiss={() => setOpen(false)} className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div role="dialog" aria-modal="true" aria-label="Choose an avatar" className="relative w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-line bg-surface shadow-xl overflow-hidden">
-            <div className="flex items-center gap-3 px-5 py-4 border-b border-line">
-              <PersonAvatar avatar={shown} gender="" name={name} size="md" tip={false} />
-              <div className="min-w-0">
-                <p className="font-display text-[15px] font-bold text-fg leading-tight">Choose an avatar</p>
-                <p className="text-xs text-fg-subtle truncate">{note ?? (name ? `For ${name}` : "Pick any face")}</p>
-              </div>
-              <button type="button" onClick={() => setOpen(false)} className="btn btn-ghost btn-sm btn-icon ml-auto" aria-label="Close" data-tip="Close"><X /></button>
-            </div>
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <Modal
+          onClose={() => setOpen(false)}
+          title="Choose an avatar"
+          subtitle={note ?? (name ? `For ${name}` : "Pick any face")}
+          icon={<PersonAvatar avatar={shown} gender="" name={name} size="md" tip={false} />}
+          iconPlain
+          footerNote={<><Smile className="w-3.5 h-3.5" />{footnote}</>}
+          footer={<button type="button" onClick={() => setOpen(false)} className="btn btn-primary">Done</button>}
+        >
+            <div className="space-y-4">
               {onGenderChange && (
                 <div className="max-w-60">
                   <label className="field-label">Gender</label>
@@ -100,12 +99,7 @@ export default function AvatarEditor({
               )}
               <AvatarPicker value={value} onChange={onChange} gender={gender ?? ""} email={key} />
             </div>
-            <div className="flex items-center justify-between gap-2 px-5 py-3 border-t border-line">
-              <p className="text-xs text-fg-subtle flex items-center gap-1.5"><Smile className="w-3.5 h-3.5" />{footnote}</p>
-              <button type="button" onClick={() => setOpen(false)} className="btn btn-primary btn-sm">Done</button>
-            </div>
-          </div>
-        </Overlay>
+        </Modal>
       )}
     </>
   );

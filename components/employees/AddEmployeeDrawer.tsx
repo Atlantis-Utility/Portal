@@ -159,7 +159,7 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
     <Drawer
       open={open}
       onClose={handleClose}
-      title="Add User"
+      title="Add user"
       subtitle="Fill in the details to add a new team member"
       footer={
         <>
@@ -174,7 +174,7 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
             disabled={saving}
             className="btn btn-primary"
           >
-            {saving ? "Saving..." : invite ? "Add and invite" : "Add User"}
+            {saving ? "Saving..." : invite ? "Add and invite" : "Add user"}
           </button>
         </>
       }
@@ -187,9 +187,9 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
           </div>
         )}
 
-        <p className="text-xs font-medium text-fg-subtle mb-3">Basic Information</p>
+        <p className="text-xs font-medium text-fg-subtle mb-3">Basic information</p>
 
-        <FormField label="Full Name" required error={errors.name}>
+        <FormField label="Full name" required error={errors.name}>
           <input
             className={inputClass}
             placeholder="e.g. Jordan Smith"
@@ -223,7 +223,7 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormField label="Job Title / Role" required error={errors.role}>
+          <FormField label="Job title / role" required error={errors.role}>
             <input
               className={inputClass}
               placeholder="e.g. Senior Software Engineer"
@@ -245,7 +245,7 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormField label="Access Role" hint="Workspace permissions">
+          <FormField label="Access role" hint="Workspace permissions">
             <Select
               value={form.accessRole}
               onChange={(v) => set("accessRole", v)}
@@ -258,7 +258,7 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
               ]}
             />
           </FormField>
-          <FormField label="Start Date" error={errors.startDate}>
+          <FormField label="Start date" error={errors.startDate}>
             <DateTimePicker
               value={form.startDate}
               onChange={(v) => set("startDate", v)}

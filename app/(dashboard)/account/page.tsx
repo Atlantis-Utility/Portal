@@ -269,7 +269,7 @@ export default function AccountPage() {
   return (
     <div>
       <Header
-        title="My Account"
+        title="My account"
         subtitle="Manage your profile and contact details"
         actions={
           !editing ? (
@@ -295,7 +295,7 @@ export default function AccountPage() {
                 className="btn btn-primary"
               >
                 <Check />
-                {saving ? "Saving…" : "Save Changes"}
+                {saving ? "Saving…" : "Save changes"}
               </button>
             </div>
           )
@@ -322,13 +322,13 @@ export default function AccountPage() {
           {/* Identity */}
           <section className="card">
             <div className="px-5 py-4 border-b border-line">
-              <h2 className="section-title">Basic Information</h2>
+              <h2 className="section-title">Basic information</h2>
             </div>
 
             <div className="p-5">
             {editing ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField label="Full Name" required>
+                <FormField label="Full name" required>
                   <input autoFocus className={inputClass} value={name}
                     onChange={(e) => { setName(e.target.value); setError(""); }}
                     placeholder="Your full name" />
@@ -400,13 +400,13 @@ export default function AccountPage() {
                 </div>
 
                 {!employee && (
-                  <FormField label="Additional Email" hint="Optional">
+                  <FormField label="Additional email" hint="Optional">
                     <input className={inputClass} type="email" value={altEmail}
                       onChange={(e) => setAltEmail(e.target.value)} placeholder="alt@example.com" />
                   </FormField>
                 )}
 
-                <FormField label="Phone Number" hint="Optional">
+                <FormField label="Phone number" hint="Optional">
                   <input className={inputClass} type="tel" value={phone}
                     onChange={(e) => setPhone(e.target.value)} placeholder="+1 (555) 000-0000" />
                 </FormField>

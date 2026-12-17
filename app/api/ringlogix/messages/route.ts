@@ -6,6 +6,8 @@ import { externalContactsByPhone } from "@/lib/integrations/store";
 import { connectionFor, waConversations } from "@/lib/whatsapp";
 import { getContacts, getMessageSessions, getSubscribers, isConfigured } from "@/lib/ringlogix";
 import { ringlogixFailure } from "@/lib/ringlogix-response";
+import { listNumbers } from "@/lib/pbx/numbers";
+import { withCache } from "@/lib/server-cache";
 import {
   normalizeSession, sortConversations, dedupeConversations, namesByExtension,
   type RawMessageSession, type SmsConversation,
@@ -95,6 +97,10 @@ export async function GET() {
   const book = (d: string, u: string) =>
     (getContacts(d, u) as Promise<Array<Record<string, string>>>).catch(() => []);
   const sharedBook = book(domain, "*");
+  // What the phone system calls each of our numbers ("Main", "Office G"),
+  // so a conversation can say which line it's on. Optional: a refused read
+  // just means numbers show without a name.
+  const ourNumbers = withCache(`numbers:${domain}`, 3 * 60_000, () => listNumbers(domain)).catch(() => []);
   // Missing tables before the integrations migration just mean nothing extra.
   const external = externalContactsByPhone(viewer.accountId).catch(() => ({} as Awaited<ReturnType<typeof externalContactsByPhone>>));
   // WhatsApp threads join the same inbox; before the migration there are none.
@@ -153,10 +159,14 @@ export async function GET() {
       senders.push({ number: c.ourNumber, user: c.user });
     }
 
+    const numberLabels: Record<string, string> = {};
+    for (const n of await ourNumbers) if (n.label) numberLabels[n.number.replace(/\D/g, "").slice(-10)] = n.label;
+
     return NextResponse.json({
       domain,
       via,
       senders,
+      numberLabels,
       conversations,
       names: namesByExtension(subscribers ?? []),
       contacts,

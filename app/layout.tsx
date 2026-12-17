@@ -1,13 +1,29 @@
 import type { Metadata } from "next";
 import { ToastProvider } from "@/lib/toast";
 import { ConfirmProvider } from "@/lib/confirm";
-import { Inter, Geist_Mono } from "next/font/google";
+import { Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { ThemeProvider } from "@/lib/theme-context";
 import TooltipLayer from "@/components/ui/TooltipLayer";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
+// The website's type (atlantisutility.com): Manrope for text, LINE Seed for
+// headings and the wordmark. Self-hosted Latin subsets in ./fonts.
+const manrope = localFont({
+  variable: "--font-manrope",
+  src: "./fonts/manrope-variable-latin.woff2",
+  weight: "200 800",
+  display: "swap",
+});
+const lineSeed = localFont({
+  variable: "--font-line-seed",
+  src: [
+    { path: "./fonts/line-seed-jp-400-latin.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/line-seed-jp-700-latin.woff2", weight: "700", style: "normal" },
+  ],
+  display: "swap",
+});
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
@@ -20,7 +36,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t===
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${geistMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${lineSeed.variable} ${geistMono.variable}`}>
       <body className="bg-canvas text-fg antialiased">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <ThemeProvider>

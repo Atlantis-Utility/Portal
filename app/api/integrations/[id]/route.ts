@@ -9,6 +9,7 @@ import { newHookToken } from "@/lib/integrations/crypto";
 import { deliver, syncIntegration, testIntegration } from "@/lib/integrations/engine";
 import { prepareSecret } from "@/lib/integrations/providers";
 import { PAGE, refuse, splitValues } from "@/lib/integrations/api";
+import { recordEvent } from "@/lib/portal-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,11 +57,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
           config,
           secret: sealSecret(secret),
         });
+        await recordEvent({ accountId: actor.accountId, kind: "integration.changed", title: `${row.name} settings were updated`, detail: provider.label, actor: { email: actor.email, name: actor.name }, href: "/integrations" });
         return NextResponse.json({ integration: updated && toView(updated) });
       }
       case "enable":
       case "disable": {
         const updated = await patchIntegration(actor.accountId, id, { enabled: body.do === "enable" });
+        await recordEvent({ accountId: actor.accountId, kind: "integration.changed", title: `${row.name} was turned ${body.do === "enable" ? "on" : "off"}`, detail: provider?.label ?? null, actor: { email: actor.email, name: actor.name }, href: "/integrations" });
         return NextResponse.json({ integration: updated && toView(updated) });
       }
       case "test":
@@ -94,7 +97,9 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
   try {
     const actor = await requirePageAccess(PAGE);
     const { id } = await params;
+    const row = await getIntegration(actor.accountId, id).catch(() => null);
     await deleteIntegration(actor.accountId, id);
+    if (row) await recordEvent({ accountId: actor.accountId, kind: "integration.removed", title: `${row.name} was disconnected`, detail: providerById(row.provider)?.label ?? null, actor: { email: actor.email, name: actor.name }, href: "/integrations" });
     console.log(`[integrations] ${actor.email} removed ${id}`);
     return NextResponse.json({ ok: true });
   } catch (err) {

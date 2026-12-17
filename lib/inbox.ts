@@ -67,6 +67,8 @@ export interface Transfer {
   by: string;
   to: string;
   parked: boolean;
+  /** Handed to the target's voicemail rather than to the person. */
+  voicemail?: boolean;
 }
 
 /** Park spots are call queues 7xx behind the Directed-Parktrieve rule (see lib/phone.ts). */
@@ -93,7 +95,7 @@ interface RawVoicemail {
   remotepath?: string;
 }
 
-const CONCURRENCY = 3; // more than this and RingLogix answers 429
+const CONCURRENCY = 3; // more than this and the phone system answers 429
 
 async function withRetry<T>(work: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
@@ -208,11 +210,19 @@ function toCall(r: RawCall): CallRecord | null {
   const at = Number(r.time_start ?? 0) * 1000;
   if (!at || String(r.hide ?? "0") === "1") return null;
   const type = String(r.type ?? "");
-  const direction = type === "0" ? "out" : type === "1" ? "in" : "internal";
+  // Type 2 is an outside call handed on to someone's voicemail: by the auto
+  // attendant, a queue or a person who picked it up first (by_sub), or
+  // straight there when nobody answered (by_sub = the mailbox's owner).
+  // It's the caller's call, not an internal one. Seen 2026-12-17.
+  const handedOn = type === "2";
+  const direction = type === "0" ? "out" : type === "1" || handedOn ? "in" : "internal";
   const voicemail = /vmail/i.test(r.term_to_uri ?? "");
   const answered = Number(r.time_answer ?? 0) > 0 && !voicemail;
   const fromUser = uriUser(r.orig_from_uri);
-  const transfer = transferOf(r.orig_to_user, r.by_sub);
+  const by = (r.by_sub ?? "").trim();
+  const term = (r.term_sub ?? "").trim();
+  const transfer = transferOf(r.orig_to_user, r.by_sub)
+    ?? (handedOn && by && term && by !== term ? { by, to: term, parked: false, voicemail } : null);
   const dialled = (r.orig_to_user ?? "").trim();
   const featureCode = /^\*\d/.test(dialled) ? dialled : null;
   return {

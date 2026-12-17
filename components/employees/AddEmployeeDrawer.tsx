@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from "react";
 import DateTimePicker from "@/components/ui/DateTimePicker";
 import Drawer from "@/components/ui/Drawer";
-import { addNotification } from "@/lib/notifications";
 import { logActivity } from "@/lib/activity-log";
 import FormField, { inputClass } from "@/components/ui/FormField";
 import Select from "@/components/ui/Select";
@@ -110,13 +109,8 @@ export default function AddEmployeeDrawer({ open, onClose, onAdded }: Props) {
     // mirrors/notifications, so a failure here must not be reported as "the
     // save failed" or block the drawer from closing.
     try {
-      addNotification({
-        prefId: "n-1",
-        icon: "user",
-        title: "New hire added",
-        body: `${newEmp.name} joined as ${newEmp.role}`,
-        href: `/employees/${newEmp.id}`,
-      });
+      // The portal notification is written by the database itself
+      // (supabase/migration-portal-events.sql), so nobody can fake one.
       logActivity({
         category: "employees",
         action: "User added",

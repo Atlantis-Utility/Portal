@@ -80,7 +80,7 @@ function Form({ data, onSaved }: { data: Loaded; onSaved: () => void }) {
         <section className="card p-5 space-y-4">
           <h3 className="section-title">Company</h3>
           <div className="grid sm:grid-cols-2 gap-3">
-            <Field label="Description" hint="RingLogix's note for this phone system."><input className="input" maxLength={60} value={f.description} onChange={(e) => set("description", e.target.value)} /></Field>
+            <Field label="Description" hint="An internal note about this customer's phone system."><input className="input" maxLength={60} value={f.description} onChange={(e) => set("description", e.target.value)} /></Field>
             <Field label="Time zone" hint="For timeframes and timestamps.">
               <select className="input" value={f.timeZone} onChange={(e) => set("timeZone", e.target.value)}>{tzs.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
             </Field>
@@ -97,7 +97,7 @@ function Form({ data, onSaved }: { data: Loaded; onSaved: () => void }) {
         <section className="card p-5 space-y-4">
           <h3 className="section-title">Recording & voicemail</h3>
           <div className="grid sm:grid-cols-2 gap-3">
-            <Field label="Call recording" hint="Transcripts feed the call summaries and tasks in the Inbox.">
+            <Field label="Call recording" hint="Transcripts feed the call summaries and tasks in Activity.">
               <select className="input" value={f.recording} onChange={(e) => set("recording", e.target.value)}>
                 {data.options.recording.map((r) => <option key={r} value={r}>{RECORDING_LABEL[r] ?? r}</option>)}
               </select>
@@ -128,7 +128,7 @@ function Form({ data, onSaved }: { data: Loaded; onSaved: () => void }) {
         <section className="card p-5 space-y-3">
           <h3 className="section-title flex items-center gap-2"><MapPin className="w-4 h-4 text-fg-subtle" /> 911 addresses</h3>
           {data.addresses.length === 0 ? (
-            <p className="text-[13px] text-fg-muted">No 911 addresses on file in RingLogix.</p>
+            <p className="text-[13px] text-fg-muted">No 911 addresses on file in the phone system.</p>
           ) : (
             <ul className="space-y-2">
               {data.addresses.map((a) => (
@@ -139,7 +139,7 @@ function Form({ data, onSaved }: { data: Loaded; onSaved: () => void }) {
               ))}
             </ul>
           )}
-          <p className="flex items-start gap-1.5 text-xs text-fg-subtle"><Info className="w-3.5 h-3.5 mt-px shrink-0" /> 911 addresses are added in RingLogix: their API answers &ldquo;vendor not configured&rdquo; for this reseller.</p>
+          <p className="flex items-start gap-1.5 text-xs text-fg-subtle"><Info className="w-3.5 h-3.5 mt-px shrink-0" /> 911 addresses can&apos;t be added from the portal yet. Ask Atlantis to add or change one.</p>
         </section>
       </aside>
     </div>

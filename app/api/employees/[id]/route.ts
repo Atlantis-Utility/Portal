@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { requireAdmin, requireTeammate, ApiAuthError } from "@/lib/api-auth";
 import { getErrorMessage } from "@/lib/utils";
+import { recordEvent } from "@/lib/portal-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +36,15 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     const del = await db.from("employees").delete().eq("account_id", actor.accountId).eq("id", id).select("id");
     if (del.error) throw del.error;
     if (!del.data?.length) return NextResponse.json({ error: "Nobody was removed." }, { status: 404 });
+    await recordEvent({
+      accountId: actor.accountId,
+      kind: "user.removed",
+      title: `${person.name || person.email || "A user"} was removed`,
+      detail: person.email || null,
+      actor: { email: actor.email, name: actor.name },
+      href: "/employees",
+      meta: { employeeId: id },
+    });
     return NextResponse.json({ ok: true });
   } catch (err) {
     if (err instanceof ApiAuthError) return NextResponse.json({ error: err.message }, { status: err.status });

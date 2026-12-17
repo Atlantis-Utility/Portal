@@ -61,7 +61,7 @@ export function refuse(err: unknown) {
   }
   if (err instanceof RingLogixError) {
     console.error("[pbx]", err.message);
-    return NextResponse.json({ error: `RingLogix refused it (${err.status}${err.reason ? `: ${err.reason}` : ""}).` }, { status: 502 });
+    return NextResponse.json({ error: `The phone system refused it (${err.status}${err.reason ? `: ${err.reason}` : ""}).` }, { status: 502 });
   }
   const message = getErrorMessage(err, "Something went wrong");
   console.error("[pbx]", message);

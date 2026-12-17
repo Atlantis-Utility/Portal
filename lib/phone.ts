@@ -100,7 +100,7 @@ export async function phoneLogin(domain: string, extension: string, displayName:
     found = await createDevice(domain, extension, device);
   }
   const password = found["device-sip-registration-password"] ?? "";
-  if (!password) throw new Error(`RingLogix didn't return a password for ${device}.`);
+  if (!password) throw new Error(`The phone system didn't return a password for ${device}.`);
   // So calls to the main line ring the portal too, not only the desk phone.
   await joinRingGroups(domain, extension).catch((e) => console.error(`[phone] couldn't add ${device} to the ring groups`, e));
   const login = { extension, device, domain, password, servers: phoneServers(), displayName };

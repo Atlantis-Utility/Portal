@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   try {
     const actor = await requireEmployee();
     if (!isConfigured()) {
-      return NextResponse.json({ error: "RingLogix isn't configured" }, { status: 503 });
+      return NextResponse.json({ error: "The phone system isn't connected" }, { status: 503 });
     }
 
     // A text arrives as JSON; a picture or file as a form, alongside it.
@@ -172,10 +172,10 @@ function mediaRefusal(err: unknown): NextResponse | null {
     return NextResponse.json({ error: "The carrier won't take that kind of file. Try a picture (JPEG or PNG)." }, { status: 415 });
   }
   if (err.status === 400) {
-    return NextResponse.json({ error: `RingLogix refused the attachment: ${err.reason || "no reason given"}` }, { status: 400 });
+    return NextResponse.json({ error: `The phone system refused the attachment: ${err.reason || "no reason given"}` }, { status: 400 });
   }
   if (err.status === 413) {
-    return NextResponse.json({ error: "That file is too large for RingLogix. Try a smaller picture." }, { status: 413 });
+    return NextResponse.json({ error: "That file is too large for the phone system. Try a smaller picture." }, { status: 413 });
   }
   return null;
 }

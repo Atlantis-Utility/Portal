@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState, useEffect, useMemo } from "react";
 import {
   Search, Trash2, Users, FolderKanban, Settings,
@@ -180,11 +182,6 @@ export default function LogsPage() {
     ]),
   });
 
-  const notifCount = useMemo(
-    () => logs.filter((e) => ["notification", "network", "system"].includes(e.category)).length,
-    [logs]
-  );
-
   // Category counts for the filter pills
   const catCounts = useMemo(() => {
     const counts: Partial<Record<LogCategory, number>> = {};
@@ -236,17 +233,14 @@ export default function LogsPage() {
           >
             All ({logs.length})
           </button>
-          <button
-            onClick={() => setCatFilter(catFilter === "notifications" ? "all" : "notifications")}
-            className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${
-              catFilter === "notifications"
-                ? "bg-fg text-surface border-fg"
-                : "bg-surface text-fg-subtle border-line hover:border-line-strong hover:text-fg-muted"
-            }`}
+          <Link
+            href="/notifications"
+            className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border bg-surface text-fg-subtle border-line hover:border-line-strong hover:text-fg-muted transition-colors"
+            data-tip="Open portal notifications"
           >
             <Bell className="w-3 h-3 shrink-0" />
-            Notifications ({notifCount})
-          </button>
+            Portal notifications
+          </Link>
           {ALL_CATEGORIES.filter((c) => (catCounts[c] ?? 0) > 0).map((cat) => {
             const cfg = CATEGORY_CONFIG[cat] ?? CATEGORY_CONFIG.system;
             const CatIcon = cfg.icon;

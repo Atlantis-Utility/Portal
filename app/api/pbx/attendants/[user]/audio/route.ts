@@ -22,7 +22,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
     if (target.protocol !== "https:" || !ALLOWED_HOST.test(target.hostname)) return NextResponse.json({ error: "That greeting isn't hosted where it should be." }, { status: 502 });
     const range = req.headers.get("range");
     const upstream = await fetch(target, { headers: { Authorization: await ringlogixAuthHeader(), ...(range ? { Range: range } : {}) }, cache: "no-store" });
-    if (!upstream.ok && upstream.status !== 206) return NextResponse.json({ error: `RingLogix wouldn't hand over the greeting (${upstream.status})` }, { status: 502 });
+    if (!upstream.ok && upstream.status !== 206) return NextResponse.json({ error: `The phone system wouldn't hand over the greeting (${upstream.status})` }, { status: 502 });
     const headers = new Headers({ "Content-Type": upstream.headers.get("content-type") || "audio/wav", "Cache-Control": "private, max-age=600" });
     for (const h of ["content-length", "content-range", "accept-ranges"]) {
       const v = upstream.headers.get(h);

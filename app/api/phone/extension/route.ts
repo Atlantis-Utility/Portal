@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin, requireTeammate, ApiAuthError } from "@/lib/api-auth";
 import { extensionChoices, extensionFor, setExtension } from "@/lib/phone";
 import { getErrorMessage } from "@/lib/utils";
+import { recordEvent } from "@/lib/portal-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,7 +50,7 @@ export async function PUT(req: NextRequest) {
     if (!email) return NextResponse.json({ error: "Whose extension?" }, { status: 400 });
 
     // Only someone on this account's team, and only this account's extensions.
-    await requireTeammate(admin, { email });
+    const person = await requireTeammate(admin, { email });
 
     if (extension) {
       const choice = (await extensionChoices(admin.accountId, admin.domain)).find((c) => c.user === extension);
@@ -60,6 +61,14 @@ export async function PUT(req: NextRequest) {
     }
     await setExtension(admin.accountId, email, extension, admin.email);
     console.log(`[phone] ${admin.email} set ${email} -> ${extension ?? "(none)"}`);
+    await recordEvent({
+      accountId: admin.accountId,
+      kind: "extension.changed",
+      title: extension ? `${person.name || email} now calls as extension ${extension}` : `${person.name || email} no longer has a portal extension`,
+      detail: email,
+      actor: { email: admin.email, name: admin.name },
+      href: `/employees/${person.id}`,
+    });
     return NextResponse.json({ ok: true, extension });
   } catch (err) {
     return fail(err);

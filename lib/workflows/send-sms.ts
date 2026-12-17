@@ -158,7 +158,7 @@ export async function executeSendSms(
       try {
         stopped = await optOut.firstStopped(s.numbers);
       } catch {
-        detail.push({ to: s.to, ok: false, error: "Couldn't check whether they've opted out (RingLogix didn't answer), so it wasn't sent." });
+        detail.push({ to: s.to, ok: false, error: "Couldn't check whether they've opted out (the phone system didn't answer), so it wasn't sent." });
         continue;
       }
     }

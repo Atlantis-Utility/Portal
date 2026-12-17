@@ -176,7 +176,7 @@ export async function updateSchedule(ctx: SystemCtx, id: string, input: { weekly
   } else if (type === "specific-dates") {
     body["timeframe-specific-dates-array"] = input.dates ? datesArray(input.dates) : current["timeframe-specific-dates-array"];
   } else if (input.weekly || input.dates) {
-    throw new PbxError("Holiday timeframes are changed in RingLogix for now.");
+    throw new PbxError("Holiday timeframes are changed in the phone system for now.");
   }
   const after = await pbxWrite(ctx, {
     resource: "timeframe",

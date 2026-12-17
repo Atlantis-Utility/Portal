@@ -30,7 +30,7 @@ export default function PbxTextingPage() {
       {error && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
       <section className="card overflow-hidden">
         {!data && !error && <p className="px-4 py-10 text-center text-sm text-fg-subtle">Loading…</p>}
-        {data && data.numbers.length === 0 && <p className="px-4 py-10 text-center text-sm text-fg-muted">No numbers on this phone system can text. RingLogix enables texting per number.</p>}
+        {data && data.numbers.length === 0 && <p className="px-4 py-10 text-center text-sm text-fg-muted">No numbers on this phone system can text yet. Texting is turned on number by number.</p>}
         <ul className="divide-y divide-line">
           {(data?.numbers ?? []).map((n) => (
             <li key={n.number}>
@@ -87,7 +87,7 @@ function AssignDrawer({ n, onClose, onSaved }: { n: SmsNumber; onClose: () => vo
         </span>
         <Select searchable value={dest} onChange={setDest} options={options} placeholder="Choose" showUnlistedValue />
         <p className="text-[13px] text-fg-muted">
-          {app === "user" ? "Texts land in this person's Messages inbox (and their RingLogix apps), and their replies come from this number." : "Texts are shared out to the queue's agents, like calls."}
+          {app === "user" ? "Texts land in this person's Messages inbox (and their phone apps), and their replies come from this number." : "Texts are shared out to the queue's agents, like calls."}
         </p>
       </div>
     </Drawer>

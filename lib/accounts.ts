@@ -31,7 +31,7 @@ export function resellerDomains(): Promise<ResellerDomain[]> {
     const data: unknown[] = [];
     for (let start = 0; start < 10_000; start += PAGE) {
       const { status, data: page } = await coreApi("GET", `/domains?start=${start}&limit=${PAGE}`);
-      if (status !== 200 || !Array.isArray(page)) throw new Error(`RingLogix wouldn't list the customers (${status}).`);
+      if (status !== 200 || !Array.isArray(page)) throw new Error(`The phone system wouldn't list the customers (${status}).`);
       data.push(...page);
       if (page.length < PAGE) break;
     }
@@ -44,6 +44,27 @@ export function resellerDomains(): Promise<ResellerDomain[]> {
       .filter((d) => /^[\w.-]{1,64}$/.test(d.domain))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, 30 * 60_000);
+}
+
+/**
+ * Customers that still have at least one phone number. A terminated customer
+ * keeps its domain in RingLogix (nothing on the domain says "terminated":
+ * checked 2026-12-17, every field the same on all 164), but its numbers are
+ * released, so a domain with none is treated as closed. One reseller-wide
+ * call: v2 `/phonenumbers` without a domain lists every customer's numbers.
+ */
+export function domainsWithNumbers(): Promise<Set<string>> {
+  return withCache("accounts:domains:numbered", 30 * 60_000, async () => {
+    const PAGE = 1000;
+    const seen = new Set<string>();
+    for (let start = 0; start < 50_000; start += PAGE) {
+      const { status, data } = await coreApi("GET", `/phonenumbers?start=${start}&limit=${PAGE}`);
+      if (status !== 200 || !Array.isArray(data)) throw new Error(`The phone system wouldn't list the numbers (${status}).`);
+      for (const n of data as Array<{ domain?: unknown }>) if (n.domain) seen.add(String(n.domain));
+      if (data.length < PAGE) break;
+    }
+    return seen;
+  }, 6 * 60 * 60_000);
 }
 
 export interface AccountSummary extends Account {

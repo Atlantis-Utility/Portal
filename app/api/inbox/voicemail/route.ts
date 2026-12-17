@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
       const actor = await requireEmployee();
       if (!user || (await extensionFor(actor.accountId, actor.email)) !== user) throw err;
     }
-    if (!isConfigured()) return NextResponse.json({ error: "RingLogix isn't configured" }, { status: 503 });
+    if (!isConfigured()) return NextResponse.json({ error: "The phone system isn't connected" }, { status: 503 });
     if (!user || !id) return NextResponse.json({ error: "Which voicemail?" }, { status: 400 });
 
     const address = await voicemailAudioUrl(await tenantDomain(), user, id);
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
       cache: "no-store",
     });
     if (!upstream.ok && upstream.status !== 206) {
-      return NextResponse.json({ error: `RingLogix wouldn't hand over the recording (${upstream.status})` }, { status: 502 });
+      return NextResponse.json({ error: `The phone system wouldn't hand over the recording (${upstream.status})` }, { status: 502 });
     }
     const headers = new Headers({
       "Content-Type": upstream.headers.get("content-type") || "audio/wav",

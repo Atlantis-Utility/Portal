@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Phone, MessageSquare, Mail, Pencil, Trash2, Building2, StickyNote, Check, RefreshCw } from "lucide-react";
+import { Phone, MessageSquare, Mail, Pencil, Trash2, Building2, StickyNote, Check, RefreshCw, Download } from "lucide-react";
 import Drawer from "@/components/ui/Drawer";
 import CallLink from "@/components/phone/CallLink";
-import { colourFor, initialsFor } from "@/components/messages/Avatar";
+import PersonAvatar from "@/components/ui/PersonAvatar";
+import AvatarEditor from "@/components/ui/AvatarEditor";
+import { SOURCE_BADGE, type useContactMeta } from "@/components/contacts/contact-source";
 import { formatPhone } from "@/lib/utils";
 import { useToast } from "@/lib/toast";
 
@@ -37,8 +39,9 @@ type FieldKey = (typeof FIELDS)[number][0];
 const input = "input";
 
 export default function ContactDrawer({
-  contact, onClose, onSaved, onDelete, canDelete,
+  contact, onClose, onSaved, onDelete, canDelete, meta,
 }: {
+  meta?: ReturnType<typeof useContactMeta>;
   contact: ContactRow | null;
   onClose: () => void;
   onSaved: () => void;
@@ -163,13 +166,23 @@ export default function ContactDrawer({
               </label>
             ))}
           </div>
-          <p className="text-xs text-fg-subtle">Saved to the {book.toLowerCase()} in RingLogix, so desk phones and the mobile app see it too.</p>
+          <p className="text-xs text-fg-subtle">Saved to the {book.toLowerCase()} in the phone system, so desk phones and the mobile app see it too.</p>
         </div>
       ) : (
         <div className="space-y-5">
           {/* Who */}
           <div className="flex items-center gap-4">
-            <span className={`w-14 h-14 rounded-xl flex items-center justify-center text-lg font-semibold shrink-0 ${colourFor(name)}`}>{initialsFor(name)}</span>
+            {meta ? (
+              <AvatarEditor
+                name={name}
+                seed={`${!contact.user || contact.user === "*" ? "*" : contact.user}:${contact.contact_id ?? ""}`}
+                value={meta.pickedAvatar(contact)}
+                onChange={async (id) => { const err = await meta.setAvatar(contact, id); if (err) toast.error(err); }}
+                note={meta.setup || "Everyone on your team sees it"}
+              />
+            ) : (
+              <PersonAvatar avatar="" gender="" name={name} size="lg" tip={false} />
+            )}
             <div className="min-w-0 flex-1">
               <p className="text-lg font-semibold text-fg truncate">{name}</p>
               {contact.company && <p className="text-sm text-fg-muted flex items-center gap-1.5 truncate"><Building2 className="w-3.5 h-3.5 shrink-0" /> {contact.company}</p>}
@@ -178,6 +191,19 @@ export default function ContactDrawer({
               <Pencil /> Edit
             </button>
           </div>
+
+          {meta && (() => {
+            const src = meta.sourceOf(contact);
+            return (
+              <section>
+                <p className="text-xs font-medium text-fg-subtle flex items-center gap-1.5 mb-1.5"><Download className="w-3.5 h-3.5" /> Source</p>
+                <div className="rounded-xl border border-line px-4 py-2.5 flex items-center gap-3">
+                  <span className={`badge ${SOURCE_BADGE[src.kind]} shrink-0`}>{src.label}</span>
+                  <span className="text-sm text-fg-muted min-w-0">{src.detail}</span>
+                </div>
+              </section>
+            );
+          })()}
 
           {/* Numbers */}
           <section>

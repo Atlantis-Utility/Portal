@@ -18,7 +18,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     const { id } = await params;
     if (!/^[0-9a-f]{20,64}$/i.test(id)) return NextResponse.json({ error: "Which call?" }, { status: 400 });
     const detail = await callDetail(actor.domain, id, actor.accountId);
-    if (!detail) return NextResponse.json({ error: "That call isn't in RingLogix's records." }, { status: 404 });
+    if (!detail) return NextResponse.json({ error: "That call isn't in the phone system's records." }, { status: 404 });
     await requireCallAccess(detail.extensions);
     if (detail.summary) return NextResponse.json(detail.summary);
     if (!detail.transcript?.lines.length) return NextResponse.json({ error: "There's no transcript to summarize yet." }, { status: 409 });
@@ -26,7 +26,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   } catch (err) {
     if (err instanceof ApiAuthError) return NextResponse.json({ error: err.message }, { status: err.status });
     if (err instanceof Anthropic.RateLimitError) return NextResponse.json({ error: "Too many summaries at once. Try again in a minute." }, { status: 429 });
-    if (err instanceof Anthropic.AuthenticationError) return NextResponse.json({ error: "The ANTHROPIC_API_KEY was refused." }, { status: 502 });
+    if (err instanceof Anthropic.AuthenticationError) return NextResponse.json({ error: "AI features aren't available right now. Contact Atlantis Utility." }, { status: 502 });
     if (err instanceof Anthropic.APIError) return NextResponse.json({ error: `Couldn't write the summary (${err.status}).` }, { status: 502 });
     console.error("[calls:summary]", err);
     return NextResponse.json({ error: err instanceof Error ? err.message : "Couldn't write the summary." }, { status: 500 });

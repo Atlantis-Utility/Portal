@@ -440,7 +440,7 @@ async function apply(link: LinkRow, deadline: number): Promise<{ written: number
           ? "Another of your Google contacts has this name"
           : there && isShared(there)
             ? "Already in the shared company book under this name"
-            : "Already in RingLogix under this name";
+            : "Already in the phone system under this name";
         await upsertRows([{ ...row, state: "clash", note }]);
         done++;
         continue;
@@ -461,7 +461,7 @@ async function apply(link: LinkRow, deadline: number): Promise<{ written: number
     } catch (err) {
       // RingLogix busy: stop here, the rest go next minute.
       if (err instanceof RingLogixError && err.status === 429) break;
-      await upsertRows([{ ...row, state: "error", note: getErrorMessage(err, "RingLogix refused it").slice(0, 300) }]);
+      await upsertRows([{ ...row, state: "error", note: getErrorMessage(err, "The phone system refused it").slice(0, 300) }]);
       done++;
     }
   }

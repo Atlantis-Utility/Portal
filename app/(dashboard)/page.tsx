@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  MessageSquare, CheckSquare, StickyNote, CalendarDays, ArrowRight, Phone, PhoneMissed, Voicemail as VoicemailIcon,
-  Plus, PenSquare, Check, Inbox, AlertTriangle, Sparkles,
+  MessageSquare, StickyNote, CalendarDays, ArrowRight, Phone, PhoneMissed, Voicemail as VoicemailIcon,
+  Plus, PenSquare, Check, Inbox, AlertTriangle, Sparkles, Activity,
 } from "lucide-react";
 import TodaySchedule from "@/components/dashboard/TodaySchedule";
-import StatCard from "@/components/ui/StatCard";
+import PersonAvatar from "@/components/ui/PersonAvatar";
 import AddTaskDrawer, { type KanbanCard } from "@/components/tasks/AddTaskDrawer";
 import CallLink from "@/components/phone/CallLink";
 import LiveCalls from "@/components/calls/LiveCalls";
@@ -25,12 +25,15 @@ import { formatPhone } from "@/lib/utils";
 import type { SmsConversation } from "@/lib/ringlogix-messages";
 
 /**
- * The dashboard: what needs you, in the order it needs you.
+ * The dashboard: one thing to do next, how the day is going, and everything
+ * waiting on you in a single list.
  *
- * Replies waiting, calls missed, what's yours and late, what's booked, and
- * anything written down - each one actionable where it sits (open the
- * thread, call back, tick the task off) rather than a count that sends you
- * to another page to find out what it meant.
+ *  ┌ Focus (ink card): greeting + the one next thing ┐ ┌ Pulse: replies, 7 days ┐
+ *  ├ Your queue: texts, calls, voicemail, tasks      ┤ ├ Today (schedule)       ┤
+ *  │ (one list, filter pills)                        │ ├ Notes                  ┤
+ *
+ * Everything is actionable where it sits (open the thread, call back, tick
+ * the task off) rather than a count that sends you somewhere else.
  */
 
 function greeting(hour: number) {
@@ -40,11 +43,16 @@ function greeting(hour: number) {
 function ago(ms: number, now: number) {
   const m = Math.round((now - ms) / 60_000);
   if (m < 1) return "now";
-  if (m < 60) return `${m}m`;
+  if (m < 60) return `${m}m ago`;
   const h = Math.round(m / 60);
-  if (h < 24) return `${h}h`;
+  if (h < 24) return `${h}h ago`;
   return new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
 }
+
+const dayKey = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+};
 
 /** The note colours from the Notes board, as card tints. */
 const NOTE_TINT: Record<string, string> = {
@@ -53,7 +61,7 @@ const NOTE_TINT: Record<string, string> = {
 };
 
 function Panel({
-  title, href, icon, tone, count, children, action,
+  title, href, icon, tone, count, children, action, className = "", bodyClass = "",
 }: {
   title: string;
   href?: string;
@@ -62,25 +70,27 @@ function Panel({
   count?: number;
   action?: React.ReactNode;
   children: React.ReactNode;
+  className?: string;
+  bodyClass?: string;
 }) {
   return (
-    <section className="card overflow-hidden flex flex-col h-full">
-      <header className="flex items-center justify-between gap-2 pl-5 pr-3 h-13 border-b border-line">
+    <section className={`card rounded-[18px] overflow-hidden flex flex-col ${className}`}>
+      <header className="flex items-center justify-between gap-2 pl-5 pr-3 h-14 border-b border-line-soft shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 [&>svg]:w-3.5 [&>svg]:h-3.5 ${tone}`}>{icon}</span>
-          <h2 className="section-title truncate">{title}</h2>
-          {count !== undefined && count > 0 && <span className="badge badge-neutral tabular-nums">{count}</span>}
+          <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 [&>svg]:w-3.5 [&>svg]:h-3.5 ${tone}`}>{icon}</span>
+          <h2 className="font-display text-[15px] font-bold tracking-[-0.02em] text-fg truncate">{title}</h2>
+          {count !== undefined && count > 0 && <span className="badge badge-brand tabular-nums font-semibold">{count}</span>}
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {action}
           {href && (
-            <Link href={href} className="btn btn-ghost btn-sm">
+            <Link href={href} className="btn btn-plain btn-sm">
               View all <ArrowRight />
             </Link>
           )}
         </div>
       </header>
-      <div className="flex-1 min-h-[12rem] max-h-[22rem] overflow-y-auto">{children}</div>
+      <div className={`flex-1 ${bodyClass}`}>{children}</div>
     </section>
   );
 }
@@ -88,11 +98,73 @@ function Panel({
 function Empty({ icon: Icon, text }: { icon: typeof Inbox; text: string }) {
   return (
     <div className="px-5 py-10 text-center">
-      <Icon className="w-5 h-5 text-fg-faint mx-auto mb-2" />
-      <p className="text-sm text-fg-muted">{text}</p>
+      <span className="w-11 h-11 rounded-full bg-surface-3 flex items-center justify-center mx-auto mb-3">
+        <Icon className="w-5 h-5 text-fg-subtle" />
+      </span>
+      <p className="text-sm font-medium text-fg-muted">{text}</p>
     </div>
   );
 }
+
+type Day = { label: string; full: string; texts: number; calls: number; today: boolean };
+
+/** Last 7 days as stacked columns: texts (orange) under calls (blue). */
+function WeekBars({ days }: { days: Day[] }) {
+  const max = Math.max(1, ...days.map((d) => d.texts + d.calls));
+  const pct = (n: number) => `${(n / max) * 100}%`;
+  return (
+    <div>
+      <div className="flex items-end gap-2 h-24 border-b border-line">
+        {days.map((d) => {
+          const total = d.texts + d.calls;
+          return (
+            <div key={d.full} className="group relative flex-1 h-full flex flex-col justify-end items-center">
+              {/* Hover target is the whole column, not just the bar. */}
+              <span className="pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md bg-fg text-surface text-[11px] font-semibold px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                {d.full}: {d.texts} text{d.texts === 1 ? "" : "s"} · {d.calls} call{d.calls === 1 ? "" : "s"}
+              </span>
+              {d.today && total > 0 && <span className="text-[11px] font-bold text-fg tabular-nums mb-1">{total}</span>}
+              {total ? (
+                <span
+                  className={`w-full max-w-[22px] flex flex-col gap-[2px] transition-[height] duration-700 ${d.today ? "" : "opacity-45 group-hover:opacity-70"}`}
+                  style={{ height: `max(6px, ${pct(total)})` }}
+                >
+                  {d.calls > 0 && <span className="w-full bg-ink-blue rounded-t-[4px]" style={{ flexGrow: d.calls }} />}
+                  {d.texts > 0 && <span className={`w-full bg-brand ${d.calls ? "" : "rounded-t-[4px]"}`} style={{ flexGrow: d.texts }} />}
+                </span>
+              ) : (
+                <span className="w-full max-w-[22px] h-[2px] bg-line" />
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex gap-2 mt-1.5">
+        {days.map((d) => (
+          <span key={d.full} className={`flex-1 text-center text-[11px] ${d.today ? "font-bold text-fg" : "text-fg-subtle"}`}>{d.label}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type QueueKind = "text" | "call" | "voicemail" | "task";
+type QueueItem = {
+  id: string;
+  kind: QueueKind;
+  /** Lower sorts first. */
+  rank: number;
+  at: number;
+  node: React.ReactNode;
+};
+
+const FILTERS: Array<{ key: "all" | QueueKind; label: string }> = [
+  { key: "all", label: "All" },
+  { key: "text", label: "Texts" },
+  { key: "call", label: "Calls" },
+  { key: "voicemail", label: "Voicemail" },
+  { key: "task", label: "Tasks" },
+];
 
 export default function DashboardPage() {
   const { authUser } = useAuth();
@@ -103,9 +175,10 @@ export default function DashboardPage() {
   const show = (key: string) => canSeeWidget(key, widgets);
   const canMessages = hasPageAccess("/messages", access);
   const canTasks = hasPageAccess("/tasks", access);
+  const canNotes = hasPageAccess("/notes", access);
 
   // Taken once: the greeting and "2h ago" don't need to tick.
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [cards, setCards] = useState<KanbanCard[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   // Starts from the copy Messages keeps in this tab (sc:inbox-v1), so the
@@ -121,25 +194,41 @@ export default function DashboardPage() {
   });
   const [adding, setAdding] = useState(false);
   const [completing, setCompleting] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | QueueKind>("all");
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => subscribeTasks(setCards), []);
   useEffect(() => subscribeNotes(setNotes), []);
-  // The conversations waiting on a reply, for the "Needs a reply" list.
+  // Kept live: texts and your calls are re-read every 30 seconds (and when
+  // the tab comes back), so Pulse and the queue move as the day does.
+  const loadRecents = phone?.loadRecents;
   useEffect(() => {
-    if (!canMessages) return;
     let live = true;
-    fetch("/api/ringlogix/messages")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b) => {
-        if (!live || !b) return;
-        setThreads({ list: b.conversations ?? [], names: b.names ?? {}, contacts: b.contacts ?? {} });
-        try {
-          sessionStorage.setItem("sc:inbox-v1", JSON.stringify({ conversations: b.conversations ?? [], names: b.names ?? {}, contacts: b.contacts ?? {}, senders: b.senders ?? [] }));
-        } catch { /* only costs the instant paint next time */ }
-      })
-      .catch(() => {});
-    return () => { live = false; };
-  }, [canMessages]);
+    const loadThreads = () => {
+      if (!canMessages) return;
+      fetch("/api/ringlogix/messages", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((b) => {
+          if (!live || !b) return;
+          setThreads({ list: b.conversations ?? [], names: b.names ?? {}, contacts: b.contacts ?? {} });
+          try {
+            sessionStorage.setItem("sc:inbox-v1", JSON.stringify({ conversations: b.conversations ?? [], names: b.names ?? {}, contacts: b.contacts ?? {}, senders: b.senders ?? [] }));
+          } catch { /* only costs the instant paint next time */ }
+        })
+        .catch(() => {});
+    };
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      setNow(Date.now());
+      loadThreads();
+      loadRecents?.();
+    };
+    loadThreads();
+    loadRecents?.();
+    const timer = setInterval(tick, 30_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { live = false; clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
+  }, [canMessages, loadRecents]);
 
   const unread = useUnreadMessages();
   const me = (authUser?.displayName ?? "").trim().toLowerCase();
@@ -152,7 +241,8 @@ export default function DashboardPage() {
         .sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999")),
     [cards, me],
   );
-  const overdue = mine.filter((c) => !c.dueDateTbd && c.dueDate && c.dueDate < today);
+  const isLate = (c: KanbanCard) => !c.dueDateTbd && Boolean(c.dueDate) && c.dueDate < today;
+  const overdue = mine.filter(isLate);
   const dueToday = mine.filter((c) => c.dueDate === today);
 
   const waiting = useMemo(() => (threads?.list ?? []).filter((t) => t.unread).sort((a, b) => b.lastAt - a.lastAt), [threads]);
@@ -173,7 +263,41 @@ export default function DashboardPage() {
       (c.direction === "in" || (c.direction === "internal" && c.toExtension === recents.extension && c.fromExtension !== recents.extension)),
     );
   }, [recents, now]);
-  const voicemails = recents?.voicemails ?? [];
+  const voicemails = useMemo(() => recents?.voicemails ?? [], [recents]);
+
+  // ── Pulse: today's calls (your extension) and texts, and the last 7 days
+  // of both, each conversation counted on the day of its latest message.
+  const pulse = useMemo(() => {
+    const list = threads?.list ?? [];
+    const calls = recents?.calls ?? [];
+    const texts = new Map<string, number>();
+    for (const t of list) texts.set(dayKey(t.lastAt), (texts.get(dayKey(t.lastAt)) ?? 0) + 1);
+    const rang = new Map<string, number>();
+    for (const c of calls) rang.set(dayKey(c.at), (rang.get(dayKey(c.at)) ?? 0) + 1);
+    const days: Day[] = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (6 - i));
+      const k = dayKey(d.getTime());
+      return {
+        label: i === 6 ? "Today" : d.toLocaleDateString([], { weekday: "narrow" }),
+        full: d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }),
+        texts: texts.get(k) ?? 0,
+        calls: rang.get(k) ?? 0,
+        today: i === 6,
+      };
+    });
+    const todays = list.filter((t) => dayKey(t.lastAt) === dayKey(now));
+    const answered = todays.filter((t) => !t.theirTurn).length;
+    const callsToday = calls.filter((c) => dayKey(c.at) === dayKey(now));
+    return {
+      days,
+      todays: todays.length,
+      answered,
+      callsToday: callsToday.length,
+      picked: callsToday.filter((c) => c.answered && c.direction !== "out").length,
+      made: callsToday.filter((c) => c.direction === "out").length,
+      week: days.reduce((s, d) => s + d.texts + d.calls, 0),
+    };
+  }, [threads, recents, now]);
 
   async function complete(card: KanbanCard) {
     setCompleting(card.id);
@@ -196,78 +320,264 @@ export default function DashboardPage() {
       .sort((a, b) => (a.meetingTime ?? "").localeCompare(b.meetingTime ?? ""))[0];
   }, [cards, today, now]);
 
-  const summary = [
-    canMessages && unread ? `${unread} conversation${unread === 1 ? "" : "s"} need${unread === 1 ? "s" : ""} a reply` : "",
-    missed.length ? `${missed.length} missed call${missed.length === 1 ? "" : "s"}` : "",
-    dueToday.length ? `${dueToday.length} task${dueToday.length === 1 ? "" : "s"} due today` : "",
-    overdue.length ? `${overdue.length} overdue` : "",
-    nextMeeting ? `next: ${nextMeeting.title} at ${nextMeeting.meetingTime}` : "",
-  ].filter(Boolean);
+  // ── The one next thing: a call you missed today, then the newest text
+  // waiting, then your oldest overdue task, then your next meeting.
+  const focus = (() => {
+    const call = missed[0];
+    if (call) {
+      const number = call.direction === "in" ? call.fromNumber : call.fromExtension;
+      const who = call.fromName || formatPhone(number) || number || "Unknown caller";
+      return { eyebrow: "Missed call", title: `Call back ${who}`, sub: `Rang ${ago(call.at, now)}${call.voicemail ? " · left a voicemail" : ""}`, Icon: PhoneMissed, action: number ? <CallLink number={number} name={call.fromName} className="btn btn-primary">Call back <ArrowRight /></CallLink> : null };
+    }
+    const text = canMessages ? waiting[0] : undefined;
+    if (text) {
+      return { eyebrow: "Waiting on a reply", title: person(text), sub: text.lastMessage || (text.hasMedia ? "Sent a picture" : "New message"), Icon: MessageSquare, action: <Link href={`/messages?session=${encodeURIComponent(text.sessionId)}`} className="btn btn-primary">Reply <ArrowRight /></Link> };
+    }
+    const task = overdue[0];
+    if (task) {
+      return { eyebrow: "Overdue task", title: task.title, sub: `Was due ${new Date(`${task.dueDate}T12:00`).toLocaleDateString([], { month: "short", day: "numeric" })}`, Icon: AlertTriangle, action: <button type="button" onClick={() => complete(task)} className="btn btn-primary"><Check /> Mark done</button> };
+    }
+    if (nextMeeting) {
+      return { eyebrow: "Next meeting", title: nextMeeting.title, sub: `Today at ${nextMeeting.meetingTime}`, Icon: CalendarDays, action: nextMeeting.meetingUrl ? <a href={nextMeeting.meetingUrl} target="_blank" rel="noreferrer" className="btn btn-primary">Join <ArrowRight /></a> : null };
+    }
+    return null;
+  })();
 
-  const stats = [
-    canMessages && { label: "Need a reply", value: unread ?? "–", href: "/messages", Icon: MessageSquare, tone: "bg-tint-blue text-ink-blue", alert: Boolean(unread) },
-    phone && { label: "Missed today", value: recents ? missed.length : "–", onClick: () => phone.setOpen(true), Icon: PhoneMissed, tone: "bg-tint-rose text-ink-rose", alert: missed.length > 0 },
-    canTasks && { label: "My open tasks", value: mine.length, href: "/tasks", Icon: CheckSquare, tone: "bg-tint-violet text-ink-violet", alert: false },
-    canTasks && { label: "Overdue", value: overdue.length, href: "/tasks", Icon: AlertTriangle, tone: "bg-tint-amber text-ink-amber", alert: overdue.length > 0 },
-  ].filter(Boolean) as Array<{ label: string; value: number | string; href?: string; onClick?: () => void; Icon: typeof Inbox; tone: string; alert: boolean }>;
+  const facts = [
+    canMessages && { label: "Need a reply", value: unread ?? "–", href: "/messages" },
+    phone && { label: "Missed today", value: recents ? missed.length : "–" },
+    canTasks && { label: "Open tasks", value: mine.length, href: "/tasks" },
+    canTasks && { label: "Overdue", value: overdue.length, href: "/tasks", warn: overdue.length > 0 },
+  ].filter(Boolean) as Array<{ label: string; value: number | string; href?: string; warn?: boolean }>;
 
   // The service's everyday actions, the phone first.
   const actions = [
     phone && { label: "Call", Icon: Phone, onClick: () => phone.setOpen(true) },
     canMessages && { label: "New text", Icon: PenSquare, href: "/messages" },
     canTasks && { label: "New task", Icon: Plus, onClick: () => setAdding(true) },
-    hasPageAccess("/notes", access) && { label: "New note", Icon: StickyNote, href: "/notes" },
+    canNotes && { label: "New note", Icon: StickyNote, href: "/notes" },
   ].filter(Boolean) as Array<{ label: string; Icon: typeof Inbox; href?: string; onClick?: () => void }>;
 
-  return (
-    <div>
-      {/* ── Hello, and what today looks like ── */}
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-6">
-        <div className="min-w-0">
-          <p className="text-[13px] text-fg-subtle">
-            {new Date(now).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
-          </p>
-          <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.015em] text-fg mt-0.5">
-            {greeting(new Date(now).getHours())}{first ? `, ${first}` : ""}
-          </h1>
-          <p className="text-sm text-fg-muted mt-1 flex items-center gap-1.5 flex-wrap">
-            {summary.length ? (
-              <>
-                <Sparkles className="w-3.5 h-3.5 text-brand shrink-0" />
-                {summary.join(" · ")}
-              </>
-            ) : (
-              "You're all caught up. Nothing is waiting on you."
-            )}
-          </p>
-        </div>
-        {actions.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {actions.map((a, i) => {
-              const inner = (
-                <>
-                  <a.Icon />
-                  {a.label}
-                </>
-              );
-              const cls = `btn ${i === 0 ? "btn-primary" : "btn-secondary"}`;
-              return a.href
-                ? <Link key={a.label} href={a.href} className={cls}>{inner}</Link>
-                : <button key={a.label} type="button" onClick={a.onClick} className={cls}>{inner}</button>;
-            })}
+  // ── Everything waiting on you, in one list.
+  const queue: QueueItem[] = [];
+  if (phone) {
+    for (const c of missed) {
+      const number = c.direction === "in" ? c.fromNumber : c.fromExtension;
+      const who = c.fromName || formatPhone(number) || number || "Unknown";
+      queue.push({
+        id: `call-${c.id}`, kind: "call", rank: 0, at: c.at,
+        node: (
+          <div className="flex items-center gap-3 px-5 py-3">
+            <span className="w-9 h-9 rounded-full bg-tint-rose text-ink-rose flex items-center justify-center shrink-0"><PhoneMissed className="w-4 h-4" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-fg truncate">{who}</span>
+              <span className="block text-[12.5px] text-fg-muted truncate">Missed call{c.voicemail ? " · left voicemail" : ""}</span>
+            </span>
+            <span className="text-[11px] text-fg-subtle shrink-0 tabular-nums">{ago(c.at, now)}</span>
+            {number && <CallLink number={number} name={c.fromName} className="btn btn-secondary btn-sm">Call back</CallLink>}
           </div>
+        ),
+      });
+    }
+    for (const v of voicemails) {
+      const number = v.fromNumber || v.fromExtension;
+      const who = v.fromName || formatPhone(number) || number || "Unknown caller";
+      queue.push({
+        id: `vm-${v.id}`, kind: "voicemail", rank: 2, at: v.at,
+        node: (
+          <button type="button" onClick={() => phone.setOpen(true)} className="w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-surface-2 transition-colors">
+            <span className="w-9 h-9 rounded-full bg-tint-violet text-ink-violet flex items-center justify-center shrink-0"><VoicemailIcon className="w-4 h-4" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-fg truncate">{who}</span>
+              <span className="block text-[12.5px] text-fg-muted truncate">{v.transcription || "Voicemail"}</span>
+            </span>
+            <span className="text-[11px] text-fg-subtle shrink-0 tabular-nums">{ago(v.at, now)}</span>
+          </button>
+        ),
+      });
+    }
+  }
+  if (show("messages") && canMessages) {
+    for (const t of waiting) {
+      const who = person(t);
+      queue.push({
+        id: `text-${t.sessionId}`, kind: "text", rank: 1, at: t.lastAt,
+        node: (
+          <Link href={`/messages?session=${encodeURIComponent(t.sessionId)}`} className="group flex items-center gap-3 px-5 py-3 hover:bg-surface-2 transition-colors">
+            <span className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 ${colourFor(who)}`}>{initialsFor(who)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-fg truncate">{who}</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-brand shrink-0" />
+              </span>
+              <span className="block text-[12.5px] text-fg-muted truncate">{t.lastMessage || (t.hasMedia ? "Picture" : "")}</span>
+            </span>
+            <span className="text-[11px] text-fg-subtle shrink-0 tabular-nums">{ago(t.lastAt, now)}</span>
+            <span className="hidden sm:inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-brand-tint text-[12px] font-semibold text-brand-strong opacity-0 group-hover:opacity-100 transition-opacity shrink-0">Reply <ArrowRight className="w-3 h-3" /></span>
+          </Link>
+        ),
+      });
+    }
+  }
+  if (show("work") && canTasks) {
+    for (const c of mine) {
+      const late = isLate(c);
+      const isToday = c.dueDate === today;
+      queue.push({
+        id: `task-${c.id}`, kind: "task", rank: late ? 0.5 : isToday ? 1.5 : 3, at: c.dueDate ? -Date.parse(`${c.dueDate}T12:00`) : -Infinity,
+        node: (
+          <div className="flex items-center gap-3 px-5 py-3 hover:bg-surface-2 transition-colors">
+            <span className="w-9 h-9 flex items-center justify-center shrink-0">
+              <button
+                type="button"
+                onClick={() => complete(c)}
+                disabled={completing === c.id}
+                aria-label={`Mark "${c.title}" done`}
+                title="Mark done"
+                className="group w-5 h-5 rounded-full border-2 border-line-strong hover:border-ink-green hover:bg-tint-green flex items-center justify-center transition-colors"
+              >
+                <Check className="w-3 h-3 text-ink-green opacity-0 group-hover:opacity-100" />
+              </button>
+            </span>
+            <Link href="/tasks" className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-fg truncate">{c.title}</span>
+              <span className="flex items-center gap-2 mt-0.5">
+                <span className="text-[12px] text-fg-muted capitalize">{c.column.replace("-", " ")}</span>
+                {(c.tags ?? []).length > 0 && <TagChips tags={c.tags} max={2} />}
+              </span>
+            </Link>
+            <span className={`badge shrink-0 h-6 px-2.5 text-[12px] font-semibold ${late ? "badge-rose" : isToday ? "badge-amber" : "badge-neutral"}`}>
+              {c.dueDateTbd || !c.dueDate ? "No date" : late ? "Overdue" : isToday ? "Today" : new Date(`${c.dueDate}T12:00`).toLocaleDateString([], { month: "short", day: "numeric" })}
+            </span>
+          </div>
+        ),
+      });
+    }
+  }
+  queue.sort((a, b) => a.rank - b.rank || b.at - a.at);
+  const kinds = new Set(queue.map((q) => q.kind));
+  const shown = queue.filter((q) => filter === "all" || q.kind === filter);
+  const LIMIT = 8;
+  const visible = expanded ? shown : shown.slice(0, LIMIT);
+  const queueReady = !canMessages || threads !== null;
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-5">
+        {/* ── Focus: the ink card ── */}
+        <section className="relative overflow-hidden rounded-[22px] ink-panel p-6 sm:p-7 flex flex-col gap-6">
+          {/* Two soft lights in the corners, the site's orange and amber. */}
+          <span aria-hidden className="pointer-events-none absolute -right-24 -bottom-32 w-[26rem] h-[26rem] rounded-full bg-brand/45 blur-[90px]" />
+          <span aria-hidden className="pointer-events-none absolute -left-20 -top-28 w-72 h-72 rounded-full bg-ink-amber/25 blur-[80px]" />
+
+          <div className="relative flex items-start justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <PersonAvatar name={authUser?.displayName ?? ""} email={authUser?.email ?? ""} size="lg" tip={false} className="ring-2 ring-surface/20" />
+              <div className="min-w-0">
+                <p className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-surface/60">
+                  {new Date(now).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
+                </p>
+                <h1 className="font-display text-[24px] sm:text-[28px] leading-[1.25] font-bold tracking-[-0.02em] text-surface break-words">
+                  {greeting(new Date(now).getHours())}{first ? `, ${first}` : ""}
+                </h1>
+              </div>
+            </div>
+            {actions.length > 0 && (
+              <div className="hidden md:flex gap-1.5 shrink-0">
+                {actions.map((a) => {
+                  const cls = "inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-surface/10 hover:bg-surface/20 border border-surface/15 text-[13px] font-semibold text-surface transition-colors [&>svg]:w-4 [&>svg]:h-4";
+                  const inner = <><a.Icon />{a.label}</>;
+                  return a.href
+                    ? <Link key={a.label} href={a.href} className={cls}>{inner}</Link>
+                    : <button key={a.label} type="button" onClick={a.onClick} className={cls}>{inner}</button>;
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* The one next thing. */}
+          <div className="relative flex-1 flex flex-col justify-end">
+            {focus ? (
+              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.08em] text-brand">
+                    <span aria-hidden className="relative flex w-2 h-2"><span className="absolute inset-0 rounded-full bg-brand animate-ping opacity-60" /><span className="relative w-2 h-2 rounded-full bg-brand" /></span> Up next · {focus.eyebrow}
+                  </p>
+                  <p className="font-display text-[26px] sm:text-[32px] leading-[1.25] font-bold tracking-[-0.02em] text-surface mt-1.5 line-clamp-2">{focus.title}</p>
+                  <p className="text-[14px] text-surface/65 mt-1.5 line-clamp-1">{focus.sub}</p>
+                </div>
+                {focus.action && <div className="shrink-0">{focus.action}</div>}
+              </div>
+            ) : (
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-brand"><Sparkles className="w-3.5 h-3.5" /> All clear</p>
+                <p className="font-display text-[26px] sm:text-[32px] leading-tight font-bold tracking-[-0.02em] text-surface mt-2">Nothing is waiting on you.</p>
+              </div>
+            )}
+          </div>
+
+          {/* The day in four numbers. */}
+          {facts.length > 0 && (
+            <div className="relative grid rounded-[14px] bg-surface/[0.07] border border-surface/10 divide-x divide-surface/10" style={{ gridTemplateColumns: `repeat(${facts.length}, minmax(0, 1fr))` }}>
+              {facts.map((f) => {
+                const inner = (
+                  <>
+                    <span className={`block font-display text-[22px] font-bold leading-none tabular-nums ${f.warn ? "text-brand" : "text-surface"}`}>{f.value}</span>
+                    <span className="block text-[12px] font-medium text-surface/60 mt-1.5">{f.label}</span>
+                  </>
+                );
+                const cls = "px-3 sm:px-4 py-3 text-left min-w-0";
+                return f.href
+                  ? <Link key={f.label} href={f.href} className={`${cls} hover:bg-surface/[0.06] transition-colors`}>{inner}</Link>
+                  : <div key={f.label} className={cls}>{inner}</div>;
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* ── Pulse ── */}
+        {canMessages || phone ? (
+          <Panel title="Pulse" icon={<Activity />} tone="bg-brand-tint text-brand-strong" bodyClass="p-5 flex flex-col gap-5">
+            <div className="grid grid-cols-2 gap-3">
+              {phone && (
+                <div className="rounded-xl border border-line p-3.5">
+                  <p className="flex items-center gap-1.5 text-[12px] font-semibold text-fg-muted"><span className="w-2 h-2 rounded-full bg-ink-blue" />Calls today</p>
+                  <p className="font-display text-[26px] font-bold text-fg tabular-nums leading-tight mt-1">{recents ? pulse.callsToday : "–"}</p>
+                  <p className="text-[12px] text-fg-muted mt-0.5 truncate">
+                    {recents ? `${pulse.picked} picked up · ${missed.length} missed${pulse.made ? ` · ${pulse.made} made` : ""}` : "Loading…"}
+                  </p>
+                </div>
+              )}
+              {canMessages && (
+                <div className={`rounded-xl border border-line p-3.5 flex items-center gap-3 ${phone ? "" : "col-span-2"}`}>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-1.5 text-[12px] font-semibold text-fg-muted"><span className="w-2 h-2 rounded-full bg-brand" />Texts today</p>
+                    <p className="font-display text-[26px] font-bold text-fg tabular-nums leading-tight mt-1">{threads ? pulse.todays : "–"}</p>
+                    <p className="text-[12px] text-fg-muted mt-0.5 truncate">{pulse.todays ? `${pulse.answered} answered` : "None yet"}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div>
+              <div className="flex items-baseline justify-between mb-3 gap-3">
+                <p className="text-sm font-semibold text-fg">Last 7 days</p>
+                <p className="flex items-center gap-3 text-[11.5px] text-fg-muted">
+                  {canMessages && <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-brand" />Texts</span>}
+                  {phone && <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-ink-blue" />Calls</span>}
+                </p>
+              </div>
+              {threads || recents ? <WeekBars days={pulse.days} /> : <div className="h-28 rounded-lg bg-surface-3 animate-pulse" />}
+              <p className="text-[11px] text-fg-subtle mt-2 tabular-nums">{pulse.week} in 7 days · updates every 30 seconds</p>
+            </div>
+          </Panel>
+        ) : (
+          show("schedule") && (
+            <Panel title="Today" href="/calendar" icon={<CalendarDays />} tone="bg-tint-amber text-ink-amber" bodyClass="p-5">
+              <TodaySchedule cards={cards} />
+            </Panel>
+          )
         )}
       </div>
-
-      {/* ── At a glance ── */}
-      {stats.length > 0 && (
-        // auto-fit: however many cards this person gets, they fill the row.
-        <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-4 mb-5">
-          {stats.map((st) => (
-            <StatCard key={st.label} label={st.label} value={st.value} icon={st.Icon} tone={st.tone} href={st.href} onClick={st.onClick} alert={st.alert} />
-          ))}
-        </div>
-      )}
 
       {/* Calls in progress, for whoever can see the Inbox; only while
           someone is actually on the phone. */}
@@ -276,187 +586,96 @@ export default function DashboardPage() {
           hideWhenEmpty
           names={threads?.names}
           person={(d) => threads?.contacts[d.slice(-10)]?.name || formatPhone(d) || d}
-          className="mb-5"
         />
       )}
 
-      {/* Two even columns: what needs a reply and the calls beside it, your
-          tasks and today's schedule beside them, then recent notes. Panels
-          in a row share a height; long lists scroll inside their panel. */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {show("messages") && canMessages && (
-            <Panel title="Needs a reply" href="/messages" icon={<MessageSquare className="w-4 h-4" />} tone="bg-tint-blue text-ink-blue" count={waiting.length}>
-              {!threads ? (
-                <div className="divide-y divide-line">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="flex items-center gap-3 px-5 py-3">
-                      <span className="w-9 h-9 rounded-full bg-surface-3 animate-pulse" />
-                      <span className="flex-1 space-y-1.5"><span className="block h-3 w-32 rounded bg-surface-3 animate-pulse" /><span className="block h-2.5 w-56 rounded bg-surface-3 animate-pulse" /></span>
-                    </div>
-                  ))}
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-5 items-start">
+        {/* ── Your queue ── */}
+        <Panel
+          title="Your queue"
+          icon={<Inbox />}
+          tone="bg-fill-strong text-fg"
+          count={queue.length}
+          action={canTasks ? (
+            <button type="button" onClick={() => setAdding(true)} className="btn btn-ghost btn-sm"><Plus /> Task</button>
+          ) : undefined}
+        >
+          {queue.length > 0 && kinds.size > 1 && (
+            <div className="flex gap-1.5 px-5 py-3 border-b border-line-soft overflow-x-auto">
+              {FILTERS.filter((f) => f.key === "all" || kinds.has(f.key)).map((f) => {
+                const n = f.key === "all" ? queue.length : queue.filter((q) => q.kind === f.key).length;
+                const on = filter === f.key;
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => { setFilter(f.key); setExpanded(false); }}
+                    className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors ${on ? "bg-fg text-surface" : "bg-surface-3 text-fg-muted hover:text-fg"}`}
+                  >
+                    {f.label}
+                    <span className={`tabular-nums text-[11.5px] ${on ? "text-surface/70" : "text-fg-subtle"}`}>{n}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {!queueReady ? (
+            <div className="divide-y divide-line-soft">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="flex items-center gap-3 px-5 py-3">
+                  <span className="w-9 h-9 rounded-full bg-surface-3 animate-pulse" />
+                  <span className="flex-1 space-y-1.5"><span className="block h-3 w-32 rounded bg-surface-3 animate-pulse" /><span className="block h-2.5 w-56 rounded bg-surface-3 animate-pulse" /></span>
                 </div>
-              ) : waiting.length === 0 ? (
-                <Empty icon={Inbox} text="Every conversation has an answer." />
-              ) : (
-                <ul className="divide-y divide-line">
-                  {waiting.slice(0, 5).map((t) => {
-                    const who = person(t);
-                    return (
-                      <li key={t.sessionId}>
-                        <Link href={`/messages?session=${encodeURIComponent(t.sessionId)}`} className="group flex items-center gap-3 px-5 py-3 hover:bg-surface-2 transition-colors">
-                          <span className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 ${colourFor(who)}`}>{initialsFor(who)}</span>
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-center gap-2">
-                              <span className="text-sm font-semibold text-fg truncate">{who}</span>
-                              <span className="w-1.5 h-1.5 rounded-full bg-brand shrink-0" />
-                            </span>
-                            <span className="block text-[13px] text-fg-muted truncate">{t.lastMessage || (t.hasMedia ? "Picture" : "")}</span>
-                          </span>
-                          <span className="text-[11px] text-fg-subtle shrink-0 tabular-nums">{ago(t.lastAt, now)}</span>
-                          <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-brand opacity-0 group-hover:opacity-100 transition-opacity shrink-0">Reply <ArrowRight className="w-3 h-3" /></span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                  {waiting.length > 5 && (
-                    <li><Link href="/messages" className="block px-5 py-2.5 text-xs font-medium text-fg-muted hover:text-fg hover:bg-surface-2">+{waiting.length - 5} more waiting</Link></li>
-                  )}
-                </ul>
+              ))}
+            </div>
+          ) : shown.length === 0 ? (
+            <Empty icon={Sparkles} text="Nothing waiting. Every call, text and task is handled." />
+          ) : (
+            <ul className="divide-y divide-line-soft">
+              {visible.map((q) => <li key={q.id}>{q.node}</li>)}
+              {shown.length > LIMIT && (
+                <li>
+                  <button type="button" onClick={() => setExpanded((v) => !v)} className="w-full px-5 py-3 text-[13px] font-semibold text-brand-strong hover:bg-surface-2 transition-colors text-left">
+                    {expanded ? "Show fewer" : `Show ${Math.min(shown.length - LIMIT, 40)} more`}
+                  </button>
+                </li>
               )}
+            </ul>
+          )}
+        </Panel>
+
+        {/* ── Right rail ── */}
+        <div className="space-y-5">
+          {canMessages && show("schedule") && (
+            <Panel title="Today" href="/calendar" icon={<CalendarDays />} tone="bg-tint-amber text-ink-amber" bodyClass="p-5">
+              <TodaySchedule cards={cards} />
             </Panel>
           )}
-          {phone && (
-            <Panel
-              title="Calls & voicemail"
-              icon={<Phone className="w-4 h-4" />}
-              tone="bg-tint-green text-ink-green"
-              count={missed.length + voicemails.length}
-              action={<button type="button" onClick={() => phone.setOpen(true)} className="btn btn-ghost btn-sm">Open phone <ArrowRight /></button>}
-            >
-              {!recents ? (
-                <p className="px-5 py-10 text-sm text-fg-subtle text-center">Loading your calls…</p>
-              ) : missed.length === 0 && voicemails.length === 0 ? (
-                <Empty icon={Phone} text="No missed calls or voicemail." />
-              ) : (
-                <ul className="divide-y divide-line">
-                  {missed.slice(0, 4).map((c) => {
-                    const number = c.direction === "in" ? c.fromNumber : c.fromExtension;
-                    const who = c.fromName || formatPhone(number) || number || "Unknown";
-                    return (
-                      <li key={c.id} className="flex items-center gap-3 px-5 py-2.5">
-                        <span className="w-8 h-8 rounded-full bg-tint-rose text-ink-rose flex items-center justify-center shrink-0"><PhoneMissed className="w-3.5 h-3.5" /></span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium text-fg truncate">{who}</span>
-                          <span className="block text-[11px] text-fg-subtle">Missed · {ago(c.at, now)} ago{c.voicemail ? " · left voicemail" : ""}</span>
-                        </span>
-                        {number && (
-                          <CallLink number={number} name={c.fromName} className="btn btn-secondary btn-sm">Call back</CallLink>
-                        )}
-                      </li>
-                    );
-                  })}
-                  {voicemails.slice(0, 3).map((v) => {
-                    const number = v.fromNumber || v.fromExtension;
-                    const who = v.fromName || formatPhone(number) || number || "Unknown caller";
-                    return (
-                      <li key={v.id} className="px-5 py-2.5">
-                        <button type="button" onClick={() => phone.setOpen(true)} className="w-full flex items-start gap-3 text-left">
-                          <span className="w-8 h-8 rounded-full bg-tint-violet text-ink-violet flex items-center justify-center shrink-0"><VoicemailIcon className="w-3.5 h-3.5" /></span>
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-medium text-fg truncate">{who}</span>
-                              <span className="text-[11px] text-fg-subtle shrink-0">{ago(v.at, now)}</span>
-                            </span>
-                            <span className="block text-[12px] text-fg-muted line-clamp-2">{v.transcription || "Voicemail"}</span>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </Panel>
-          )}
-          {show("work") && canTasks && (
-            <Panel
-              title="My tasks"
-              href="/tasks"
-              icon={<CheckSquare className="w-4 h-4" />}
-              tone="bg-tint-violet text-ink-violet"
-              count={mine.length}
-              action={
-                <button type="button" onClick={() => setAdding(true)} className="btn btn-ghost btn-sm btn-icon" aria-label="New task" title="New task">
-                  <Plus />
-                </button>
-              }
-            >
-              {mine.length === 0 ? (
-                <Empty icon={CheckSquare} text="Nothing assigned to you." />
-              ) : (
-                <ul className="divide-y divide-line">
-                  {mine.slice(0, 6).map((c) => {
-                    const late = !c.dueDateTbd && c.dueDate && c.dueDate < today;
-                    const isToday = c.dueDate === today;
-                    return (
-                      <li key={c.id} className="flex items-center gap-3 px-5 py-2.5">
-                        {/* Tick it off from here. */}
-                        <button
-                          type="button"
-                          onClick={() => complete(c)}
-                          disabled={completing === c.id}
-                          aria-label={`Mark "${c.title}" done`}
-                          title="Mark done"
-                          className="group w-5 h-5 rounded-md border-2 border-line-strong hover:border-ink-green hover:bg-tint-green flex items-center justify-center shrink-0 transition-colors"
-                        >
-                          <Check className="w-3 h-3 text-ink-green opacity-0 group-hover:opacity-100" />
-                        </button>
-                        <Link href="/tasks" className="min-w-0 flex-1">
-                          <span className="block text-sm text-fg truncate">{c.title}</span>
-                          <span className="flex items-center gap-2 mt-0.5">
-                            <span className="text-[11px] text-fg-subtle capitalize">{c.column.replace("-", " ")}</span>
-                            {(c.tags ?? []).length > 0 && <TagChips tags={c.tags} max={2} />}
-                          </span>
-                        </Link>
-                        <span className={`badge shrink-0 ${
-                          late ? "badge-rose" : isToday ? "badge-amber" : "badge-neutral"
-                        }`}>
-                          {c.dueDateTbd || !c.dueDate ? "No date" : late ? "Overdue" : isToday ? "Today" : new Date(`${c.dueDate}T12:00`).toLocaleDateString([], { month: "short", day: "numeric" })}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </Panel>
-          )}
-          {show("schedule") && (
-            <Panel title="Today" href="/calendar" icon={<CalendarDays className="w-4 h-4" />} tone="bg-tint-amber text-ink-amber">
-              <div className="p-5"><TodaySchedule cards={cards} /></div>
-            </Panel>
-          )}
-        {/* Full width when the panels above pair up; otherwise it takes the
-            empty half beside the last one. */}
-        <div className={[show("messages") && canMessages, phone, show("work") && canTasks, show("schedule")].filter(Boolean).length % 2 === 0 ? "lg:col-span-2" : ""}>
-          {show("notes") && hasPageAccess("/notes", access) && (
-            <Panel title="Recent notes" href="/notes" icon={<StickyNote className="w-4 h-4" />} tone="bg-tint-pink text-ink-pink">
+          {show("notes") && canNotes && (
+            <Panel title="Notes" href="/notes" icon={<StickyNote />} tone="bg-tint-pink text-ink-pink">
               {notes.length === 0 ? (
                 <Empty icon={StickyNote} text="Nothing written down yet." />
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3 p-4">
-                  {[...notes].sort((x, y) => Number(Boolean(y.pinned)) - Number(Boolean(x.pinned)) || y.updatedAt.localeCompare(x.updatedAt)).slice(0, 4).map((n) => (
+                <div className="p-4 space-y-2.5">
+                  {[...notes].sort((x, y) => Number(Boolean(y.pinned)) - Number(Boolean(x.pinned)) || y.updatedAt.localeCompare(x.updatedAt)).slice(0, 3).map((n) => (
                     <Link
                       key={n.id}
                       href={`/notes?note=${encodeURIComponent(n.id)}`}
-                      className={`block rounded-lg border border-line p-3.5 hover:border-line-strong hover:shadow-sm transition-[border-color,box-shadow] ${NOTE_TINT[n.color ?? ""] ?? "bg-surface"}`}
+                      className={`block rounded-[14px] border border-line px-4 py-3 hover:border-line-strong hover:shadow-sm transition-[border-color,box-shadow] ${NOTE_TINT[n.color ?? ""] ?? "bg-surface"}`}
                     >
-                      <p className="text-sm font-semibold text-fg truncate">{n.title || "Untitled"}</p>
-                      <p className="text-[12px] text-fg-muted line-clamp-3 mt-1 whitespace-pre-line">{n.body || "No text"}</p>
-                      <p className="text-[11px] text-fg-subtle mt-2">{ago(Date.parse(n.updatedAt), now)} ago</p>
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-fg truncate">{n.title || "Untitled"}</span>
+                        <span className="text-[11px] text-fg-subtle shrink-0">{ago(Date.parse(n.updatedAt), now)}</span>
+                      </span>
+                      <span className="block text-[12.5px] text-fg-muted line-clamp-2 mt-0.5 whitespace-pre-line">{n.body || "No text"}</span>
                     </Link>
                   ))}
                 </div>
               )}
             </Panel>
+          )}
+          {dueToday.length > 0 && (
+            <p className="text-[12px] text-fg-subtle px-1">{dueToday.length} task{dueToday.length === 1 ? "" : "s"} due today.</p>
           )}
         </div>
       </div>

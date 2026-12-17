@@ -71,7 +71,7 @@ export async function sendSetupEmail(ctx: SystemCtx, user: string, email: string
     action: "send",
     summary: `Sent the account set-up email to extension ${user} (${email})`,
     ok,
-    error: ok ? undefined : `RingLogix answered ${res.status}`,
+    error: ok ? undefined : `The phone system answered ${res.status}`,
   });
-  if (!ok) throw new PbxError(`RingLogix didn't send the email (${res.status}).`, 502);
+  if (!ok) throw new PbxError(`The phone system didn't send the email (${res.status}).`, 502);
 }

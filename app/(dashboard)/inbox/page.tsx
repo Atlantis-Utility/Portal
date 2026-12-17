@@ -226,8 +226,8 @@ export default function InboxPage() {
   return (
     <div>
       <Header
-        title="Inbox"
-        subtitle="Voicemail, calls and texts from every extension in one place."
+        title="Activity"
+        subtitle="Every call, voicemail and text across your extensions."
         actions={
           <div className="flex items-center gap-3">
             {now > 0 && <span className="hidden sm:inline text-xs text-fg-subtle">Updated {clock(now)}</span>}
@@ -412,7 +412,7 @@ function ExtTag({ ext, names }: { ext: string; names: Record<string, string> }) 
 }
 
 function Actions({ children }: { children?: React.ReactNode }) {
-  return <span className="w-[4.25rem] shrink-0 flex items-center justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">{children}</span>;
+  return <span className="w-[4.25rem] shrink-0 flex items-center justify-end gap-0.5">{children}</span>;
 }
 
 const Time = ({ at }: { at: number }) => <span className="w-16 shrink-0 text-right text-xs text-fg-subtle tabular-nums">{clock(at)}</span>;
@@ -457,19 +457,21 @@ function Row({
     // "*35102": a pickup of the call ringing 102, not a call to a number.
     const code = c.featureCode;
     const pickupOf = code ? /^\*35(\d+)$/.exec(code)?.[1] ?? "" : "";
-    const missed = c.direction === "in" && !c.answered;
+    const t = c.transfer;
+    // Handed on to someone's voicemail isn't a missed call: someone dealt with it.
+    const missed = c.direction === "in" && !c.answered && !t;
     const Icon = missed ? PhoneMissed : c.direction === "in" ? PhoneIncoming : c.direction === "out" ? PhoneOutgoing : Phone;
     const who =
       code ? (pickupOf ? "Call pickup" : `Feature code ${code}`)
       : c.direction === "in" ? (person(c.fromNumber) !== formatPhone(c.fromNumber) ? person(c.fromNumber) : c.fromName || person(c.fromNumber))
       : c.direction === "out" ? person(c.toNumber)
-      : [c.fromName || extName(c.fromExtension), extName(c.toExtension)].filter(Boolean).join(" → ") || "Internal call";
-    const t = c.transfer;
+      : t ? (c.fromName || extName(c.fromExtension) || "Internal call")
+      : [c.fromName || extName(c.fromExtension), extName(c.toExtension)].filter(Boolean).join(" called ") || "Internal call";
     const detail =
       code ? (pickupOf ? `Picked up a call ringing ${extName(pickupOf)}` : `Dialled from ${extName(c.fromExtension)}`)
       : t ? (t.parked
         ? `Parked at ${t.to}${t.by ? ` by ${extName(t.by)}` : ""}`
-        : `Transferred${t.by ? ` by ${extName(t.by)}` : ""} to ${extName(t.to)}${missed ? " · not answered" : ""}`)
+        : `${t.by ? `Picked up by ${extName(t.by)} · transferred` : "Transferred"} to ${extName(t.to)}${t.voicemail ? "'s voicemail" : !c.answered ? " · not answered" : ""}`)
       : c.direction === "in" ? (missed ? (c.voicemail ? "Missed call · left a voicemail" : "Missed call") : "Incoming call")
       : c.direction === "out" ? "Outgoing call"
       : "Internal call";
@@ -482,7 +484,7 @@ function Row({
     // recorded) and usually a transcript: those open like a voicemail.
     const expandable = c.answered && c.talkSec > 0;
     return (
-      <li className={open ? "bg-surface-3" : ""}>
+      <li className={open ? "bg-surface shadow-[inset_3px_0_0_var(--color-brand)]" : ""}>
         <div className={`${rowBase} hover:bg-surface-2 transition-colors`}>
           <button
             type="button"
@@ -534,8 +536,8 @@ function Row({
           </Trail>
         </div>
         {open && expandable && (
-          <div className="pl-[4.5rem] pr-5 pb-4">
-            <CallDetailPanel id={c.id} />
+          <div className="px-5 pb-5">
+            <CallDetailPanel flat id={c.id} title={`Call with ${who}, ${new Date(item.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`} />
           </div>
         )}
       </li>
@@ -549,52 +551,102 @@ function Row({
   const thread = v.fromNumber ? threadFor.get(v.fromNumber.slice(-10)) : undefined;
   const audio = `/api/inbox/voicemail?${new URLSearchParams({ user: v.user, id: v.id })}`;
   return (
-    <li className={open ? "bg-surface-3" : ""}>
-      <button onClick={onToggle} className={`${rowBase} w-full text-left hover:bg-surface-2 transition-colors`}>
-        <Badged name={who} Icon={VoicemailIcon} tone="bg-tint-violet text-ink-violet" />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="text-sm font-medium text-fg truncate">{who}</span>
-            {v.durationSec ? <span className="text-[11px] text-fg-subtle tabular-nums shrink-0">{duration(v.durationSec)}</span> : null}
+    <li className={open ? "bg-surface shadow-[inset_3px_0_0_var(--color-brand)]" : ""}>
+      <div className={`${rowBase} hover:bg-surface-2 transition-colors`}>
+        <button type="button" onClick={onToggle} className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer">
+          <Badged name={who} Icon={VoicemailIcon} tone="bg-tint-violet text-ink-violet" />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className="text-sm font-medium text-fg truncate">{who}</span>
+              {v.durationSec ? <span className="text-[11px] text-fg-subtle tabular-nums shrink-0">{duration(v.durationSec)}</span> : null}
+            </span>
+            <span className="block text-[13px] text-fg-muted mt-0.5 truncate">
+              {v.transcription || <span className="italic text-fg-subtle">No transcription</span>}
+            </span>
           </span>
-          <span className="block text-[13px] text-fg-muted mt-0.5 truncate">
-            {v.transcription || <span className="italic text-fg-subtle">No transcription</span>}
-          </span>
-        </span>
+        </button>
         <ExtTag ext={v.user} names={names} />
-        <Actions />
+        <Actions>
+          {thread && (
+            <Link href={`/messages?session=${encodeURIComponent(thread)}`} className={actionBtn} data-tip="Open texts"><MessageSquare /></Link>
+          )}
+          {v.fromNumber && !v.fromExtension && (
+            <CallLink number={v.fromNumber} name={who} className={actionBtn} tip="Call back"><Phone /></CallLink>
+          )}
+        </Actions>
         <Time at={item.at} />
-        <Trail><ChevronDown className={`w-4 h-4 text-fg-subtle transition-transform ${open ? "rotate-180" : ""}`} /></Trail>
-      </button>
+        <Trail>
+          <button type="button" onClick={onToggle} aria-label={open ? "Hide voicemail" : "Play voicemail"}>
+            <ChevronDown className={`w-4 h-4 text-fg-subtle transition-transform ${open ? "rotate-180" : ""}`} />
+          </button>
+        </Trail>
+      </div>
       {open && (
-        <div className="pl-[4.5rem] pr-5 pb-5">
-          <div className="max-w-2xl space-y-3">
-            {/* What they said */}
-            <div className="rounded-xl border border-line bg-surface px-4 py-3">
-              <p className="text-xs font-medium text-fg-subtle mb-1">Transcript</p>
-              <p className="text-sm leading-relaxed text-fg whitespace-pre-wrap">
-                {v.transcription || <span className="italic text-fg-subtle">RingLogix didn&apos;t transcribe this one. Play it below.</span>}
-              </p>
+        <div className="px-5 pb-5">
+          {/* Framed like a call's details: player across the top, what they
+              said on the left, the facts and next steps on the right. */}
+          <section className="rounded-2xl border border-line bg-surface overflow-hidden">
+            <div className="px-5 py-3 border-b border-line">
+              {/* Streams through our server: the phone system's own link needs no login. */}
+              <AudioPlayer src={audio} durationHint={v.durationSec} autoPlay bare />
             </div>
-            {/* Streams through our server: RingLogix's own link needs no login. */}
-            <AudioPlayer src={audio} durationHint={v.durationSec} autoPlay />
-            <div className="flex flex-wrap items-center gap-2">
-              {v.fromNumber && !v.fromExtension && (
-                <CallLink number={v.fromNumber} name={who} className="btn btn-primary btn-sm">
-                  <Phone /> Call back
-                </CallLink>
-              )}
-              {thread && (
-                <Link href={`/messages?session=${encodeURIComponent(thread)}`} className="btn btn-secondary btn-sm">
-                  <MessageSquare /> Text them
-                </Link>
-              )}
-              <span className="ml-auto text-xs text-fg-subtle tabular-nums">
-                {v.fromNumber ? formatPhone(v.fromNumber) || v.fromNumber : v.fromExtension ? `Extension ${v.fromExtension}` : ""}
-                {v.durationSec ? ` · ${duration(v.durationSec)}` : ""}
-              </span>
+            <div className="grid lg:grid-cols-[minmax(0,1fr)_21rem]">
+              <div className="min-w-0 lg:border-r border-line">
+                <div className="flex items-center gap-2 min-h-14 px-5 py-2 border-b border-line">
+                  <p className="text-sm font-semibold text-fg">Transcript</p>
+                </div>
+                <div className="px-5 py-4">
+                  {v.transcription ? (
+                    <div className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- local PNG */}
+                      <img src="/avatars/caller.png?v=2" alt="" className="w-8 h-8 rounded-full ring-1 ring-line" />
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-2 text-[13px] font-semibold text-fg">
+                          {who} <span className="badge badge-neutral">Caller</span>
+                        </p>
+                        <p className="text-sm leading-relaxed text-fg whitespace-pre-wrap mt-1">{v.transcription}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-fg-subtle py-6 text-center">This one wasn&apos;t transcribed. Play it above.</p>
+                  )}
+                </div>
+              </div>
+              <aside className="border-t lg:border-t-0 border-line">
+                <div className="flex items-center min-h-14 px-5 py-2 border-b border-line">
+                  <p className="text-sm font-semibold text-fg">Details</p>
+                </div>
+                <dl className="px-5 py-4 space-y-2.5 text-[13px]">
+                  {[
+                    ["From", who],
+                    ["Number", v.fromNumber ? formatPhone(v.fromNumber) || v.fromNumber : v.fromExtension ? `Extension ${v.fromExtension}` : "Unknown"],
+                    ["Mailbox", extName(v.user) || `Extension ${v.user}`],
+                    ["Length", v.durationSec ? duration(v.durationSec) : "Unknown"],
+                    ["Left", new Date(item.at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })],
+                  ].map(([k, val]) => (
+                    <div key={k} className="flex items-baseline justify-between gap-3">
+                      <dt className="text-fg-subtle shrink-0">{k}</dt>
+                      <dd className="text-fg font-medium text-right truncate tabular-nums">{val}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {(v.fromNumber && !v.fromExtension) || thread ? (
+                  <div className="px-5 pb-5 flex flex-wrap gap-2">
+                    {v.fromNumber && !v.fromExtension && (
+                      <CallLink number={v.fromNumber} name={who} className="btn btn-primary btn-sm flex-1">
+                        <Phone /> Call back
+                      </CallLink>
+                    )}
+                    {thread && (
+                      <Link href={`/messages?session=${encodeURIComponent(thread)}`} className="btn btn-secondary btn-sm flex-1">
+                        <MessageSquare /> Text them
+                      </Link>
+                    )}
+                  </div>
+                ) : null}
+              </aside>
             </div>
-          </div>
+          </section>
         </div>
       )}
     </li>

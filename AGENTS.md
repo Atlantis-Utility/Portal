@@ -34,6 +34,7 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
 - `from_uid` names the extension that sent a message. `direction` is
   empty on internal chats, so direction is derived from `from_uid`.
 - Timestamps are stored **UTC without a marker**.
+- `messagesession/read` answers **429** to bursts ("try again in 1 seconds"), so anything that touches many conversations goes through one server route that retries (`/api/ringlogix/messages/read-all`), never one browser request each. `messagesession/update` with `last_status` does stick (verified 2026-12-17 on 15 sessions).
 - Message reads are cached 5s, contacts 20s (and cleared on every contact
   write), everything else 3 minutes.
 - **Contacts are per extension**, read with `user=<ext>`; `user=*` is the
@@ -169,6 +170,12 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   leg counts as a transfer). An X target that's a park spot (7xx) is a
   park. v2 `/cdrs` says `call-disconnect-reason-text: "Transferred"` on the
   leg that was handed off. Seen 2026-12-01.
+- **cdr2 `type: "2"`** is an outside call handed on to someone's voicemail
+  (`term_to_uri: "VMail"`): `by_sub` is who handed it on (an auto attendant,
+  queue or person), `term_sub` whose mailbox; `by_sub` = `term_sub` means it
+  went straight there. It's the caller's call, not an internal one
+  (`lib/inbox.ts`, seen 2026-12-17). Transcript segment fields can arrive as
+  numbers, so `lib/call-intel.ts` reads them through `textOf`.
 - **Live calls** are v2 `GET /domains/{d}/calls` (`loadLiveCalls`, cached
   4s, `/api/calls/live` for Inbox holders): `caller-id-number`,
   `call-orig-name`, `call-orig-user` (set when an extension placed it),
@@ -286,7 +293,13 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   "email"`). Read-only checks 2026-12-04.
   The Fax page (`/fax`, `lib/fax.ts`) shows an account only the numbers
   `fax_numbers` gives it (migration-fax.sql; Atlantis = 18057653002, the
-  relay, which had no traffic in 120 days). Lists filter by `toNumber` /
+  relay, which had no traffic in 120 days). Checked 2026-12-14: no number on
+  any RingLogix domain (all 164) routes to HumbleFax; customers' fax lines
+  reach it outside RingLogix. Atlantis's old fax number 805-941-0999 is still
+  a RingLogix `to-connection` rule to Pangea (`central.ipfax.net`, fax to
+  email for BS@) and rejects calls from HumbleFax ("Receiver fax number not
+  valid - call rejected"); by the user's choice the relay 805-765-3002 is
+  Atlantis's fax number, and 941-0999 is left alone. Lists filter by `toNumber` /
   `fromNumber`; a PDF is served only after checking its number is the
   account's. Portal sends carry a `uuid` that `fax_sends` maps to the
   sender's name. Webhooks carry no signature, so a receiver must put a
@@ -307,6 +320,16 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   drawer opens without forwarding meanwhile. "No Portal" is just a role (no
   portal login), so those users are still people; inbound routes are the
   `system-` service code.
+- **Terminated customers** have no marker on the domain (every v2 `/domains`
+  field checked on all 164, 2026-12-17: all "Standard", none locked), but
+  their numbers are released. v2 `GET /phonenumbers` with no domain lists
+  every customer's numbers in one call (770 across 136 domains); the
+  Accounts list hides a customer with none (`domainsWithNumbers`) unless it
+  is suspended in the portal or someone has portal access.
+- Transcript lines carry the extension that spoke (`ext`); `/api/calls/[id]`
+  adds the portal person's email from `phone_extensions`, because the phone
+  system's spelling of a name can differ from the portal's ("Balijinder" vs
+  "Baljinder").
 - Still refused: `domain/read`, `reseller/read` (v1). Messages polls, though
   v2 webhooks (`/subscriptions`) exist; see Phone system above.
 
@@ -326,6 +349,29 @@ only allowed 24 hours after the customer's last message; otherwise (and to
 start a conversation) only an approved template (`/api/whatsapp/templates`).
 Webhook security checked on the dev server 2026-12-07; not yet run against a
 real WhatsApp number.
+
+**Microsoft Teams chats** (`lib/teams.ts`, `/api/teams/*`) join Messages
+per person: each reads and answers their OWN one-to-one, group and meeting
+chats through Graph with delegated `Chat.ReadWrite`, redeemed from the
+`outlook_refresh` cookie (`lib/microsoft/graph.ts`, one access token per
+scope). Nothing is stored; session ids are `teams:<chat id>`. A route refuses
+when the Microsoft account in the cookie isn't the signed-in person (shared
+computer): connecting, or signing in with Microsoft, records the account's
+object id on the login (`app_metadata.ms_oid`, `lib/microsoft/link.ts`), so
+a portal email that differs from the Microsoft sign-in name still works.
+`/api/teams/admin-consent` lets an Atlantis admin approve Chat.ReadWrite for
+the whole tenant (MS_CALENDAR_TENANT_ID is Atlantis's own tenant).
+The other way round (calls and texts reaching Teams) is ConnectToTeams, not
+RingLogix: a domain-wide v2 subscription posts every text to
+`smsbot.connecttoteams.com` (checked 2026-12-15: 345 posts, 5 errors), and
+devices `101t`/`102t` exist but are unregistered. Per-person on/off goes
+through ConnectToTeams' own API (api.connecttoteams.com: `/sms/enableSMSServiceForUser`,
+`/enterprise/configureUser`, `/provisioning/disableCallingForUser/<upn>`,
+`/enterprise/v3/getUserRegistrationsForTenant`), which needs a ClientId/Secret
+from ConnectToTeams support plus an API admin login. Not built yet. No consent yet = 409 `code: "connect"`, and Messages offers
+"Connect Teams" (`/api/outlook-calendar/connect?next=messages`). Team
+channels are deliberately out: they'd need tenant-wide
+`ChannelMessage.Read.All`. Not yet run against a real Teams account.
 
 **Zoho CRM** (`lib/integrations/providers.ts`): a Self Client's id and
 secret plus a grant code made with `ZOHO_SCOPES`; `prepareSecret` swaps the
@@ -357,7 +403,11 @@ for which migrations to run.
   account is staff (`requireStaffAdmin`). Extension numbers, session ids
   and contact ids repeat across customers: key anything by account first.
 
-- **One design system** (`app/globals.css`): Inter, colour tokens
+- **One design system** (`app/globals.css`), matching the website
+  (`altantis` repo, `src/styles/tokens.css`): Manrope for text, LINE Seed
+  (`font-display`) for page titles and the wordmark, a warm off-white page
+  and the Atlantis orange `#df3700` (`text-brand-strong` for orange text on
+  a tint or small type), colour tokens
   (`bg-surface`, `text-fg-muted`, `border-line`, `bg-brand`, `bg-tint-*`/
   `text-ink-*`…) that switch with dark mode by themselves, and the building
   blocks `.btn` (+ `btn-primary|secondary|ghost|brand|danger`, `btn-sm`,
@@ -365,6 +415,19 @@ for which migrations to run.
   Use them instead of restating padding, radius and colour; never a hex
   class or `bg-white` (those only darken if they're in the old override
   list at the bottom of the file).
+- **Tags are per account** (`lib/message-tags.ts`, `message_tag_sets`,
+  migration-message-tags.sql, `/api/message-tags`, "Manage tags"): one row
+  holds the whole ordered list; no row = the built-in six. Conversations
+  and tasks store the tag's key, which survives a rename; read tags in the
+  browser through `useMessageTags()`, never a fixed list. Keys `urgent` and
+  `resolved` still drive task priority and Done.
+- **Calendar tags** (`calendar_tags`, migration-calendar-tags.sql, `/api/calendar/tags`) use the account's conversation tags: a day (`day:YYYY-MM-DD`) is the team's, an Outlook meeting is stored under the tagger's email; portal meetings keep tags on the task card. An event takes its first tag's colour. Calendar connections are managed in Settings → Calendars.
+- **Contact avatars and sources** (`lib/contact-meta.ts`, migration-contact-meta.sql adds columns to `contact_notes`): Google-synced contacts are recognised from `google_contacts` (`rl_*` names), portal-added ones are recorded after `contact/create` by reading the book back for the id, anything else shows as "Phone system".
+- **Avatars** (`lib/avatars.ts`, `public/avatars`, `PersonAvatar`): 48
+  Microsoft Fluent Emoji 3D people (MIT, 256px PNGs). A person's pick is
+  `employees.data.avatar`; without one, the default comes from the set for
+  `data.gender` (optional, set by them or an admin) or the neutral set,
+  chosen by email. Never infer gender from a name.
 - **React Compiler lint is on.** `react-hooks/set-state-in-effect` is an
   error: derive state, or use lazy initial state — never `setState` in an
   effect.
@@ -381,6 +444,17 @@ for which migrations to run.
   clears it. A person changes their *own* password through their own
   session (`updateUser`): the admin API's password change ends every
   session the login has, signing them straight out.
+- **Portal notifications** (`lib/portal-events.ts`, `portal_events`,
+  migration-portal-events.sql, `/api/notifications`, the bell,
+  `/notifications`): only portal changes (users, access, passwords,
+  extensions, accounts, tags, integrations), recorded by the API route that
+  made the change with `recordEvent` (best-effort, never fails the change);
+  adding a user is written by the browser, so a database trigger records that
+  one. No browser policy on the table. Administrators see their own account;
+  Atlantis staff see every account with an account filter. "Seen" is per
+  browser (`notifs.seen:<email>`). Don't name partners (RingLogix, Claude,
+  HumbleFax…) in anything people see: say "the phone system", "AI features",
+  "the fax service".
 - `lib/db` reads go through `selectAll`, because PostgREST silently
   truncates a plain select at 1000 rows.
 - Commit message scope names the changed area — `feat (messages): …` —

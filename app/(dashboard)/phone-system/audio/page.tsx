@@ -114,7 +114,7 @@ function AudioList({ kind, user }: { kind: Kind; user?: string }) {
           <span className="text-sm text-fg">Standard greeting <span className="text-fg-subtle">· &ldquo;The person you are calling is not available&rdquo;</span></span>
         </label>
       )}
-      {data && data.files.length === 0 && <p className="px-4 py-8 text-center text-sm text-fg-muted">{kind === "moh" ? "No hold music: callers hear RingLogix's default." : "No recorded greetings yet."}</p>}
+      {data && data.files.length === 0 && <p className="px-4 py-8 text-center text-sm text-fg-muted">{kind === "moh" ? "No hold music: callers hear the phone system's default." : "No recorded greetings yet."}</p>}
       <ul className="divide-y divide-line">
         {(data?.files ?? []).map((f) => (
           <li key={f.index} className="px-4 py-3 space-y-2">
@@ -203,7 +203,7 @@ function RecordDrawer({ kind, user, file, voices, qs, onClose, onSaved }: { kind
             </Field>
           </>
         ) : (
-          <Field label="Audio file" hint="WAV or MP3, up to 3 MB. RingLogix converts it for the phones.">
+          <Field label="Audio file" hint="WAV or MP3, up to 3 MB. The phone system converts it for the phones.">
             <input type="file" accept="audio/wav,audio/x-wav,audio/mpeg,.wav,.mp3" className="input py-1.5" onChange={(e) => pick(e.target.files?.[0])} />
           </Field>
         )}

@@ -144,7 +144,7 @@ function NumberDrawer({ n, onClose, onSaved }: { n: PhoneNumber; onClose: () => 
       }
     >
       <div className="space-y-5">
-        <Field label="Label" hint="Shown here and in RingLogix, e.g. Main line or Billing.">
+        <Field label="Label" hint="Shown here and in the phone system, e.g. Main line or Billing.">
           <input className="input" value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} />
         </Field>
         <Row title="Number is on" hint="Off: calls to it don't ring anywhere.">
@@ -154,7 +154,7 @@ function NumberDrawer({ n, onClose, onSaved }: { n: PhoneNumber; onClose: () => 
           <h3 className="section-title">Calls go to</h3>
           {currentKind === "other" ? (
             <p className="text-[13px] rounded-lg px-3 py-2 bg-surface-2 text-fg-muted">
-              This number goes to {n.route.application === "to-connection" ? "a fax server or outside connection" : `"${n.route.application}"`}. Change that one in RingLogix.
+              This number goes to {n.route.application === "to-connection" ? "a fax server or outside connection" : `"${n.route.application}"`}. Change that one in the phone system.
             </p>
           ) : (
             <>
@@ -170,7 +170,7 @@ function NumberDrawer({ n, onClose, onSaved }: { n: PhoneNumber; onClose: () => 
                 <Select searchable value={to} onChange={setTo} options={choices(kind)} placeholder="Choose" showUnlistedValue />
               )}
               <p className="text-[13px] text-fg-muted">
-                {kind === "hangup" ? "Callers hear nothing and the call ends." : kind === "voicemail" ? "Straight to that person's voicemail, without ringing." : kind === "system" ? "Routes are RingLogix's own call-flow steps (time-of-day switches and the like)." : "Rings straight away when someone calls."}
+                {kind === "hangup" ? "Callers hear nothing and the call ends." : kind === "voicemail" ? "Straight to that person's voicemail, without ringing." : kind === "system" ? "Routes are the phone system's own call-flow steps (time-of-day switches and the like)." : "Rings straight away when someone calls."}
               </p>
             </>
           )}

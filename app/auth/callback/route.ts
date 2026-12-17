@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { claimsOf } from "@/lib/microsoft/graph";
+import { linkMicrosoft } from "@/lib/microsoft/link";
 
 // OAuth (Microsoft) sign-in lands here with a PKCE `code` param, Supabase
 // requires exchanging it for a session server-side before the browser has
@@ -54,6 +56,10 @@ export async function GET(request: NextRequest) {
       // token, and it is no use (and no business) as an Outlook token.
       const signedInWith = data.session?.user?.app_metadata?.provider;
       const providerRefreshToken = signedInWith === "azure" ? data.session?.provider_refresh_token : undefined;
+      // Signing in WITH Microsoft proves that Microsoft account is this login's (Teams checks it).
+      if (signedInWith === "azure" && data.session?.provider_token && data.session.user) {
+        await linkMicrosoft(data.session.user.id, claimsOf(data.session.provider_token).oid).catch(() => {});
+      }
       if (!providerRefreshToken && !vaultVerify && signedInWith === "azure") {
         redirectUrl.searchParams.set("post_login", "1");
       }

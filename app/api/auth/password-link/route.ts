@@ -4,6 +4,7 @@ import { requireAdmin, requireTeammate, ApiAuthError } from "@/lib/api-auth";
 import { isEmailConfigured } from "@/lib/email/resend";
 import { exactEmail } from "@/lib/tenancy";
 import { linkOrigin, PasswordLinkError, sendPasswordLink } from "@/lib/password-link";
+import { recordEvent } from "@/lib/portal-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,6 +69,16 @@ export async function POST(req: Request) {
       invitedByName: inviter?.email ?? null,
       origin: linkOrigin(req),
     });
+    if (inviter && person) {
+      await recordEvent({
+        accountId: inviter.accountId,
+        kind: "user.invited",
+        title: `${person.name || email} was invited to the portal`,
+        detail: email,
+        actor: { email: inviter.email, name: inviter.name },
+        href: "/employees",
+      });
+    }
     return NextResponse.json({ ok: true, created: result.created });
   } catch (err) {
     if (err instanceof ApiAuthError) return NextResponse.json({ error: err.message }, { status: err.status });

@@ -12,98 +12,103 @@
 
    Neutrals : canvas (the page) < surface (cards) < surface-2/3 (wells, hovers)
    Text     : fg > fg-muted > fg-subtle > fg-faint
-   Brand    : Atlantis blue - focus, links, the current page, selection
+   Brand    : Atlantis orange - focus, links, the current page, selection
    ink-*    : a strong status colour (icons, solid marks)
    tint-*   : its soft background (badges, icon tiles, selected rows)
    ─────────────────────────────────────────────────────────────────────────── */
 :root {
-  /* Apple's grouped look: a soft grey page, white cards, system colours. */
-  --background: #f2f2f7;
-  --foreground: #1c1c1e;
+  /* The website's look (atlantisutility.com, src/styles/tokens.css): a warm
+     off-white page, white cards with soft warm hairlines, near-black ink
+     with a brown undertone, and the Atlantis orange. */
+  --background: #fcf7f4;
+  --foreground: #161210;
 
-  --canvas: #f2f2f7;
+  --canvas: #fcf7f4;
   --surface: #ffffff;
-  --surface-2: #f9f9fb;
-  --surface-3: #f0f0f3;
-  --fill: rgb(120 120 128 / 0.12);       /* iOS "secondary fill": grey buttons, fields */
-  --fill-strong: rgb(120 120 128 / 0.2);
-  --line: #e3e3e8;
-  --line-soft: #ededf0;
-  --line-strong: #d1d1d6;
-  --fg: #1c1c1e;
-  --fg-muted: #636366;
-  --fg-subtle: #8e8e93;
-  --fg-faint: #c7c7cc;
-  --input: rgb(120 120 128 / 0.1);
+  --surface-2: #fff9f6;                  /* the site's "paper" */
+  --surface-3: #f5f0ed;                  /* the site's "sand": chips, wells, incoming bubbles */
+  --fill: rgb(110 80 64 / 0.08);         /* warm grey fill: quiet buttons, hovers */
+  --fill-strong: rgb(110 80 64 / 0.14);
+  --line: #ebe4e0;
+  --line-soft: #f3eeea;
+  --line-strong: #d8d0cc;
+  --fg: #161210;
+  --fg-muted: #6b625e;
+  --fg-subtle: #8f8682;
+  --fg-faint: #d0c6c0;
+  --input: #ffffff;
 
-  --brand: #007aff;
-  --brand-hover: #0066d6;
-  --brand-tint: #e8f2ff;
+  --brand: #df3700;
+  --brand-hover: #c43000;
+  --brand-strong: #c43000;               /* orange text on a tint or on small type (4.9:1) */
+  --brand-tint: #fdede6;
 
-  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.04);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 6px rgb(0 0 0 / 0.04);
-  --shadow-lg: 0 18px 44px -12px rgb(0 0 0 / 0.2), 0 6px 14px -6px rgb(0 0 0 / 0.08);
+  --shadow-xs: 0 1px 2px rgb(22 18 16 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(22 18 16 / 0.04), 0 4px 12px -2px rgb(22 18 16 / 0.06);
+  --shadow-lg: 0 24px 48px -16px rgb(22 18 16 / 0.22), 0 6px 14px -6px rgb(22 18 16 / 0.08);
 
   --ink-indigo: #5856d6; --tint-indigo: #eeeefc;
-  --ink-blue:   #007aff; --tint-blue:   #e8f2ff;
-  --ink-violet: #af52de; --tint-violet: #f6ecfc;
-  --ink-teal:   #30b0c7; --tint-teal:   #e8f6f9;
-  --ink-cyan:   #32ade6; --tint-cyan:   #e9f6fd;
-  --ink-amber:  #c77700; --tint-amber:  #fff5e5;
-  --ink-orange: #ff9500; --tint-orange: #fff4e5;
-  --ink-green:  #248a3d; --tint-green:  #e9f8ed;
-  --ink-pink:   #ff2d55; --tint-pink:   #ffebef;
-  --ink-rose:   #ff3b30; --tint-rose:   #ffeceb;
-  --ink-slate:  #636366; --tint-slate:  #f0f0f3;
-  --switch-on: #34c759;
+  --ink-blue:   #2563eb; --tint-blue:   #ebf1fe;
+  --ink-violet: #9b45d0; --tint-violet: #f6ecfc;
+  --ink-teal:   #0e8f8a; --tint-teal:   #e3f6f4;
+  --ink-cyan:   #1d8fc4; --tint-cyan:   #e7f5fc;
+  --ink-amber:  #b86e00; --tint-amber:  #fff4e0;
+  --ink-orange: #d56d00; --tint-orange: #fff1e3;
+  --ink-green:  #1f8a4c; --tint-green:  #e7f6ec;
+  --ink-pink:   #e0245e; --tint-pink:   #fdeaf0;
+  --ink-rose:   #d23a1e; --tint-rose:   #fdecea;
+  --ink-slate:  #6b625e; --tint-slate:  #f5f0ed;
+  --switch-on: #1f8a4c;
 }
 
 html.dark {
   color-scheme: dark;
-  --background: #000000;
-  --foreground: #f5f5f7;
+  --background: #121010;
+  --foreground: #f7f2ef;
 
-  --canvas: #000000;
-  --surface: #1c1c1e;
-  --surface-2: #232325;
-  --surface-3: #2c2c2e;
-  --fill: rgb(118 118 128 / 0.24);
-  --fill-strong: rgb(118 118 128 / 0.32);
-  --line: #2f2f32;
-  --line-soft: #29292b;
-  --line-strong: #3a3a3c;
-  --fg: #f5f5f7;
-  --fg-muted: #aeaeb2;
-  --fg-subtle: #8e8e93;
-  --fg-faint: #48484a;
-  --input: rgb(118 118 128 / 0.24);
+  --canvas: #121010;
+  --surface: #1b1817;
+  --surface-2: #211d1b;
+  --surface-3: #2a2522;
+  --fill: rgb(180 160 150 / 0.13);
+  --fill-strong: rgb(180 160 150 / 0.2);
+  --line: #322c29;
+  --line-soft: #2a2522;
+  --line-strong: #433b37;
+  --fg: #f7f2ef;
+  --fg-muted: #b3aaa5;
+  --fg-subtle: #8f8682;
+  --fg-faint: #4d4541;
+  --input: #211d1b;
 
-  --brand: #0a84ff;
-  --brand-hover: #409cff;
-  --brand-tint: #0a2540;
+  --brand: #f2561d;
+  --brand-hover: #ff6a33;
+  --brand-strong: #ff7a45;
+  --brand-tint: #3a1b0f;
 
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.5);
   --shadow-lg: 0 20px 48px -12px rgb(0 0 0 / 0.7), 0 6px 14px -6px rgb(0 0 0 / 0.5);
 
-  --ink-indigo: #7d7aff; --tint-indigo: #1c1b3d;
-  --ink-blue:   #0a84ff; --tint-blue:   #0a2540;
-  --ink-violet: #bf5af2; --tint-violet: #2b1636;
-  --ink-teal:   #40c8e0; --tint-teal:   #0c2a30;
+  --ink-indigo: #8e8bff; --tint-indigo: #1f1d3d;
+  --ink-blue:   #5b9bff; --tint-blue:   #0f2240;
+  --ink-violet: #c77df2; --tint-violet: #2b1636;
+  --ink-teal:   #3fc9c2; --tint-teal:   #0c2b2a;
   --ink-cyan:   #64d2ff; --tint-cyan:   #0d2a38;
   --ink-amber:  #ffb340; --tint-amber:  #33240a;
-  --ink-orange: #ff9f0a; --tint-orange: #33220a;
-  --ink-green:  #30d158; --tint-green:  #0d2e17;
-  --ink-pink:   #ff375f; --tint-pink:   #3a0f19;
-  --ink-rose:   #ff453a; --tint-rose:   #3a1210;
-  --ink-slate:  #aeaeb2; --tint-slate:  #2c2c2e;
-  --switch-on: #30d158;
+  --ink-orange: #ff9f3d; --tint-orange: #33200a;
+  --ink-green:  #3ccf73; --tint-green:  #0d2e19;
+  --ink-pink:   #ff5c8a; --tint-pink:   #3a0f1c;
+  --ink-rose:   #ff6a52; --tint-rose:   #3a1410;
+  --ink-slate:  #b3aaa5; --tint-slate:  #2a2522;
+  --switch-on: #3ccf73;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), "Segoe UI", sans-serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-display: var(--font-line-seed), var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
 
   --color-canvas: var(--canvas);
@@ -124,6 +129,7 @@ html.dark {
 
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
+  --color-brand-strong: var(--brand-strong);
   --color-brand-tint: var(--brand-tint);
 
   --shadow-xs: var(--shadow-xs);
@@ -144,23 +150,23 @@ html.dark {
 }
 
 /* ── Building blocks ─────────────────────────────────────────────────────────
-   One look for every button, field, card and badge, after Apple's: capsule
-   buttons, a filled system-blue for the main action, soft grey fills
-   instead of outlines, a gentle press, and grouped white cards on grey.
+   One look for every button, field, card and badge, after the website
+   (atlantisutility.com): pill buttons, a filled Atlantis orange for the
+   main action, white outlined fields and cards on a warm page, sand chips.
 
-     .btn + .btn-primary    the main action (Save, Send, Add): filled blue
-          | .btn-secondary  everything else: grey fill, no border
-          | .btn-tinted     a softer call to action: blue on pale blue
+     .btn + .btn-primary    the main action (Save, Send, Add): filled orange
+          | .btn-secondary  everything else: white, hairline outline
+          | .btn-tinted     a softer call to action: orange on peach
           | .btn-ghost      quiet toolbar and icon buttons
-          | .btn-plain      a text button in the system blue ("Edit", "View all")
+          | .btn-plain      an orange text button ("Edit", "View all")
           | .btn-danger | .btn-danger-ghost
           | .btn-brand      the same as primary (kept for older markup)
           + .btn-sm (30px) | .btn-icon (round)
-     .input                 iOS-style field: grey fill, no border, blue ring on focus
+     .input                 white field, warm hairline, orange ring on focus
      .field-label, .field-hint
-     .card                  a grouped panel: white, hairline, rounded 14px
-     .segmented / .segmented-item   the iOS segmented control
-     .badge + .badge-neutral | -blue | -green | -amber | -rose | -violet
+     .card                  a panel: white, warm hairline, rounded 16px
+     .segmented / .segmented-item   filter chips: sand pills, the chosen one peach
+     .badge + .badge-neutral | -brand | -blue | -green | -amber | -rose | -violet
      .section-title         a small heading inside a card
    Extra utilities on the element still win (they're in a later layer), so
    `btn btn-primary w-full` works.
@@ -176,15 +182,15 @@ html.dark {
   .btn-sm.btn-icon { @apply w-[30px] px-0; }
 
   .btn-primary, .btn-brand { @apply bg-brand text-white font-semibold hover:bg-brand-hover; }
-  .btn-secondary { @apply bg-fill text-fg hover:bg-fill-strong; }
-  .btn-tinted { @apply bg-brand-tint text-brand font-semibold hover:bg-brand/15; }
+  .btn-secondary { @apply bg-surface text-fg border border-line shadow-xs hover:bg-surface-2 hover:border-line-strong; }
+  .btn-tinted { @apply bg-brand-tint text-brand-strong font-semibold hover:bg-brand/15; }
   .btn-ghost { @apply text-fg-muted hover:bg-fill hover:text-fg; }
-  .btn-plain { @apply text-brand hover:bg-brand-tint px-2.5; }
+  .btn-plain { @apply text-brand-strong font-semibold hover:bg-brand-tint px-2.5; }
   .btn-danger { @apply bg-ink-rose text-white font-semibold hover:bg-ink-rose/90; }
   .btn-danger-ghost { @apply text-ink-rose hover:bg-tint-rose; }
 
   .input {
-    @apply w-full h-9 px-3 rounded-[10px] border border-transparent bg-input text-[14px] text-fg placeholder:text-fg-subtle outline-none transition-[background-color,border-color,box-shadow] duration-150 focus:bg-surface focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:opacity-60 disabled:cursor-not-allowed;
+    @apply w-full h-9 px-3 rounded-[10px] border border-line bg-input text-[14px] text-fg placeholder:text-fg-subtle outline-none transition-[background-color,border-color,box-shadow] duration-150 hover:border-line-strong focus:bg-surface focus:border-brand focus:ring-4 focus:ring-brand/12 disabled:opacity-60 disabled:cursor-not-allowed;
   }
   textarea.input { @apply h-auto py-2 leading-relaxed; }
   select.input { @apply pr-8 appearance-none cursor-pointer; }
@@ -192,23 +198,42 @@ html.dark {
   .field-label { @apply block text-[13px] font-medium text-fg-muted mb-1.5; }
   .field-hint { @apply block text-xs text-fg-subtle mt-1.5; }
 
-  .card { @apply bg-surface border border-line/70 rounded-[14px] shadow-xs; }
-  .section-title { @apply text-[15px] font-semibold tracking-[-0.01em] text-fg; }
+  .card { @apply bg-surface border border-line rounded-[16px] shadow-xs; }
+  .section-title { @apply text-[15px] font-bold tracking-[-0.015em] text-fg; }
 
-  .segmented { @apply inline-flex items-center gap-0.5 p-0.5 rounded-[9px] bg-fill; }
-  .segmented-item { @apply h-7 px-3 rounded-[7px] text-[13px] font-medium text-fg-muted whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 hover:text-fg; }
-  .segmented-item[aria-pressed="true"], .segmented-item[aria-selected="true"], .segmented-item[data-active="true"] { @apply bg-surface text-fg shadow-sm; }
+  /* The website's filter chips: sand pills, the chosen one orange on peach. */
+  .segmented { @apply inline-flex items-center gap-1; }
+  .segmented-item { @apply h-8 px-3.5 rounded-full bg-surface-3 text-[13px] font-medium text-fg-muted whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 hover:text-fg hover:bg-fill-strong; }
+  .segmented-item[aria-pressed="true"], .segmented-item[aria-selected="true"], .segmented-item[data-active="true"] { @apply bg-brand-tint text-brand-strong font-semibold; }
 
   .badge { @apply inline-flex items-center gap-1 h-5 px-2 rounded-full text-[11px] font-medium leading-none whitespace-nowrap; }
   .badge-neutral { @apply bg-fill text-fg-muted; }
   .badge-blue { @apply bg-tint-blue text-ink-blue; }
+  .badge-brand { @apply bg-brand-tint text-brand-strong; }
   .badge-green { @apply bg-tint-green text-ink-green; }
   .badge-amber { @apply bg-tint-amber text-ink-amber; }
   .badge-rose { @apply bg-tint-rose text-ink-rose; }
   .badge-violet { @apply bg-tint-violet text-ink-violet; }
 }
 
-/* The Atlantis mark (components/ui/BrandMark.tsx), in the brand blue. */
+/* The dashboard's focus card: dark warm ink in both modes, with the brand
+   and amber lights in opposite corners. Inside it "surface" means the light
+   text colour, so text-surface / bg-surface/10 read as ink-on-dark. */
+.ink-panel {
+  --surface: #fcf7f4;
+  --color-surface: #fcf7f4;
+  background-color: #1c1513;
+  color: #fcf7f4;
+}
+html.dark .ink-panel {
+  background-color: #241c19;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+/* Page titles in the website's display face. */
+h1 { font-family: var(--font-display); }
+
+/* The Atlantis mark (components/ui/BrandMark.tsx), in the brand orange. */
 .brand-mark { background: var(--brand); color: #ffffff; }
 
 * {
@@ -218,17 +243,18 @@ html.dark {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), "Segoe UI", sans-serif;
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   font-size: 14px;
-  /* SF on Apple devices; Inter (with its clearer alternates) everywhere else. */
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  letter-spacing: -0.006em;
+  letter-spacing: -0.01em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
 ::selection { background: color-mix(in srgb, var(--brand) 22%, transparent); }
+
+/* Native radios, checkboxes and ranges in the brand colour, not the browser's blue. */
+:root { accent-color: var(--brand); }
 
 /* Pointer cursor on all interactive elements */
 button:not(:disabled),
@@ -254,11 +280,27 @@ button:disabled {
   }
 }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 6px; height: 6px; }
+/* Scrollbar: a slim warm-sand pill that turns brand orange under the
+   pointer, on a clear track. Chrome, Edge and Safari take the ::-webkit
+   rules (which allow the hover: a darker grey); Firefox only understands scrollbar-color,
+   so it gets that alone - in Chrome, setting it would switch the ::-webkit
+   rules off. The transparent border is padding: the pill sits 3px in from
+   the edge and the hit area stays 12px wide. */
+::-webkit-scrollbar { width: 12px; height: 12px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--fg-faint); }
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background-color: var(--line-strong);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+  min-height: 40px;
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--fg-subtle); }
+::-webkit-scrollbar-thumb:active { background-color: var(--fg-muted); }
+@supports (-moz-appearance: none) {
+  * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+}
 
 /* ── Dark mode overrides ─────────────────────────────────────────────────────
    For the few hard-coded hex classes that remain (new UI uses the tokens

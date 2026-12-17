@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { usePolling } from "@/lib/use-polling";
 import {
   Plug, RefreshCw, CheckCircle2, AlertCircle, Clock, Play, Pause, Trash2, Pencil, X, Copy,
-  ChevronDown, ChevronRight, Send, Link2, KeyRound,
+  ChevronDown, Send, Link2, KeyRound, Search,
+  Webhook,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import Overlay from "@/components/ui/Overlay";
@@ -15,6 +16,7 @@ import {
   type IntegrationEvent, type IntegrationView, type Provider, type ProviderCategory,
 } from "@/lib/integrations/catalog";
 import { showTime } from "@/lib/workflows/schedule";
+import { useAuth } from "@/lib/auth-context";
 
 const CATEGORIES: ProviderCategory[] = ["Messaging", "CRM", "Spreadsheets", "Webhooks & automation", "Scheduling", "Billing"];
 
@@ -34,6 +36,8 @@ export default function IntegrationsPage() {
   const [editing, setEditing] = useState<{ provider: Provider; existing: IntegrationView | null } | null>(null);
   const [hookUrl, setHookUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [cat, setCat] = useState<"All" | ProviderCategory>("All");
+  const [q, setQ] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -91,37 +95,73 @@ export default function IntegrationsPage() {
     }
   }
 
+  const connected = list ?? [];
+  const attention = connected.filter((i) => i.enabled && i.lastStatus === "error").length;
+  const synced = connected.reduce((n, i) => n + (i.contactCount ?? 0), 0);
+  const connectedIds = new Set(connected.map((i) => i.provider));
+  const catalog = PROVIDERS
+    .filter((p) => cat === "All" || p.category === cat)
+    .filter((p) => !q.trim() || `${p.label} ${p.category} ${p.blurb}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((x, y) => Number(y.available) - Number(x.available));
+
   return (
     <div>
       <Header
         title="Integrations"
-        subtitle="Connect CRMs, spreadsheets and automation tools, and keep their contacts in step with this app"
+        subtitle="Connect the tools your team already uses. Contacts and activity stay in sync automatically."
       />
 
       {error && (
         <div className="card py-10 px-5 text-center mb-5">
           <AlertCircle className="w-5 h-5 text-ink-rose mx-auto mb-3" />
-          <p className="text-sm text-fg mb-1">Couldn&apos;t load integrations</p>
+          <p className="text-sm text-fg mb-1">Integrations couldn&apos;t be loaded</p>
           <p className="text-xs text-fg-subtle">{error}</p>
         </div>
       )}
 
       <div className="space-y-8">
+      {/* ── At a glance ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {[
+          { label: "Connected", value: connected.length, hint: connected.length === 1 ? "integration" : "integrations", Icon: Plug, tone: "bg-brand-tint text-brand-strong" },
+          { label: "Need attention", value: attention, hint: attention ? "last sync failed" : "all running normally", Icon: attention ? AlertCircle : CheckCircle2, tone: attention ? "bg-tint-rose text-ink-rose" : "bg-tint-green text-ink-green" },
+          { label: "Contacts synced", value: synced, hint: "from connected tools", Icon: RefreshCw, tone: "bg-tint-blue text-ink-blue" },
+        ].map((t) => (
+          <div key={t.label} className="card p-5 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-fg-muted">{t.label}</p>
+              <p className="font-display text-[30px] font-bold text-fg tabular-nums leading-tight mt-1">{list === null ? "–" : t.value.toLocaleString()}</p>
+              <p className="text-[12px] text-fg-subtle mt-0.5">{t.hint}</p>
+            </div>
+            <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${t.tone}`}><t.Icon className="w-[18px] h-[18px]" /></span>
+          </div>
+        ))}
+      </div>
+
       {/* ── Connected ── */}
       <section>
-        <h2 className="text-sm font-semibold text-fg mb-3">Connected</h2>
+        <div className="flex items-baseline justify-between mb-3">
+          <h2 className="font-display text-[17px] font-bold text-fg">Your integrations</h2>
+          {connected.length > 0 && <p className="text-[12px] text-fg-subtle">Select one to see its recent activity</p>}
+        </div>
         {list === null && !error ? (
-          <div className="card py-10 px-5 text-center">
-            <RefreshCw className="w-5 h-5 animate-spin text-fg-subtle mx-auto" />
+          <div className="card divide-y divide-line">
+            {[0, 1].map((i) => (
+              <div key={i} className="flex items-center gap-3 p-4">
+                <span className="w-10 h-10 rounded-xl bg-surface-3 animate-pulse" />
+                <span className="flex-1 space-y-1.5"><span className="block h-3 w-40 rounded bg-surface-3 animate-pulse" /><span className="block h-2.5 w-64 rounded bg-surface-3 animate-pulse" /></span>
+              </div>
+            ))}
           </div>
-        ) : list && list.length === 0 ? (
-          <div className="card py-10 px-5 text-center">
-            <Plug className="w-5 h-5 text-fg-faint mx-auto mb-3" />
-            <p className="text-sm text-fg-muted">Nothing connected yet. Pick something below.</p>
+        ) : connected.length === 0 ? (
+          <div className="card py-12 px-5 text-center">
+            <span className="w-12 h-12 rounded-full bg-brand-tint text-brand-strong flex items-center justify-center mx-auto mb-3"><Plug className="w-5 h-5" /></span>
+            <p className="text-sm font-semibold text-fg">No integrations connected</p>
+            <p className="text-[13px] text-fg-muted mt-1">Choose a tool from the directory below to get started.</p>
           </div>
         ) : (
           <div className="space-y-3">
-            {(list ?? []).map((item) => (
+            {connected.map((item) => (
               <Connected
                 key={item.id}
                 item={item}
@@ -137,37 +177,51 @@ export default function IntegrationsPage() {
         )}
       </section>
 
-      {/* ── Catalog ── */}
-      {CATEGORIES.map((cat) => {
-        const providers = PROVIDERS.filter((p) => p.category === cat);
-        if (!providers.length) return null;
-        return (
-          <section key={cat}>
-            <h2 className="text-sm font-semibold text-fg mb-3">{cat}</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {providers.map((p) => (
-                <div key={p.id} className="card p-4 flex flex-col">
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <p className="section-title">{p.label}</p>
-                    {!p.available && (
-                      <span className="badge badge-neutral">Coming</span>
-                    )}
-                  </div>
-                  <p className="text-[13px] text-fg-muted leading-relaxed flex-1">{p.blurb}</p>
-                  {p.available && (
-                    <button
-                      onClick={() => setEditing({ provider: p, existing: null })}
-                      className="btn btn-sm btn-secondary mt-3 self-start"
-                    >
-                      <Link2 /> Connect
-                    </button>
-                  )}
-                </div>
+      {/* ── Directory ── */}
+      <section>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+          <h2 className="font-display text-[17px] font-bold text-fg">Directory</h2>
+          <div className="flex flex-col sm:flex-row gap-2 sm:items-center min-w-0">
+            <div className="segmented overflow-x-auto max-w-full">
+              {(["All", ...CATEGORIES] as const).map((c) => (
+                <button key={c} type="button" onClick={() => setCat(c)} aria-pressed={cat === c} className="segmented-item shrink-0 whitespace-nowrap">{c}</button>
               ))}
             </div>
-          </section>
-        );
-      })}
+            <label className="relative sm:w-56">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-subtle pointer-events-none" />
+              <input className="input pl-9" placeholder="Search integrations" aria-label="Search integrations" value={q} onChange={(e) => setQ(e.target.value)} />
+            </label>
+          </div>
+        </div>
+        {catalog.length === 0 ? (
+          <div className="card py-10 text-center text-sm text-fg-muted">No integrations match your search.</div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            {catalog.map((p) => p.personal ? <TeamsCard key={p.id} provider={p} /> : (
+              <div key={p.id} className={`card p-5 flex flex-col gap-3 transition-[border-color,box-shadow] ${p.available ? "hover:border-line-strong hover:shadow-sm" : ""}`}>
+                <div className="flex items-start gap-3">
+                  <ProviderMark id={p.id} label={p.label} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-semibold text-fg truncate">{p.label}</p>
+                    <p className="text-[12px] text-fg-subtle">{p.category}</p>
+                  </div>
+                  {connectedIds.has(p.id)
+                    ? <span className="badge badge-green shrink-0">Connected</span>
+                    : !p.available && <span className="badge badge-neutral shrink-0">Planned</span>}
+                </div>
+                <p className="text-[13px] text-fg-muted leading-relaxed flex-1">{p.blurb}</p>
+                {p.available && (
+                  <div className="pt-3 border-t border-line-soft">
+                    <button onClick={() => setEditing({ provider: p, existing: null })} className="btn btn-sm btn-secondary">
+                      <Link2 /> {connectedIds.has(p.id) ? "Add another" : "Connect"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
       </div>
 
       {editing && (
@@ -184,6 +238,124 @@ export default function IntegrationsPage() {
       )}
 
       {hookUrl && <HookUrl url={hookUrl} onClose={() => setHookUrl(null)} />}
+    </div>
+  );
+}
+
+// ── A tool's mark: its initials on a tint, consistent per tool ──────────
+
+const MARK_TONES = ["bg-tint-blue text-ink-blue", "bg-tint-green text-ink-green", "bg-tint-violet text-ink-violet", "bg-tint-amber text-ink-amber", "bg-tint-teal text-ink-teal", "bg-tint-rose text-ink-rose", "bg-tint-indigo text-ink-indigo", "bg-tint-cyan text-ink-cyan"];
+const MARK_FIXED: Record<string, string> = {
+  teams: "bg-tint-indigo text-ink-indigo", whatsapp: "bg-tint-green text-ink-green", hubspot: "bg-tint-orange text-ink-orange",
+  google_sheets: "bg-tint-green text-ink-green", zoho: "bg-tint-rose text-ink-rose", webhook_in: "bg-brand-tint text-brand-strong", webhook_out: "bg-brand-tint text-brand-strong",
+};
+
+// Official brand marks (public/integrations): Simple Icons (CC0) in each
+// brand's own colour; Teams and Salesforce from the brands' published logos.
+// Anything without one keeps its initials.
+const LOGOS = new Set([
+  "teams", "whatsapp", "hubspot", "google_sheets", "zoho", "salesforce",
+  "airtable", "calendly", "quickbooks", "stripe", "zapier", "make", "n8n",
+]);
+
+function ProviderMark({ id, label, size = "md" }: { id: string; label: string; size?: "sm" | "md" }) {
+  const box = size === "sm" ? "w-9 h-9" : "w-10 h-10";
+  if (LOGOS.has(id)) {
+    return (
+      <span className={`${box} rounded-xl flex items-center justify-center shrink-0 bg-white ring-1 ring-inset ring-line`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`/integrations/${id}.svg`} alt={`${label} logo`} className={size === "sm" ? "w-5 h-5" : "w-[22px] h-[22px]"} />
+      </span>
+    );
+  }
+  if (id.startsWith("webhook")) {
+    return (
+      <span className={`${box} rounded-xl flex items-center justify-center shrink-0 bg-brand-tint text-brand-strong ring-1 ring-inset ring-black/5`}>
+        <Webhook className="w-[18px] h-[18px]" />
+      </span>
+    );
+  }
+  const tone = MARK_FIXED[id] ?? MARK_TONES[[...id].reduce((h, c) => h + c.charCodeAt(0), 0) % MARK_TONES.length];
+  const words = label.replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+  const initials = (words.length > 1 ? words[0][0] + words[1][0] : label.slice(0, 2)).toUpperCase();
+  return (
+    <span className={`${box} ${size === "sm" ? "text-[12px]" : "text-[13px]"} rounded-xl flex items-center justify-center font-display font-bold shrink-0 ring-1 ring-inset ring-black/5 ${tone}`}>
+      {initials}
+    </span>
+  );
+}
+
+// ── Teams: each person connects their own ───────────────────────────────
+
+function TeamsCard({ provider }: { provider: Provider }) {
+  const { authUser } = useAuth();
+  // Atlantis administrators can approve Teams for the whole company at once.
+  const canApproveAll = Boolean(authUser?.isStaffAdmin && authUser.account?.isHome);
+  // Back from Microsoft's approval page: say how it went.
+  // Read after the first render (with the status), so server and browser render alike.
+  const [approval, setApproval] = useState("");
+  const [status, setStatus] = useState<{ connected: boolean; email?: string; reason?: string; error?: string } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/teams/status");
+        const data = await res.json().catch(() => ({}));
+        if (!alive) return;
+        setApproval(new URLSearchParams(window.location.search).get("teams") ?? "");
+        setStatus(res.ok ? data : { connected: false, error: data.error ?? "Couldn't check Teams." });
+      } catch {
+        if (alive) setStatus({ connected: false, error: "Couldn't check Teams." });
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  return (
+    <div className="card p-5 flex flex-col gap-3 hover:border-line-strong hover:shadow-sm transition-[border-color,box-shadow]">
+      <div className="flex items-start gap-3">
+        <ProviderMark id={provider.id} label={provider.label} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold text-fg truncate">{provider.label}</p>
+          <p className="text-[12px] text-fg-subtle">{provider.category} · personal</p>
+        </div>
+        {status?.connected
+          ? <span className="badge badge-green shrink-0">Connected</span>
+          : <span className="badge badge-neutral shrink-0">Per person</span>}
+      </div>
+      <p className="text-[13px] text-fg-muted leading-relaxed flex-1">{provider.blurb}</p>
+      {approval === "approved" && <p className="text-[12px] text-ink-green mt-3">Approved for the whole organisation. Staff won&apos;t be asked for permission again.</p>}
+      {approval === "not-approved" && <p className="text-[12px] text-ink-rose mt-3">The approval wasn&apos;t recorded. It must be granted by a Microsoft 365 administrator.</p>}
+      {approval === "error" && <p className="text-[12px] text-ink-rose mt-3">The connection wasn&apos;t completed. Please try again.</p>}
+      {status === null ? (
+        <p className="text-[12px] text-fg-subtle mt-3 inline-flex items-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Checking…</p>
+      ) : status.connected ? (
+        <div className="mt-3 space-y-2">
+          <p className="text-[12px] text-fg-muted inline-flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 text-ink-green" /> Your chats appear in Messages{status.email ? ` (${status.email})` : ""}.
+          </p>
+          <div className="flex gap-1.5">
+            <a href="/messages" className="btn btn-sm btn-secondary"><Send /> Open Messages</a>
+            <a href="/api/outlook-calendar/connect?next=integrations" className="btn btn-sm btn-ghost">Reconnect</a>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-3 space-y-2">
+          {status.error && <p className="text-[12px] text-ink-rose">{status.error}</p>}
+          <a href="/api/outlook-calendar/connect?next=integrations" className="btn btn-sm btn-secondary self-start">
+            <Link2 /> Connect with Microsoft
+          </a>
+          <p className="text-[11px] text-fg-subtle">Microsoft will ask once for permission to read and send your chats.</p>
+        </div>
+      )}
+      {canApproveAll && (
+        <div className="mt-3 pt-3 border-t border-line-soft">
+          <a href="/api/teams/admin-consent" className="btn btn-sm btn-ghost -ml-2">
+            <KeyRound /> Approve for the whole organisation
+          </a>
+          <p className="text-[11px] text-fg-subtle">For Microsoft 365 administrators. Grants access once for all staff so no one is prompted or blocked. Each person still sees only their own chats.</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -217,37 +389,36 @@ function Connected({
   }
 
   const status = !item.enabled
-    ? { icon: Pause, text: "Switched off", cls: "text-fg-muted" }
+    ? { icon: Pause, text: "Paused", badge: "badge-neutral" }
     : item.lastStatus === "error"
-      ? { icon: AlertCircle, text: "Last sync failed", cls: "text-ink-rose" }
+      ? { icon: AlertCircle, text: "Sync failed", badge: "badge-rose" }
       : item.lastStatus === "ok"
-        ? { icon: CheckCircle2, text: "Working", cls: "text-ink-green" }
-        : { icon: Clock, text: provider?.syncs ? "Not synced yet" : "Ready", cls: "text-fg-muted" };
+        ? { icon: CheckCircle2, text: "Active", badge: "badge-green" }
+        : { icon: Clock, text: provider?.syncs ? "Awaiting first sync" : "Ready", badge: "badge-neutral" };
   const btn = "btn btn-sm btn-secondary";
   const minutes = Number(item.config.syncMinutes ?? 0);
 
   return (
-    <div className="card p-4">
-      <div className="flex flex-wrap items-start gap-3">
-        <button onClick={toggle} className="mt-0.5 text-fg-subtle hover:text-fg" data-tip="Activity">
-          {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+    <div className={`card overflow-hidden ${open ? "shadow-[inset_3px_0_0_var(--color-brand)]" : ""}`}>
+      <div className="flex flex-wrap items-center gap-3 p-4">
+        <button onClick={toggle} className="flex items-center gap-3 min-w-0 flex-1 text-left" data-tip={open ? "Hide activity" : "Show recent activity"} aria-expanded={open}>
+          <ProviderMark id={item.provider} label={provider?.label ?? item.name} />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2 flex-wrap">
+              <span className="text-[15px] font-semibold text-fg">{item.name}</span>
+              {item.name !== provider?.label && <span className="text-xs text-fg-subtle">{provider?.label}</span>}
+              <span className={`badge shrink-0 ${status.badge}`}><status.icon className="w-3 h-3" /> {status.text}</span>
+            </span>
+            {item.lastStatus === "error" && item.lastError ? <span className="block text-xs text-ink-rose mt-0.5 truncate">{item.lastError}</span> : null}
+            <span className="block text-xs text-fg-subtle mt-0.5 truncate">
+              {provider?.syncs || item.provider === "webhook_in" ? `${item.contactCount.toLocaleString()} contact${item.contactCount === 1 ? "" : "s"}` : ""}
+              {provider?.syncs ? ` · ${minutes > 0 ? `syncs every ${minutes} min` : "manual sync only"}` : ""}
+              {item.lastSyncAt ? ` · last synced ${showTime(item.lastSyncAt)}` : ""}
+              {item.provider === "webhook_out" ? `Sends to ${String(item.config.url ?? "")}` : ""}
+            </span>
+          </span>
+          <ChevronDown className={`w-4 h-4 text-fg-subtle shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <p className="section-title">{item.name}</p>
-            <span className="text-xs text-fg-subtle">{provider?.label}</span>
-          </div>
-          <p className={`text-xs mt-0.5 flex items-center gap-1 ${status.cls}`}>
-            <status.icon className="w-3.5 h-3.5" /> {status.text}
-            {item.lastStatus === "error" && item.lastError ? <span className="text-fg-subtle"> · {item.lastError}</span> : null}
-          </p>
-          <p className="text-xs text-fg-subtle mt-0.5">
-            {provider?.syncs || item.provider === "webhook_in" ? `${item.contactCount} contact${item.contactCount === 1 ? "" : "s"}` : ""}
-            {provider?.syncs ? ` · ${minutes > 0 ? `syncs every ${minutes} min` : "syncs by hand only"}` : ""}
-            {item.lastSyncAt ? ` · last ${showTime(item.lastSyncAt)}` : ""}
-            {item.provider === "webhook_out" ? `→ ${String(item.config.url ?? "")}` : ""}
-          </p>
-        </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <button onClick={() => onAct("test")} disabled={busy} className={btn}><CheckCircle2 /> Test</button>
           {provider?.syncs && (
@@ -265,18 +436,19 @@ function Connected({
             <button onClick={onEdit} disabled={busy} className={btn}><Pencil /> Edit</button>
           )}
           <button onClick={() => onAct(item.enabled ? "disable" : "enable")} disabled={busy} className={btn}>
-            {item.enabled ? <><Pause /> Switch off</> : <><Play /> Switch on</>}
+            {item.enabled ? <><Pause /> Pause</> : <><Play /> Resume</>}
           </button>
           <button onClick={() => onAct("delete")} disabled={busy} className={`${btn} btn-icon`} data-tip="Remove"><Trash2 /></button>
         </div>
       </div>
 
       {open && (
-        <div className="ml-7 mt-3 border-t border-line pt-3">
+        <div className="border-t border-line bg-surface-2/40 px-4 py-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle mb-2">Recent activity</p>
           {events === null ? (
             <RefreshCw className="w-4 h-4 animate-spin text-fg-subtle" />
           ) : events.length === 0 ? (
-            <p className="text-xs text-fg-subtle">No activity yet.</p>
+            <p className="text-xs text-fg-subtle">No activity recorded yet.</p>
           ) : (
             <ul className="space-y-1">
               {events.map((e) => (

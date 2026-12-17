@@ -31,6 +31,10 @@ export interface Employee {
   department?: string;
   manager?: string;
   skills?: string[];
+  /** Optional, set by the person or an administrator; picks the default avatar's set. Never guessed. */
+  gender?: "woman" | "man" | "unspecified";
+  /** Their chosen avatar (lib/avatars.ts); absent = the default for their gender. */
+  avatar?: string;
 }
 
 export interface MonthlyData {

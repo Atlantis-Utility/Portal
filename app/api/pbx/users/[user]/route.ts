@@ -29,8 +29,8 @@ export async function GET(req: Request, { params }: Ctx) {
         if (!(err instanceof RingLogixError)) throw err;
         // (The reason is only in a Warning header, which coreApi doesn't keep.)
         forwardingError = err.status === 401
-          ? "RingLogix doesn't let the portal read forwarding for people with the \"No Portal\" role (401: Issue with timeframe access). Change it in RingLogix's own portal for now."
-          : `RingLogix refused this person's forwarding (${err.status}${err.reason ? `: ${err.reason}` : ""}).`;
+          ? "The phone system doesn't let the portal read forwarding for people with the \"No Portal\" role (401: Issue with timeframe access). Change it in the phone system's own portal for now."
+          : `The phone system refused this person's forwarding (${err.status}${err.reason ? `: ${err.reason}` : ""}).`;
         return [];
       }),
       listDevices(ctx.domain, user),

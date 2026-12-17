@@ -88,7 +88,7 @@ export default function PbxParkPage() {
             </li>
           ))}
         </ul>
-        <p className="px-4 py-2.5 border-t border-line text-xs text-fg-subtle">Which phones a page reaches is set in RingLogix: their API has no paging groups.</p>
+        <p className="px-4 py-2.5 border-t border-line text-xs text-fg-subtle">Paging groups can&apos;t be changed from the portal yet.</p>
       </section>
 
       {adding && <AddSpot used={used} onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload(); }} />}
@@ -128,7 +128,7 @@ function AddSpot({ used, onClose, onDone }: { used: Set<string>; onClose: () => 
           </select>
         </Field>
         <Field label="Name"><input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} /></Field>
-        <p className="text-[13px] text-fg-muted">Only 710 to 719 work: those are the numbers RingLogix&apos;s park rule answers.</p>
+        <p className="text-[13px] text-fg-muted">Only 710 to 719 work: those are the numbers the phone system&apos;s park rule answers.</p>
       </div>
     </Drawer>
   );

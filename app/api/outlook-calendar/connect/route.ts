@@ -14,6 +14,8 @@ export function GET(req: NextRequest) {
     redirect_uri: `${requestOrigin(req)}/api/outlook-calendar/callback`,
     response_mode: "query",
     scope: MS_USER_SCOPES,
+    // Where to come back to: Messages connects Teams through here too.
+    state: ["messages", "integrations", "settings"].includes(req.nextUrl.searchParams.get("next") ?? "") ? String(req.nextUrl.searchParams.get("next")) : "calendar",
   });
 
   return NextResponse.redirect(

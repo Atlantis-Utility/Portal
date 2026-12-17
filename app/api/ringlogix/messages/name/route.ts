@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   try {
     const actor = await requireEmployee();
     if (!isConfigured()) {
-      return NextResponse.json({ error: "RingLogix isn't configured" }, { status: 503 });
+      return NextResponse.json({ error: "The phone system isn't connected" }, { status: 503 });
     }
 
     const body = (await req.json().catch(() => ({}))) as {

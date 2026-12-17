@@ -93,7 +93,7 @@ export default function PbxTimeframesPage() {
                       <li key={i} className="flex items-center px-4 py-2 text-[13px]"><span className="flex-1 text-fg">{h.name}</span><span className="text-fg-muted tabular-nums">{nice(h.date)}</span></li>
                     ))}
                   </ul>
-                  <p className="px-4 py-2.5 border-t border-line text-xs text-fg-subtle">Holiday lists are changed in RingLogix for now.</p>
+                  <p className="px-4 py-2.5 border-t border-line text-xs text-fg-subtle">Holiday lists are changed in the phone system for now.</p>
                 </>
               )}
               {s.type === "always" && <p className="px-4 py-3 text-[13px] text-fg-muted">On every hour of every day: the fallback when nothing else applies.</p>}
@@ -172,7 +172,7 @@ function TimeframeDrawer({ s, onClose, onSaved }: { s: Timeframe | null; onClose
         {error && <p className="sm:hidden text-[13px] text-ink-rose">{error}</p>}
         {!s && (
           <>
-            <Field label="Name" hint="It can't be renamed later (RingLogix doesn't allow it)."><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Business Hours" maxLength={60} /></Field>
+            <Field label="Name" hint="It can't be renamed later (the phone system doesn't allow it)."><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Business Hours" maxLength={60} /></Field>
             <span className="segmented">
               <button type="button" className="segmented-item" aria-pressed={type === "days-of-week"} onClick={() => setType("days-of-week")}>Weekly hours</button>
               <button type="button" className="segmented-item" aria-pressed={type === "specific-dates"} onClick={() => setType("specific-dates")}>Set dates</button>

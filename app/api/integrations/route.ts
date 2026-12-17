@@ -6,6 +6,7 @@ import { insertIntegration, listIntegrations, sealSecret } from "@/lib/integrati
 import { newHookToken } from "@/lib/integrations/crypto";
 import { prepareSecret } from "@/lib/integrations/providers";
 import { PAGE, refuse, splitValues } from "@/lib/integrations/api";
+import { recordEvent } from "@/lib/portal-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json().catch(() => ({}))) as { provider?: string; name?: string; values?: Record<string, unknown> };
     const provider = providerById(String(body.provider ?? ""));
     if (!provider?.available) return NextResponse.json({ error: "That integration isn't available yet." }, { status: 400 });
+    if (provider.personal) return NextResponse.json({ error: "Each person connects that one for themselves." }, { status: 400 });
 
     const split = splitValues(provider, body.values ?? {}, { config: {}, secret: {} });
     const { config } = split;
@@ -47,6 +49,7 @@ export async function POST(req: NextRequest) {
       createdByEmail: actor.email,
     });
     console.log(`[integrations] ${actor.email} connected ${provider.id} (${row.id})`);
+    await recordEvent({ accountId: actor.accountId, kind: "integration.added", title: `${row.name || provider.label} was connected`, detail: provider.label, actor: { email: actor.email, name: actor.name }, href: "/integrations" });
     return NextResponse.json(
       { id: row.id, hookUrl: hook ? `${appOrigin(req)}${provider.id === "whatsapp" ? "/api/whatsapp/hook/" : "/api/hooks/"}${hook.token}` : null },
       { status: 201 },

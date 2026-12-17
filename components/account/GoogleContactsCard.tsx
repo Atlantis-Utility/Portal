@@ -232,7 +232,7 @@ export default function GoogleContactsCard() {
           {showProblems && status.problems.length > 0 && (
             <div className="mt-3 border border-line rounded-lg divide-y divide-line max-h-56 overflow-y-auto">
               <p className="px-3 py-2 text-xs text-fg-muted">
-                RingLogix keeps one contact per name, so these were left out rather than overwrite a contact that was
+                The phone system keeps one contact per name, so these were left out rather than overwrite a contact that was
                 already there. Rename one of them and it goes in on the next sync.
               </p>
               {status.problems.map((p, i) => (

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePolling } from "@/lib/use-polling";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -9,7 +11,15 @@ import OutlookEventDetailDrawer, { type OutlookEvent, resolveEventCompany } from
 import { outlookLocalDay, outlookTimeRange } from "@/lib/outlook-time";
 import { subscribeTasks, updateTask, removeTask } from "@/lib/db/tasks";
 import type { KanbanCard } from "@/components/tasks/AddTaskDrawer";
-import { ChevronLeft, ChevronRight, Users, Building2, Pencil } from "lucide-react";
+import { ChevronLeft, ChevronRight, Users, Building2, Pencil, Tag } from "lucide-react";
+import { useMessageTags } from "@/lib/use-message-tags";
+import { TagChips, TagPicker } from "@/components/ui/TagPicker";
+import { ManageTagsButton } from "@/components/messages/ManageTags";
+import { useToast } from "@/lib/toast";
+
+const MS_LOGO = (
+  <svg width="12" height="12" viewBox="0 0 18 18" fill="none" aria-hidden><rect x="1" y="1" width="7.5" height="7.5" fill="#F25022"/><rect x="9.5" y="1" width="7.5" height="7.5" fill="#7FBA00"/><rect x="1" y="9.5" width="7.5" height="7.5" fill="#00A4EF"/><rect x="9.5" y="9.5" width="7.5" height="7.5" fill="#FFB900"/></svg>
+);
 
 const NO_COMPANY_LABEL = "Atlantis Utility";
 
@@ -56,6 +66,38 @@ export default function CalendarPage() {
   const [selectedCard, setSelectedCard] = useState<KanbanCard | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => ymd(new Date()));
+  const toast = useToast();
+  const { byKey } = useMessageTags();
+  // Tags on days ("day:YYYY-MM-DD", the team's) and on your Outlook meetings
+  // ("outlook:<id>"); portal meetings keep theirs on the task card.
+  const [calTags, setCalTags] = useState<Record<string, string[]>>({});
+  const [calTagsSetup, setCalTagsSetup] = useState("");
+  // Which day or meeting has its tag picker open in the side panel.
+  const [tagging, setTagging] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/calendar/tags", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => { if (live && b) { setCalTags(b.tags ?? {}); setCalTagsSetup(b.setup ?? ""); } })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  async function saveCalTags(key: string, tags: string[]) {
+    const before = calTags[key] ?? [];
+    setCalTags((m) => ({ ...m, [key]: tags }));
+    const res = await fetch("/api/calendar/tags", {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, tags }),
+    }).catch(() => null);
+    if (res?.ok) return;
+    setCalTags((m) => ({ ...m, [key]: before }));
+    const b = await res?.json().catch(() => ({}));
+    toast.error((b as { error?: string })?.error ?? "Couldn't save the tags.");
+  }
+  /** The colour an event takes: its first tag's, else the default for its kind. */
+  const tone = (tags: string[] | undefined, fallback: string) => {
+    const t = (tags ?? []).map((k) => byKey[k]).find(Boolean);
+    return t ? t.className : fallback;
+  };
 
   const outlookParam = searchParams.get("outlook");
   const [outlookConnected, setOutlookConnected] = useState(
@@ -206,12 +248,27 @@ export default function CalendarPage() {
   // Below lg the month grid and the day panel stack, so the page scrolls
   // normally instead of being pinned to the viewport height.
   return (
-    <div className="flex flex-col lg:h-full">
+    <div className="flex flex-col lg:h-[calc(100dvh-7.5rem)] lg:overflow-hidden">
       <div className="shrink-0">
         <Header
           title="Calendar"
           subtitle="Your meetings and your team's, alongside Outlook."
           className="mb-0"
+          actions={
+            <Link
+              href="/settings#calendars"
+              data-tip={outlookConnected ? "Outlook is synced. Manage it in Settings" : "Connect a calendar in Settings"}
+              className="inline-flex items-center gap-2 h-8 px-3 rounded-lg border border-line bg-surface text-[13px] font-medium text-fg hover:bg-surface-2 transition-colors"
+            >
+              {MS_LOGO}
+              Outlook
+              {outlookConnected ? (
+                <span className="w-1.5 h-1.5 rounded-full bg-ink-green" aria-label="Synced" />
+              ) : (
+                <span className="text-brand-strong">Connect</span>
+              )}
+            </Link>
+          }
         />
       </div>
 
@@ -282,7 +339,7 @@ export default function CalendarPage() {
                 tabIndex={0}
                 onClick={() => setSelectedDate(key)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setSelectedDate(key); }}
-                className={`min-h-0 overflow-hidden flex flex-col cursor-pointer border-b border-r border-line-soft px-1.5 py-1 transition-colors ${(i + 1) % 7 === 0 ? "border-r-0" : ""} ${i >= 35 ? "border-b-0" : ""} ${!inMonth ? "bg-surface-2" : isSelected ? "bg-brand-tint" : "hover:bg-surface-2"}`}
+                className={`relative min-h-0 overflow-hidden flex flex-col cursor-pointer border-b border-r border-line-soft px-1.5 py-1 transition-colors ${(i + 1) % 7 === 0 ? "border-r-0" : ""} ${i >= 35 ? "border-b-0" : ""} ${!inMonth ? "bg-surface-2" : isSelected ? "bg-brand-tint" : "hover:bg-surface-2"}`}
               >
                 <span
                   className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-medium leading-none shrink-0 ${
@@ -291,6 +348,19 @@ export default function CalendarPage() {
                 >
                   {d.getDate()}
                 </span>
+                {(() => {
+                  const dt = (calTags[`day:${key}`] ?? []).map((k) => byKey[k]).filter(Boolean);
+                  if (!dt.length) return null;
+                  return (
+                    <span className="absolute top-1 right-1 hidden sm:flex items-center gap-0.5 max-w-[70%]" data-tip={dt.map((t) => t!.label).join(", ")}>
+                      <span className={`truncate text-[10px] font-semibold px-1.5 py-[1px] rounded-full ${dt[0]!.className}`}>{dt[0]!.label}</span>
+                      {dt.length > 1 && <span className="text-[10px] text-fg-subtle">+{dt.length - 1}</span>}
+                    </span>
+                  );
+                })()}
+                {(calTags[`day:${key}`] ?? []).some((k) => byKey[k]) && (
+                  <span className={`sm:hidden absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${byKey[(calTags[`day:${key}`] ?? []).find((k) => byKey[k])!]!.dot}`} />
+                )}
                 {/* On a phone a day is ~50px wide: labels would be two letters,
                     so it shows a dot per event instead, and tapping the day
                     lists them in the panel below. */}
@@ -311,22 +381,24 @@ export default function CalendarPage() {
                       <button
                         key={item.card.id}
                         onClick={(e) => { e.stopPropagation(); setSelectedCard(item.card); setDetailOpen(true); }}
-                        className="w-full flex items-center px-1.5 py-1 rounded-md bg-tint-blue hover:bg-ink-blue/15 transition-colors text-left leading-none"
+                        data-tip={item.card.title}
+                        className={`w-full flex items-center px-1.5 py-[3px] rounded-md hover:brightness-95 transition text-left ${tone(item.card.tags, "bg-tint-blue text-ink-blue")}`}
                       >
-                        <span className="text-[11px] font-medium text-ink-blue truncate">{item.card.title}</span>
+                        <span className="text-[11px] font-medium leading-[1.3] line-clamp-2 break-words">{item.card.title}</span>
                       </button>
                     ) : (
                       <button
                         key={item.event.id}
                         onClick={(e) => { e.stopPropagation(); setSelectedOutlookEvent(item.event); setOutlookDetailOpen(true); }}
-                        className="w-full flex items-center px-1.5 py-1 rounded-md bg-tint-indigo hover:bg-ink-indigo/15 transition-colors text-left leading-none"
+                        data-tip={item.event.title}
+                        className={`w-full flex items-center px-1.5 py-[3px] rounded-md hover:brightness-95 transition text-left ${tone(calTags[`outlook:${item.event.id}`], "bg-tint-indigo text-ink-indigo")}`}
                       >
-                        <span className="text-[11px] font-medium text-ink-indigo truncate">{item.event.title}</span>
+                        <span className="text-[11px] font-medium leading-[1.3] line-clamp-2 break-words">{item.event.title}</span>
                       </button>
                     )
                   )}
                   {overflow > 0 && (
-                    <p className="text-[11px] text-fg-subtle px-1 leading-none">+{overflow} more</p>
+                    <p className="text-[11px] text-fg-subtle px-1 leading-[1.3]">+{overflow} more</p>
                   )}
                 </div>
               </div>
@@ -337,7 +409,30 @@ export default function CalendarPage() {
 
       <div className="min-h-0 flex flex-col max-h-96 lg:max-h-none card overflow-hidden">
         <div className="px-5 py-3.5 border-b border-line shrink-0">
-          <p className="section-title">{selectedDateLabel}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="section-title">{selectedDateLabel}</p>
+            <button
+              onClick={() => setTagging(tagging === `day:${selectedDate}` ? null : `day:${selectedDate}`)}
+              data-tip="Tag this day for the whole team"
+              aria-pressed={tagging === `day:${selectedDate}`}
+              className="btn btn-ghost btn-sm shrink-0"
+            >
+              <Tag /> Tag day
+            </button>
+          </div>
+          {(calTags[`day:${selectedDate}`] ?? []).length > 0 && tagging !== `day:${selectedDate}` && (
+            <div className="mt-2"><TagChips tags={calTags[`day:${selectedDate}`]} max={6} /></div>
+          )}
+          {tagging === `day:${selectedDate}` && (
+            <div className="mt-3 rounded-xl border border-line p-3 space-y-2.5">
+              {calTagsSetup && <p className="text-xs rounded-lg px-3 py-2 bg-tint-amber text-ink-amber">{calTagsSetup}</p>}
+              <TagPicker value={calTags[`day:${selectedDate}`] ?? []} onChange={(t) => void saveCalTags(`day:${selectedDate}`, t)} />
+              <div className="flex items-center justify-between">
+                <ManageTagsButton />
+                <button onClick={() => setTagging(null)} className="btn btn-secondary btn-sm">Done</button>
+              </div>
+            </div>
+          )}
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           {selectedMeetings.length === 0 && selectedOutlook.length === 0 ? (
@@ -373,6 +468,7 @@ export default function CalendarPage() {
                     {m.meetingTime && (
                       <p className="text-xs text-fg-subtle mt-1.5">{formatMeetingTimeRange(m.meetingTime, m.duration)}</p>
                     )}
+                    {m.tags?.length > 0 && <div className="mt-1.5"><TagChips tags={m.tags} max={4} /></div>}
                     <div className="flex items-center gap-1.5 mt-1.5">
                       <Building2 className="w-3 h-3 text-fg-faint shrink-0" />
                       <p className="flex-1 min-w-0 text-xs text-fg-muted truncate">{company}</p>
@@ -404,14 +500,24 @@ export default function CalendarPage() {
                         <p className="text-sm font-semibold text-fg truncate">{e.title}</p>
                       </div>
                       <button
-                        onClick={(ev) => { ev.stopPropagation(); openDetail(); }}
+                        onClick={(ev) => { ev.stopPropagation(); setTagging(tagging === `outlook:${e.id}` ? null : `outlook:${e.id}`); }}
                         className="btn btn-ghost btn-sm btn-icon shrink-0 w-7 h-7"
-                        aria-label="Edit"
+                        data-tip="Tag this meeting (only you see it)"
+                        aria-label="Tag meeting"
                       >
-                        <Pencil />
+                        <Tag />
                       </button>
                     </div>
                     <p className="text-xs text-fg-subtle mt-1.5">{outlookTimeRange(e.start, e.end, e.isAllDay)}</p>
+                    {(calTags[`outlook:${e.id}`] ?? []).length > 0 && tagging !== `outlook:${e.id}` && (
+                      <div className="mt-1.5"><TagChips tags={calTags[`outlook:${e.id}`]} max={4} /></div>
+                    )}
+                    {tagging === `outlook:${e.id}` && (
+                      <div className="mt-2.5 pt-2.5 border-t border-line-soft space-y-2" onClick={(ev) => ev.stopPropagation()}>
+                        <TagPicker value={calTags[`outlook:${e.id}`] ?? []} onChange={(t) => void saveCalTags(`outlook:${e.id}`, t)} />
+                        <div className="flex justify-end"><button onClick={() => setTagging(null)} className="btn btn-secondary btn-sm">Done</button></div>
+                      </div>
+                    )}
                     <div className="flex items-center gap-1.5 mt-1.5">
                       <Building2 className="w-3 h-3 text-fg-faint shrink-0" />
                       <p className="flex-1 min-w-0 text-xs text-fg-muted truncate">{company}</p>

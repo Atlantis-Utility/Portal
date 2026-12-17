@@ -29,7 +29,7 @@ interface Account {
   users: number;
   createdAt: string;
 }
-type Filter = "all" | "access" | "none";
+type Filter = "all" | "access" | "none" | "suspended";
 
 const input = "input";
 
@@ -38,7 +38,7 @@ export default function AccountsPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
-  // Domains RingLogix lists with no phone users: closed or test, left out.
+  // Closed customers (no phone numbers or users left on the phone system), left out.
   const [hidden, setHidden] = useState(0);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
@@ -67,17 +67,22 @@ export default function AccountsPage() {
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (accounts ?? [])
-      .filter((a) => filter === "all" || a.isHome || (filter === "access" ? a.users > 0 : a.users === 0))
+      // Only open accounts are listed; suspended ones have their own view
+      // (the Suspended card), where they can be resumed.
+      .filter((a) => (filter === "suspended" ? a.status === "suspended" : a.status !== "suspended"))
+      .filter((a) => filter === "all" || filter === "suspended" || a.isHome || (filter === "access" ? a.users > 0 : a.users === 0))
       .filter((a) => !q || a.name.toLowerCase().includes(q) || a.domain.includes(q))
       .sort((a, b) => Number(b.isHome) - Number(a.isHome) || Number(b.users > 0) - Number(a.users > 0) || a.name.localeCompare(b.name));
   }, [accounts, search, filter]);
 
   if (authUser && !authUser.isStaffAdmin) return null;
 
-  const customers = accounts?.filter((a) => !a.isHome) ?? [];
+  const everyone = accounts?.filter((a) => !a.isHome) ?? [];
+  const suspended = everyone.filter((a) => a.status === "suspended").length;
+  // The counts are of open accounts only, like the list.
+  const customers = everyone.filter((a) => a.status !== "suspended");
   const total = customers.length;
   const withAccess = customers.filter((a) => a.users > 0).length;
-  const suspended = customers.filter((a) => a.status === "suspended").length;
   const people = customers.reduce((n, a) => n + a.users, 0);
 
   async function setStatus(a: Account, to: "suspend" | "resume") {
@@ -102,7 +107,7 @@ export default function AccountsPage() {
     <div>
       <Header
         title="Accounts"
-        subtitle="Every RingLogix customer is here. Give one access and their people get their own portal: their numbers, texts, calls and team, and nobody else's."
+        subtitle="Every phone-system customer is here. Give one access and their people get their own portal: their numbers, texts, calls and team, and nobody else's."
         actions={
           <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh">
             <RefreshCw />
@@ -115,14 +120,14 @@ export default function AccountsPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard label="Customers" value={total} icon={Building2} tone="bg-tint-indigo text-ink-indigo" loading={!accounts} onClick={() => setFilter("all")} active={filter === "all"} />
         <StatCard label="With access" value={withAccess} icon={CheckCircle2} tone="bg-tint-green text-ink-green" loading={!accounts} onClick={() => setFilter("access")} active={filter === "access"} />
-        <StatCard label="Suspended" value={suspended} icon={PauseCircle} tone="bg-tint-amber text-ink-amber" loading={!accounts} />
+        <StatCard label="Suspended" value={suspended} icon={PauseCircle} tone="bg-tint-amber text-ink-amber" loading={!accounts} onClick={() => setFilter(filter === "suspended" ? "all" : "suspended")} active={filter === "suspended"} hint={filter === "suspended" ? "Showing these · click to go back" : undefined} />
         <StatCard label="Customer users" value={people} icon={Users} tone="bg-tint-blue text-ink-blue" loading={!accounts} />
       </div>
 
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
           <span className="segmented">
-            {([["all", "All"], ["access", "With access"], ["none", "No access yet"]] as const).map(([k, label]) => (
+            {([["all", "All"], ["access", "With access"], ["none", "No access yet"], ...(suspended ? [["suspended", "Suspended"]] : [])] as Array<[Filter, string]>).map(([k, label]) => (
               <button
                 key={k}
                 onClick={() => setFilter(k)}
@@ -196,8 +201,8 @@ export default function AccountsPage() {
         </ul>
         {accounts && accounts.length > 0 && (
           <div className="px-4 py-2.5 border-t border-line text-xs text-fg-subtle">
-            Showing {shown.length} of {accounts.length}
-            {hidden > 0 && ` · ${hidden} inactive ${hidden === 1 ? "domain" : "domains"} with no phone users hidden`}
+            Showing {shown.length} of {filter === "suspended" ? suspended : customers.length + 1}{filter !== "suspended" && suspended > 0 && ` open accounts · ${suspended} suspended not listed`}
+            {hidden > 0 && ` · ${hidden} closed ${hidden === 1 ? "customer" : "customers"} hidden (no phone numbers or users left)`}
           </div>
         )}
       </section>

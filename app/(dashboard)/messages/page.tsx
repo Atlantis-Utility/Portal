@@ -5,18 +5,20 @@ import { saveContact } from "@/lib/contact-save";
 import Select from "@/components/ui/Select";
 import {
   MessageSquare, RefreshCw, AlertCircle, BellOff,
-  Send, Check, MailOpen, Mail, PanelRight, Search, Tag as TagIcon, Paperclip,
+  Send, Check, CheckCheck, MailOpen, Mail, PanelRight, Search, Tag as TagIcon, Paperclip,
   Inbox, Phone, UserPlus, ExternalLink, ChevronLeft, PenSquare, X, Pencil, Trash2, ListPlus, Mic, Square,
 } from "lucide-react";
 import { useDictation } from "@/lib/use-dictation";
 import { formatPhone } from "@/lib/utils";
 import { useToast } from "@/lib/toast";
 import { useConfirm } from "@/lib/confirm";
+import ShareContact, { sharePendingKey, readPendingShare } from "@/components/messages/ShareContact";
 import { useAuth } from "@/lib/auth-context";
 import {
   listThreadAnnotations, saveThreadAnnotation, type ThreadAnnotation,
 } from "@/lib/db/message-threads";
-import { MESSAGE_TAGS, knownTags } from "@/lib/message-tags";
+import { useMessageTags } from "@/lib/use-message-tags";
+import { ManageTagsButton } from "@/components/messages/ManageTags";
 import Avatar from "@/components/messages/Avatar";
 import CallLink from "@/components/phone/CallLink";
 import AddTaskDrawer from "@/components/tasks/AddTaskDrawer";
@@ -27,7 +29,7 @@ import AccessSection from "@/components/messages/AccessSection";
 import WhatsAppTemplate from "@/components/messages/WhatsAppTemplate";
 import Header from "@/components/layout/Header";
 import { SCHEDULE_OPTION } from "@/lib/workflows/types";
-import { CalendarClock, Lock } from "lucide-react";
+import { CalendarClock, Lock, Loader2 } from "lucide-react";
 import { setUnreadMessages } from "@/lib/unread-messages";
 
 interface InboxCache {
@@ -35,6 +37,8 @@ interface InboxCache {
   names: Record<string, string>;
   contacts: Record<string, { name: string; company: string }>;
   senders: Array<{ number: string; user: string }>;
+  /** Our numbers' names in the phone system, ten digits -> "Main". */
+  numberLabels?: Record<string, string>;
 }
 const INBOX_CACHE = "sc:inbox-v1";
 
@@ -53,6 +57,7 @@ function writeInboxCache(data: Partial<InboxCache>) {
     sessionStorage.setItem(INBOX_CACHE, JSON.stringify({
       conversations: data.conversations ?? [], names: data.names ?? {},
       contacts: data.contacts ?? {}, senders: data.senders ?? [],
+      numberLabels: data.numberLabels ?? {},
     }));
   } catch {
     // Full or blocked storage only costs the instant paint next time.
@@ -164,6 +169,15 @@ function WhatsAppMark() {
   );
 }
 
+/** Teams' purple mark, beside a Teams chat. */
+function TeamsMark() {
+  return (
+    <span data-tip="Microsoft Teams" aria-label="Microsoft Teams" className="shrink-0 inline-flex items-center justify-center w-3.5 h-3.5 rounded-[3px] text-[8px] font-bold leading-none" style={{ background: "#5B5FC7", color: "#fff" }}>
+      T
+    </span>
+  );
+}
+
 /** A colleague by name, a customer by company, anyone else by number. */
 function partyName(
   c: SmsConversation,
@@ -218,6 +232,8 @@ function Thread({
   const toast = useToast();
   // A WhatsApp thread talks to the WhatsApp routes instead of RingLogix.
   const wa = conversation.channel === "whatsapp";
+  // A Teams chat is the signed-in person's own, read and answered through Microsoft.
+  const teams = conversation.channel === "teams";
   // WhatsApp allows free-form replies only within 24 hours of their last message.
   const waWindowOpen = wa && (conversation.waReplyUntil ?? 0) > 0;
   const [messages, setMessages] = useState<SmsMessage[]>([]);
@@ -229,7 +245,10 @@ function Thread({
   const [wasUnread] = useState(conversation.unread);
   const [newFrom, setNewFrom] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState("");
-  const [draft, setDraft] = useState("");
+  // Starts with a contact chosen on the Contacts page to share here, if any.
+  // Kept (for a few minutes) until it's sent, because the thread can mount
+  // more than once while the conversation list settles.
+  const [draft, setDraft] = useState(() => readPendingShare(conversation.sessionId));
   const [sending, setSending] = useState(false);
   // Talk instead of type: what's said lands in the box as text, to check and send.
   const dictation = useDictation({ value: draft, onChange: setDraft, onError: (m) => toast.error(m) });
@@ -258,7 +277,11 @@ function Thread({
           user: conversation.user,
           session: conversation.sessionId,
         });
-        const res = await fetch(wa ? `/api/whatsapp/thread?session=${encodeURIComponent(conversation.sessionId)}` : `/api/ringlogix/messages/thread?${params}`);
+        const res = await fetch(
+          wa ? `/api/whatsapp/thread?session=${encodeURIComponent(conversation.sessionId)}`
+          : teams ? `/api/teams/thread?session=${encodeURIComponent(conversation.sessionId)}`
+          : `/api/ringlogix/messages/thread?${params}`,
+        );
         const data = await res.json();
         if (!res.ok) throw new Error(data.message ?? data.error ?? "Couldn't open this conversation");
         if (!alive) return;
@@ -298,7 +321,7 @@ function Thread({
       if (document.visibilityState === "visible") read(true);
     }, 8000);
     return () => { alive = false; clearInterval(timer); };
-  }, [conversation.domain, conversation.user, conversation.sessionId, wa]);
+  }, [conversation.domain, conversation.user, conversation.sessionId, wa, teams]);
 
   // A conversation opens at its newest message, and follows along while
   // you are at the bottom - but never yanks you away from something you
@@ -350,7 +373,7 @@ function Thread({
         form.append("file", sentFile.file);
         res = await fetch(wa ? "/api/whatsapp/send" : "/api/ringlogix/messages/send", { method: "POST", body: form });
       } else {
-        res = await fetch(wa ? "/api/whatsapp/send" : "/api/ringlogix/messages/send", {
+        res = await fetch(wa ? "/api/whatsapp/send" : teams ? "/api/teams/send" : "/api/ringlogix/messages/send", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -368,6 +391,7 @@ function Thread({
         );
       }
       setDraft("");
+      try { sessionStorage.removeItem(sharePendingKey(conversation.sessionId)); } catch { /* nothing kept */ }
       // The preview URL now belongs to the echo below, until RingLogix lists
       // the real message.
       setAttachment(null);
@@ -453,9 +477,11 @@ function Thread({
           // In a group, an incoming text is from one of its people, and each
           // message carries that person's number: name them by it (or by
           // the contact saved for it) rather than by the group's own name.
-          const sender = !mine && !m.fromName && conversation.isGroup && m.from
-            ? contacts[m.from.slice(-10)]?.name || formatPhone(m.from) || m.from
-            : "";
+          const sender = teams
+            ? (!mine && conversation.isGroup ? m.fromName : "")
+            : !mine && !m.fromName && conversation.isGroup && m.from
+              ? contacts[m.from.slice(-10)]?.name || formatPhone(m.from) || m.from
+              : "";
           const who = m.fromName ? (isMe ? `${m.fromName} (you)` : m.fromName) : sender || them;
           return (
             <Fragment key={m.id}>
@@ -604,14 +630,17 @@ function Thread({
             className="hidden"
             onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }}
           />
-          <button
-            onClick={() => picker.current?.click()}
-            disabled={sending || preparing}
-            data-tip="Attach a picture or file"
-            className="btn btn-secondary btn-icon shrink-0"
-          >
-            {preparing ? <RefreshCw className="animate-spin" /> : <Paperclip />}
-          </button>
+          {!teams && (
+            <button
+              onClick={() => picker.current?.click()}
+              disabled={sending || preparing}
+              data-tip="Attach a picture or file"
+              className="btn btn-secondary btn-icon shrink-0"
+            >
+              {preparing ? <RefreshCw className="animate-spin" /> : <Paperclip />}
+            </button>
+          )}
+          <ShareContact sessionId={conversation.sessionId} label={conversation.name || formatPhone(conversation.remoteNumbers[0] ?? conversation.remote) || "this conversation"} disabled={sending} />
           <textarea
             rows={1}
             value={draft}
@@ -624,7 +653,7 @@ function Thread({
             onPaste={(e) => {
               // A pasted screenshot attaches, the way it does in a phone's
               // own messaging app.
-              const pasted = Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/"));
+              const pasted = teams ? undefined : Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/"));
               if (pasted) { e.preventDefault(); attach(pasted); }
             }}
             placeholder={dictation.listening ? "Listening… say your message" : attachment ? "Add a message (optional)…" : `Reply to ${them}…`}
@@ -642,7 +671,7 @@ function Thread({
               {dictation.listening ? <Square className="fill-current" /> : <Mic />}
             </button>
           )}
-          {onSchedule && (
+          {onSchedule && !teams && (
             <button
               onClick={() => onSchedule(draft)}
               data-tip="Send later, or on a repeat"
@@ -661,7 +690,9 @@ function Thread({
           </button>
         </div>
         <p className="text-[11px] text-fg-subtle mt-1.5 px-0.5">
-          {wa
+          {teams
+            ? "Microsoft Teams · sends as you"
+            : wa
             ? `WhatsApp · free replies until ${new Date(conversation.waReplyUntil ?? 0).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}`
             : <>From extension {conversation.user || "—"}{conversation.ourNumber ? ` · ${formatPhone(conversation.ourNumber) || conversation.ourNumber}` : ""}</>}
         </p>
@@ -779,10 +810,12 @@ function SaveContact({
  * and the sending number rather than trusting either.
  */
 function NewMessage({
-  senders, domain, suggestions, onClose, onSent, initialTo = "", whatsapp = false,
+  senders, domain, suggestions, onClose, onSent, initialTo = "", whatsapp = false, teams = false,
 }: {
   /** WhatsApp is connected, so a conversation can start there instead. */
   whatsapp?: boolean;
+  /** The person's Teams is connected, so they can message a colleague there. */
+  teams?: boolean;
   senders: Array<{ number: string; user: string }>;
   domain: string;
   /** Numbers we already know: from conversations and the contact book. */
@@ -799,7 +832,7 @@ function NewMessage({
   const [text, setText] = useState("");
   const [groupName, setGroupName] = useState("");
   const [sending, setSending] = useState(false);
-  const [channel, setChannel] = useState<"sms" | "whatsapp">("sms");
+  const [channel, setChannel] = useState<"sms" | "whatsapp" | "teams">(senders.length === 0 && teams ? "teams" : "sms");
 
   // One number, or several separated by commas - which makes it a group.
   const parsed = to
@@ -887,13 +920,72 @@ function NewMessage({
   }
 
   const field = "input";
-  // Which channel, when WhatsApp is connected too.
-  const channelSwitch = whatsapp && (
+  // Which channel, when WhatsApp or Teams is connected too.
+  const channelSwitch = (whatsapp || teams) && (
     <span className="segmented">
       <button type="button" className="segmented-item" aria-pressed={channel === "sms"} onClick={() => setChannel("sms")}>Text</button>
-      <button type="button" className="segmented-item" aria-pressed={channel === "whatsapp"} onClick={() => setChannel("whatsapp")}>WhatsApp</button>
+      {whatsapp && <button type="button" className="segmented-item" aria-pressed={channel === "whatsapp"} onClick={() => setChannel("whatsapp")}>WhatsApp</button>}
+      {teams && <button type="button" className="segmented-item" aria-pressed={channel === "teams"} onClick={() => setChannel("teams")}>Teams</button>}
     </span>
   );
+
+  // A Teams chat with a colleague, by their work email; Teams reuses an existing chat.
+  async function sendTeams() {
+    if (!to.trim() || !text.trim() || sending) return;
+    setSending(true);
+    try {
+      const res = await fetch("/api/teams/new", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: to.trim(), text: text.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Couldn't send that");
+      toast.success(`Sent on Teams to ${to.trim()}.`);
+      onSent(data.sessionId ?? "");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't send that");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (teams && channel === "teams") {
+    return (
+      <div className="h-full min-h-0 flex flex-col">
+        <header className="flex items-center justify-between gap-3 px-5 py-3 border-b border-line shrink-0">
+          <p className="text-sm font-semibold text-fg">New message</p>
+          <div className="flex items-center gap-2">
+            {channelSwitch}
+            <button onClick={onClose} className="btn btn-ghost btn-sm btn-icon" data-tip="Close"><X /></button>
+          </div>
+        </header>
+        <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-0">
+          <div>
+            <label className="field-label">Colleague&apos;s work email</label>
+            <input className={field} type="email" placeholder="name@company.com" value={to} onChange={(e) => setTo(e.target.value)} autoFocus />
+            <p className="text-[12px] text-fg-subtle mt-1.5">Anyone on Microsoft Teams in your organisation. If you already have a chat with them, this goes into it.</p>
+          </div>
+          <div>
+            <label className="field-label">Message</label>
+            <textarea
+              className={`${field} min-h-28`}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendTeams(); } }}
+              placeholder="Write the message…"
+            />
+          </div>
+          <div className="flex justify-end">
+            <button onClick={sendTeams} disabled={!to.trim() || !text.trim() || sending} className="btn btn-primary">
+              {sending ? <RefreshCw className="animate-spin" /> : <Send />}
+              Send on Teams
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // WhatsApp only lets a business start a conversation with an approved template.
   if (whatsapp && channel === "whatsapp") {
@@ -1060,7 +1152,7 @@ function NewMessage({
 
 function Details({
   conversation, annotation, contact, contacts, customer, customerId, displayName,
-  names, meExtension, onSave, onContactSaved, canManageAccess = false, onAccessChanged,
+  numberLabels = {}, meExtension, onSave, onContactSaved, canManageAccess = false, onAccessChanged,
 }: {
   /** Administrators: show who can see this, and let them change it. */
   canManageAccess?: boolean;
@@ -1074,6 +1166,8 @@ function Details({
   customerId: string;
   displayName: string;
   names: Record<string, string>;
+  /** Our numbers' names in the phone system, ten digits -> "Main". */
+  numberLabels?: Record<string, string>;
   /** The signed-in person's own extension, where we could work it out. */
   meExtension: string;
   onSave: (patch: { notes?: string; tags?: string[] }) => Promise<boolean>;
@@ -1090,6 +1184,7 @@ function Details({
   const stored = annotation?.notes ?? "";
   const notes = typed ?? stored;
   const tags = annotation?.tags ?? [];
+  const tagSet = useMessageTags();
 
   async function commitNotes() {
     if (typed === null || typed === stored) return;
@@ -1169,18 +1264,27 @@ function Details({
             </CallLink>
           </Row>
         ) : null}
+        {conversation.channel === "teams" && (
+          <Row label="In this chat">{(conversation.teamsMembers ?? []).join(", ") || "—"}</Row>
+        )}
         {contact?.company && <Row label="Company">{contact.company}</Row>}
         {customer && <Row label="Customer">{customer}</Row>}
         {/* Your own extension, and - separately - the one this
             conversation belongs to. They are usually different: a shared
             number lives on one extension and everybody answers it, so
             labelling that one "Extension" read as though it were yours. */}
+        {conversation.channel === "teams" ? (
+          <Row label="Where">Microsoft Teams · only you see your chats</Row>
+        ) : (<>
         <Row label="Your extension">{meExtension || "not matched"}</Row>
-        <Row label="Conversation on">
-          {conversation.user
-            ? `Ext ${conversation.user}${names[conversation.user] ? ` · ${names[conversation.user]}` : ""}`
-            : "—"}
-        </Row>
+        {/* The line it came in on, by the name the phone system gives that
+            number ("Main" reads as "Main number"). Numbers without a name
+            just show under "Our number". */}
+        {(() => {
+          const label = numberLabels[conversation.ourNumber.replace(/\D/g, "").slice(-10)];
+          return label ? <Row label="Conversation on">{/^main$/i.test(label.trim()) ? "Main number" : label}</Row> : null;
+        })()}
+        </>)}
         {conversation.ourNumber && (
           <Row label="Our number">
             <span className="tabular-nums">{formatPhone(conversation.ourNumber) || conversation.ourNumber}</span>
@@ -1202,15 +1306,16 @@ function Details({
         )}
       </Section>
 
-      {canManageAccess && (
+      {canManageAccess && conversation.channel !== "teams" && (
         <Section title="Who can see this">
           <AccessSection key={conversation.sessionId} sessionId={conversation.sessionId} onChanged={() => onAccessChanged?.()} />
         </Section>
       )}
 
-      <Section title="Tags">
+      <Section title="Tags" aside={<ManageTagsButton className="btn btn-plain btn-sm -my-1 -mr-2.5 h-7 text-[12px]" />}>
         <div className="flex flex-wrap gap-1.5">
-          {MESSAGE_TAGS.map((t) => {
+          {tagSet.tags.length === 0 && <span className="text-[12px] text-fg-subtle">No tags yet. Add some with Manage tags.</span>}
+          {tagSet.tags.map((t) => {
             const on = tags.includes(t.key);
             return (
               <button
@@ -1283,6 +1388,21 @@ function Section({
 }
 
 /** Label on the left, value on the right - the shape a record reads in. */
+/** The text with every match of q marked. */
+function Highlight({ text, q }: { text: string; q: string }) {
+  if (!q) return <>{text}</>;
+  const parts: React.ReactNode[] = [];
+  const lower = text.toLowerCase();
+  let i = 0;
+  for (let at = lower.indexOf(q); at !== -1; at = lower.indexOf(q, at + q.length)) {
+    if (at > i) parts.push(text.slice(i, at));
+    parts.push(<mark key={at} className="bg-brand-tint text-brand-strong rounded-[3px] px-0.5">{text.slice(at, at + q.length)}</mark>);
+    i = at + q.length;
+  }
+  parts.push(text.slice(i));
+  return <>{parts}</>;
+}
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-[5px]">
@@ -1296,7 +1416,10 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export default function MessagesPage() {
   const { authUser } = useAuth();
+  const tagSet = useMessageTags();
   const toast = useToast();
+  const confirmAll = useConfirm();
+  const [markingAll, setMarkingAll] = useState(false);
   // The last list this tab loaded, so coming back to Messages paints at
   // once and refreshes behind it instead of showing a spinner. Session
   // storage, not local: it holds customers' numbers and message previews,
@@ -1304,7 +1427,22 @@ export default function MessagesPage() {
   // on the server, so reading it during the first render is safe.
   const [cached] = useState(readInboxCache);
   const [state, setState] = useState<ViewState>(cached ? "ok" : "loading");
-  const [conversations, setConversations] = useState<SmsConversation[]>(cached?.conversations ?? []);
+  const [smsConversations, setSmsConversations] = useState<SmsConversation[]>(cached?.conversations ?? []);
+  // The signed-in person's own Teams chats, read separately so Teams being
+  // slow or not connected never holds up the texts.
+  const [teamsChats, setTeamsChats] = useState<SmsConversation[]>([]);
+  const [teamsState, setTeamsState] = useState<"loading" | "ok" | "connect" | "error">("loading");
+  const [teamsHidden, setTeamsHidden] = useState(() => {
+    try { return localStorage.getItem("messages.teamsPromptHidden") === "1"; } catch { return false; }
+  });
+  const conversations = useMemo(
+    () => [...smsConversations, ...teamsChats].sort((a, b) => b.lastAt - a.lastAt),
+    [smsConversations, teamsChats],
+  );
+  const setConversations = useCallback((fn: (prev: SmsConversation[]) => SmsConversation[]) => {
+    setSmsConversations(fn);
+    setTeamsChats(fn);
+  }, []);
   const [names, setNames] = useState<Record<string, string>>(cached?.names ?? {});
   const [contacts, setContacts] = useState<Record<string, { name: string; company: string }>>(cached?.contacts ?? {});
   const [annotations, setAnnotations] = useState<Record<string, ThreadAnnotation>>({});
@@ -1320,6 +1458,26 @@ export default function MessagesPage() {
   );
   const [toHandled, setToHandled] = useState(false);
   const [search, setSearch] = useState("");
+  // Words found inside conversations (not only their latest message), from
+  // /api/ringlogix/messages/search, for the query they were found for.
+  const [contentHits, setContentHits] = useState<{ q: string; hits: Record<string, { snippet: string; at: number; count: number }>; partial: boolean }>({ q: "", hits: {}, partial: false });
+  const searchQ = search.trim().toLowerCase();
+  useEffect(() => {
+    if (searchQ.length < 2) return;
+    let live = true;
+    // Typed, then paused: one request, not one per key.
+    const t = setTimeout(() => {
+      fetch(`/api/ringlogix/messages/search?q=${encodeURIComponent(searchQ)}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((b) => { if (live && b) setContentHits({ q: searchQ, hits: b.hits ?? {}, partial: Boolean(b.partial) }); })
+        .catch(() => { if (live) setContentHits({ q: searchQ, hits: {}, partial: false }); });
+    }, 350);
+    return () => { live = false; clearTimeout(t); };
+  }, [searchQ]);
+  // Read every thread once in the background, so the first search is quick.
+  useEffect(() => { fetch("/api/ringlogix/messages/search?warm=1", { cache: "no-store" }).catch(() => {}); }, []);
+  const hits = useMemo(() => (contentHits.q === searchQ ? contentHits.hits : {}), [contentHits, searchQ]);
+  const searchingContent = searchQ.length >= 2 && contentHits.q !== searchQ;
   const [filter, setFilter] = useState<Filter>("all");
   const [showDetails, setShowDetails] = useState(true);
   // The scheduler, when open; prefill when it was opened from a thread.
@@ -1344,6 +1502,7 @@ export default function MessagesPage() {
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [senders, setSenders] = useState<Array<{ number: string; user: string }>>(cached?.senders ?? []);
+  const [numberLabels, setNumberLabels] = useState<Record<string, string>>(cached?.numberLabels ?? {});
   // Restricted conversations (only reported to administrators), for the lock
   // in the list, and whether I can change who sees a conversation.
   const [restricted, setRestricted] = useState<Set<string>>(() => new Set());
@@ -1364,16 +1523,17 @@ export default function MessagesPage() {
       const data = await res.json();
       if (!res.ok) {
         if (res.status === 403) {
-          setError(data.message ?? "RingLogix won't let us read messages.");
+          setError(data.message ?? "The phone system won't let us read messages.");
           setState("denied");
           return;
         }
         throw new Error(data.error ?? `Request failed (${res.status})`);
       }
-      setConversations(data.conversations ?? []);
+      setSmsConversations(data.conversations ?? []);
       setNames(data.names ?? {});
       setContacts(data.contacts ?? {});
       setSenders(data.senders ?? []);
+      setNumberLabels(data.numberLabels ?? {});
       setRestricted(new Set<string>(data.restricted ?? []));
       setCanManageAccess(Boolean(data.isAdmin));
       setWhatsappOn(Boolean(data.whatsapp));
@@ -1388,6 +1548,27 @@ export default function MessagesPage() {
   }, []);
 
   useEffect(() => { load(startedFromCache.current); }, [load]);
+
+  const loadTeams = useCallback(async () => {
+    try {
+      const res = await fetch("/api/teams/chats");
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.code === "connect") { setTeamsChats([]); setTeamsState("connect"); return; }
+      if (!res.ok) { setTeamsState((s) => (s === "ok" ? s : "error")); return; }
+      setTeamsChats(data.conversations ?? []);
+      setTeamsState("ok");
+    } catch {
+      setTeamsState((s) => (s === "ok" ? s : "error"));
+    }
+  }, []);
+  useEffect(() => {
+    // Asked for once straight away, then every 15 seconds while the tab is in view.
+    const first = setTimeout(loadTeams, 0);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") loadTeams();
+    }, 15000);
+    return () => { clearTimeout(first); clearInterval(timer); };
+  }, [loadTeams]);
 
   const reload = () => {
     setState("loading");
@@ -1453,7 +1634,7 @@ export default function MessagesPage() {
       // conversation a match and the search did nothing at all.
       const digits = q.replace(/\D/g, "");
       const name = nameFor(c).toLowerCase();
-      const tagLabels = knownTags(annotations[c.sessionId]?.tags)
+      const tagLabels = tagSet.known(annotations[c.sessionId]?.tags)
         .map((t) => t.label.toLowerCase())
         .join(" ");
       return (
@@ -1461,10 +1642,11 @@ export default function MessagesPage() {
         (digits.length >= 3 && (c.remote.includes(digits) || c.ourNumber.includes(digits))) ||
         c.lastMessage.toLowerCase().includes(q) ||
         tagLabels.includes(q) ||
-        (annotations[c.sessionId]?.notes ?? "").toLowerCase().includes(q)
+        (annotations[c.sessionId]?.notes ?? "").toLowerCase().includes(q) ||
+        Boolean(hits[c.sessionId])
       );
     });
-  }, [conversations, search, filter, nameFor, annotations]);
+  }, [conversations, search, filter, nameFor, annotations, tagSet, hits]);
 
   const current = conversations.find((c) => c.sessionId === selected) ?? filtered[0];
   const unreadCount = conversations.filter((c) => c.unread).length;
@@ -1495,7 +1677,7 @@ export default function MessagesPage() {
     // click that appears to do nothing gets clicked again.
     setConversations((prev) => prev.map((x) => (x.sessionId === c.sessionId ? { ...x, unread: !read } : x)));
     try {
-      const res = await fetch(c.channel === "whatsapp" ? "/api/whatsapp/read" : "/api/ringlogix/messages/read", {
+      const res = await fetch(c.channel === "whatsapp" ? "/api/whatsapp/read" : c.channel === "teams" ? "/api/teams/read" : "/api/ringlogix/messages/read", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sessionId: c.sessionId, user: c.user, domain: c.domain, read }),
@@ -1505,6 +1687,45 @@ export default function MessagesPage() {
       setConversations((prev) => prev.map((x) => (x.sessionId === c.sessionId ? { ...x, unread: c.unread } : x)));
       toast.error(e instanceof Error ? e.message : "Couldn't change that");
     }
+  }
+
+  // Every unread conversation this person can see, marked read. A few at a
+  // time: the phone system refuses bursts (429).
+  async function markAllRead() {
+    const targets = conversations.filter((c) => c.unread);
+    if (!targets.length) return;
+    const ok = await confirmAll({
+      title: `Mark ${targets.length} conversation${targets.length === 1 ? "" : "s"} as read?`,
+      description: "They're marked read for everyone, here, in the mobile app and in Teams.",
+      confirmLabel: "Mark all read",
+    });
+    if (!ok) return;
+    setMarkingAll(true);
+    const ids = new Set(targets.map((c) => c.sessionId));
+    setConversations((prev) => prev.map((x) => (ids.has(x.sessionId) ? { ...x, unread: false } : x)));
+    setUnreadMessages(0);
+    // Texts and WhatsApp in one server request (it marks, re-reads and
+    // retries); Teams chats are each person's own, so those go one by one.
+    let remaining = 0;
+    let failed = false;
+    const res = await fetch("/api/ringlogix/messages/read-all", { method: "POST" }).catch(() => null);
+    const data = res?.ok ? ((await res.json().catch(() => ({}))) as { remaining?: number }) : null;
+    if (!data) failed = true; else remaining = data.remaining ?? 0;
+    for (const c of targets.filter((t) => t.channel === "teams")) {
+      const r = await fetch("/api/teams/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId: c.sessionId, read: true }),
+      }).catch(() => null);
+      if (!r?.ok) remaining++;
+    }
+    setMarkingAll(false);
+    // Whatever the phone system now says wins, including anything that
+    // arrived meanwhile.
+    await load(true);
+    if (failed) toast.error("Couldn't mark them read. Try again in a moment.");
+    else if (remaining) toast.error(`${remaining} couldn't be marked read. Try again in a moment.`);
+    else toast.success(`Marked ${targets.length} conversation${targets.length === 1 ? "" : "s"} as read`);
   }
 
   async function saveAnnotation(
@@ -1528,6 +1749,7 @@ export default function MessagesPage() {
         { sessionId: c.sessionId, name: nameFor(c), number },
         patch.tags,
         { name: authUser?.displayName || authUser?.email || "", employeeId: authUser?.accessEmployeeId },
+        tagSet.tags.map((t) => t.key),
       )
         .then((r) => {
           if (r === "created") toast.success("Added to Tasks.");
@@ -1602,6 +1824,17 @@ export default function MessagesPage() {
         actions={
           // One unwrapping group, so on a phone the buttons keep their row.
           <div className="flex items-center gap-2 shrink-0">
+            {unreadCount > 0 && (
+              <button
+                onClick={() => void markAllRead()}
+                disabled={markingAll || state !== "ok"}
+                data-tip={`Mark all ${unreadCount} unread conversations as read`}
+                className="btn btn-secondary"
+              >
+                {markingAll ? <RefreshCw className="animate-spin" /> : <CheckCheck />}
+                <span className="hidden sm:inline">{markingAll ? "Marking…" : "Mark all read"}</span>
+              </button>
+            )}
             {canSchedule && (
               <button
                 onClick={() => setScheduling({ prefill: null })}
@@ -1646,8 +1879,8 @@ export default function MessagesPage() {
         <div className="card p-12 text-center">
           <AlertCircle className={`w-5 h-5 mx-auto mb-3 ${state === "error" ? "text-ink-rose" : "text-ink-amber"}`} />
           <p className="text-sm font-medium text-fg mb-1">
-            {state === "unconfigured" ? "RingLogix isn't configured"
-              : state === "denied" ? "RingLogix won't let us read this"
+            {state === "unconfigured" ? "The phone system isn't connected"
+              : state === "denied" ? "The phone system won't let us read this"
               : "Couldn't load your messages"}
           </p>
           <p className="text-xs text-fg-subtle max-w-md mx-auto">{error}</p>
@@ -1692,7 +1925,7 @@ export default function MessagesPage() {
                   </div>
                   <button
                     onClick={() => { setComposing(true); setPane("thread"); }}
-                    disabled={senders.length === 0}
+                    disabled={senders.length === 0 && teamsState !== "ok"}
                     data-tip="Text a number we haven't spoken to"
                     className="btn btn-primary btn-sm btn-icon shrink-0"
                   >
@@ -1700,11 +1933,37 @@ export default function MessagesPage() {
                   </button>
                 </div>
                 {search.trim() && (
-                  <p className="text-[11px] text-fg-subtle px-1 pt-1.5">{filtered.length} of {conversations.length}</p>
+                  <p className="flex items-center gap-1.5 text-[11px] text-fg-subtle px-1 pt-1.5">
+                    {searchingContent && <Loader2 className="w-3 h-3 animate-spin" />}
+                    {filtered.length} of {conversations.length}
+                    {searchQ.length >= 2 && (searchingContent ? " · searching inside messages…" : contentHits.partial ? " · searched the newest messages" : " · searched every message")}
+                  </p>
                 )}
               </div>
 
               <div className="flex-1 overflow-y-auto min-h-0">
+                {teamsState === "connect" && !teamsHidden && (
+                  <div className="m-2 rounded-lg border border-line bg-surface-2 p-3 flex gap-2.5">
+                    <TeamsMark />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-medium text-fg">See your Teams chats here</span>
+                      <span className="block text-[12px] text-fg-muted mt-0.5">Connect your Microsoft account once, and your Teams chats show up with your texts. Only you see your chats.</span>
+                      <span className="flex gap-1.5 mt-2">
+                        <a href="/api/outlook-calendar/connect?next=messages" className="btn btn-primary btn-sm">Connect Teams</a>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => {
+                            setTeamsHidden(true);
+                            try { localStorage.setItem("messages.teamsPromptHidden", "1"); } catch { /* storage blocked */ }
+                          }}
+                        >
+                          Not now
+                        </button>
+                      </span>
+                    </span>
+                  </div>
+                )}
                 {filtered.length === 0 && (
                   <div className="px-4 py-10 text-center">
                     <p className="text-sm text-fg-muted">
@@ -1727,7 +1986,7 @@ export default function MessagesPage() {
                 {filtered.map((c) => {
                   const active = current?.sessionId === c.sessionId;
                   const name = nameFor(c);
-                  const tags = knownTags(annotations[c.sessionId]?.tags);
+                  const tags = tagSet.known(annotations[c.sessionId]?.tags);
                   return (
                     <button
                       key={c.sessionId}
@@ -1741,14 +2000,24 @@ export default function MessagesPage() {
                         <span className={`flex items-center gap-1 text-sm ${c.unread ? "font-semibold text-fg" : "text-fg-muted"}`}>
                           <span className="truncate">{name}</span>
                           {c.channel === "whatsapp" && <WhatsAppMark />}
+                          {c.channel === "teams" && <TeamsMark />}
                           {restricted.has(c.sessionId) && (
                             <span data-tip="Only some people can see this" className="shrink-0 text-fg-subtle"><Lock className="w-3 h-3" /></span>
                           )}
                         </span>
-                        <span className="block text-xs text-fg-subtle truncate mt-0.5">
-                          {c.theirTurn ? "" : "You: "}
-                          {c.lastMessage.replace(/\s+/g, " ") || "(media)"}
-                        </span>
+                        {searchQ.length >= 2 && hits[c.sessionId] && !c.lastMessage.toLowerCase().includes(searchQ) ? (
+                          // Found further back in the conversation: show where.
+                          <span className="block text-xs text-fg-muted truncate mt-0.5" title={hits[c.sessionId].snippet}>
+                            <Search className="inline w-3 h-3 -mt-px mr-1 text-fg-subtle" />
+                            <Highlight text={hits[c.sessionId].snippet} q={searchQ} />
+                            {hits[c.sessionId].count > 1 && <span className="text-fg-subtle"> · {hits[c.sessionId].count} matches</span>}
+                          </span>
+                        ) : (
+                          <span className="block text-xs text-fg-subtle truncate mt-0.5">
+                            {c.theirTurn ? "" : "You: "}
+                            {searchQ.length >= 2 ? <Highlight text={c.lastMessage.replace(/\s+/g, " ") || "(media)"} q={searchQ} /> : (c.lastMessage.replace(/\s+/g, " ") || "(media)")}
+                          </span>
+                        )}
                         {tags.length > 0 && (
                           <span className="flex flex-wrap items-center gap-1 mt-1">
                             {tags.map((t) => (
@@ -1788,13 +2057,14 @@ export default function MessagesPage() {
                   domain={conversations[0]?.domain ?? ""}
                   suggestions={suggestions}
                   whatsapp={whatsappOn}
+                  teams={teamsState === "ok"}
                   onClose={() => { setComposing(false); setPane("list"); }}
                   onSent={(sessionId) => {
                     setComposing(false);
                     // Straight into the conversation it created, which is
                     // where anybody who just sent a text wants to be.
                     if (sessionId) setSelected(sessionId);
-                    load(true);
+                    if (sessionId.startsWith("teams:")) loadTeams(); else load(true);
                   }}
                 />
               ) : current ? (
@@ -1829,7 +2099,9 @@ export default function MessagesPage() {
                           </p>
                         )}
                         <p className={`text-[11px] text-fg-subtle truncate items-center gap-2 ${renaming ? "hidden" : "flex"}`}>
-                          {current.isGroup && current.remoteNumbers.length > 1
+                          {current.channel === "teams"
+                            ? <><TeamsMark /> Teams · {current.isGroup ? `${(current.teamsMembers ?? []).length + 1} people` : "chat"}</>
+                            : current.isGroup && current.remoteNumbers.length > 1
                             ? `Group · ${current.remoteNumbers.length} people`
                             : current.remote
                               ? <>{current.channel === "whatsapp" && <><WhatsAppMark /> WhatsApp · </>}{current.channel === "whatsapp" && !/^1?\d{10}$/.test(current.remote) ? `+${current.remote}` : formatPhone(current.remote) || current.remote}</>
@@ -1866,7 +2138,7 @@ export default function MessagesPage() {
                             </button>
                           )}
                         </>
-                      ) : current.channel === "whatsapp" ? null : (
+                      ) : current.channel === "whatsapp" || current.channel === "teams" ? null : (
                         <button
                           onClick={() => { setDraftName(current.name); setRenaming(true); }}
                           data-tip={current.name ? "Rename this conversation" : "Give this conversation a name"}
@@ -1881,7 +2153,7 @@ export default function MessagesPage() {
                       {!renaming && (
                       <button
                         onClick={() => setRead(current, current.unread)}
-                        data-tip={current.channel === "whatsapp" ? (current.unread ? "Mark read (they see it as read on WhatsApp)" : "Mark unread here") : current.unread ? "Mark read, here and in Teams" : "Mark unread, here and in Teams"}
+                        data-tip={current.channel === "whatsapp" ? (current.unread ? "Mark read (they see it as read on WhatsApp)" : "Mark unread here") : current.channel === "teams" ? (current.unread ? "Mark read, here and in Teams" : "Mark unread, here and in Teams") : current.unread ? "Mark read, here and in Teams" : "Mark unread, here and in Teams"}
                         className="btn btn-secondary btn-sm"
                       >
                         {current.unread ? <MailOpen /> : <Mail />}
@@ -1915,6 +2187,7 @@ export default function MessagesPage() {
                         displayName={nameFor(current)}
                         onContactSaved={() => load(true)}
                         names={names}
+                        numberLabels={numberLabels}
                         meExtension={meExtension}
                         onSave={(patch) => saveAnnotation(current, patch)}
                       />
@@ -1964,6 +2237,7 @@ export default function MessagesPage() {
                   displayName={nameFor(current)}
                   onContactSaved={() => load(true)}
                   names={names}
+                  numberLabels={numberLabels}
                   meExtension={meExtension}
                   onSave={(patch) => saveAnnotation(current, patch)}
                 />

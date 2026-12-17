@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { getLogs, type ActivityLogEntry } from "@/lib/activity-log";
-import { getAvatarColor, getInitials, formatDate, formatPhone } from "@/lib/utils";
+import { formatDate, formatPhone } from "@/lib/utils";
 import { ArrowLeft, Mail, Phone, Pencil, Check, UserMinus } from "lucide-react";
 import type { Employee, EmployeeStatus } from "@/lib/mock-data";
 import { NAV_PAGES as EVERY_PAGE } from "@/lib/nav-pages";
@@ -19,6 +19,7 @@ import { useToast } from "@/lib/toast";
 import { removeEmployee } from "@/lib/db/employees";
 import { logActivity } from "@/lib/activity-log";
 import { getErrorMessage } from "@/lib/utils";
+import PersonAvatar from "@/components/ui/PersonAvatar";
 
 const statusConfig: Record<EmployeeStatus, { label: string; bg: string; text: string; dot: string }> = {
   active:     { label: "Active",   bg: "bg-tint-green", text: "text-ink-green", dot: "bg-ink-green" },
@@ -135,7 +136,6 @@ export default function EmployeeProfilePage() {
     );
   }
 
-  const colors = getAvatarColor(employee.name);
   const status = statusConfig[employee.status] ?? statusConfig[String(employee.status ?? "").toLowerCase() as EmployeeStatus] ?? statusConfig.active;
   const tenure = calculateTenure(employee.startDate);
 
@@ -309,9 +309,7 @@ export default function EmployeeProfilePage() {
           {/* Summary */}
           <section className="card">
             <div className="flex items-center gap-4 px-5 py-4 border-b border-line">
-              <div className={`w-14 h-14 rounded-full ${colors.bg} ${colors.text} flex items-center justify-center shrink-0`}>
-                <span className="text-lg font-semibold">{getInitials(employee.name)}</span>
-              </div>
+              <PersonAvatar name={employee.name} email={employee.email} avatar={employee.avatar ?? null} gender={employee.gender ?? null} size="lg" tip={false} className="w-14! h-14!" />
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className={`badge gap-1.5 ${status.bg} ${status.text}`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />

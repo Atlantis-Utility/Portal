@@ -262,7 +262,7 @@ export default function ButtonEditor({
                               <Field label="Colleague">
                                 <Select searchable showUnlistedValue value={s.dynamic ? "All" : s.target}
                                   onChange={(v) => (v === "All" ? set(i, { target: "All", dynamic: true, label: "" }) : set(i, { target: v, dynamic: false, label: nameOf(v) || v }))}
-                                  options={[{ value: "All", label: "Every colleague (RingLogix fills the rest of the keys)" }, ...personChoices.filter((p) => p.value !== phone.extension)]} />
+                                  options={[{ value: "All", label: "Every colleague (the phone system fills the rest of the keys)" }, ...personChoices.filter((p) => p.value !== phone.extension)]} />
                               </Field>
                             )}
                             {s.feature === "park" && (
@@ -331,7 +331,7 @@ export default function ButtonEditor({
             {kept.length > 0 && (
               <div className="card px-4 py-3 space-y-1.5">
                 <p className="text-xs font-semibold text-fg-subtle">Sidecar keys, kept as they are</p>
-                <p className="text-[13px] text-fg-muted">{kept.length} key{kept.length === 1 ? "" : "s"} on the expansion module (keys {Math.min(...kept.map((k) => k.order))}–{Math.max(...kept.map((k) => k.order))}). Change those in RingLogix for now.</p>
+                <p className="text-[13px] text-fg-muted">{kept.length} key{kept.length === 1 ? "" : "s"} on the expansion module (keys {Math.min(...kept.map((k) => k.order))}–{Math.max(...kept.map((k) => k.order))}). Change those in the phone system for now.</p>
               </div>
             )}
           </div>

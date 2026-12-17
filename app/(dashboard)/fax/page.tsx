@@ -1,13 +1,14 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus, RefreshCw, Search, FileText, FileDown, Inbox, Send, Printer, AlertTriangle, Loader2,
-  X, Paperclip, Upload, CheckCircle2, Clock3, ExternalLink,
+  X, Paperclip, Upload, CheckCircle2, Clock3, ExternalLink, ChevronRight,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import StatCard from "@/components/ui/StatCard";
 import Drawer from "@/components/ui/Drawer";
+import Select from "@/components/ui/Select";
 import { useToast } from "@/lib/toast";
 import { usePolling } from "@/lib/use-polling";
 import { formatPhone, getErrorMessage } from "@/lib/utils";
@@ -144,80 +145,69 @@ export default function FaxPage() {
           <StatCard label="Failed to send" value={failed} icon={AlertTriangle} tone={failed ? "bg-tint-rose text-ink-rose" : "bg-tint-slate text-ink-slate"} loading={!data && !error} />
         </div>
 
-        <section className="card overflow-hidden">
-          <div className="px-4 py-3 border-b border-line flex items-center gap-2 flex-wrap">
+        <section className="card rounded-[18px] overflow-hidden">
+          {/* One row of controls: what to show on the left, period, search
+              and refresh on the right. */}
+          <div className="px-5 py-3.5 border-b border-line-soft flex items-center gap-2.5 flex-wrap">
             <span className="segmented">
-              {([["all", "All"], ["in", "Received"], ["out", "Sent"]] as const).map(([k, l]) => (
-                <button key={k} type="button" className="segmented-item" aria-pressed={dir === k} onClick={() => setDir(k)}>{l}</button>
+              {([["all", "All", all.length], ["in", "Received", received.length], ["out", "Sent", sent.length]] as const).map(([k, l, n]) => (
+                <button key={k} type="button" className="segmented-item inline-flex items-center gap-1.5" aria-pressed={dir === k} onClick={() => setDir(k)}>
+                  {l}{data && <span className="tabular-nums text-[11.5px] opacity-60">{n}</span>}
+                </button>
               ))}
             </span>
-            <span className="segmented">
-              {RANGES.map((r) => (
-                <button key={r.days} type="button" className="segmented-item" aria-pressed={days === r.days} onClick={() => setDays(r.days)}>{r.label}</button>
+            <div className="flex items-center gap-2 ml-auto w-full sm:w-auto">
+              <div className="w-36 shrink-0">
+                <Select value={String(days)} onChange={(v) => setDays(Number(v))} options={RANGES.map((r) => ({ value: String(r.days), label: `Last ${r.label}` }))} />
+              </div>
+              <label className="relative flex-1 sm:w-64 sm:flex-none">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle pointer-events-none" />
+                <input className="input pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search faxes" aria-label="Search by number, name or subject" title="Search by number, name or subject" />
+              </label>
+              <button onClick={reload} className="btn btn-secondary btn-icon shrink-0" aria-label="Refresh" data-tip="Refresh"><RefreshCw /></button>
+            </div>
+          </div>
+
+          {!data && !error && (
+            <div className="divide-y divide-line-soft">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex items-center gap-3 px-5 py-4">
+                  <span className="w-10 h-10 rounded-full bg-surface-3 animate-pulse" />
+                  <span className="flex-1 space-y-1.5"><span className="block h-3 w-40 rounded bg-surface-3 animate-pulse" /><span className="block h-2.5 w-64 rounded bg-surface-3 animate-pulse" /></span>
+                </div>
               ))}
-            </span>
-            <label className="relative ml-auto w-full sm:w-64">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle pointer-events-none" />
-              <input className="input pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Number, name or subject" />
-            </label>
-            <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh"><RefreshCw /></button>
-          </div>
-
-          <div className="hidden md:grid grid-cols-[5.5rem_minmax(0,1.6fr)_minmax(0,1fr)_4.5rem_6.5rem_2.5rem] gap-3 px-4 py-2 border-b border-line text-[11px] font-medium uppercase tracking-wide text-fg-subtle">
-            <span>Time</span><span>From / to</span><span>Details</span><span className="text-right">Pages</span><span>Status</span><span />
-          </div>
-
-          {!data && !error && <p className="px-4 py-12 text-center text-sm text-fg-subtle">Loading faxes…</p>}
+            </div>
+          )}
           {data && shown.length === 0 && (
-            <div className="px-4 py-14 text-center">
-              <Printer className="w-8 h-8 mx-auto text-fg-subtle" />
-              <p className="mt-2 text-sm text-fg-muted">{all.length ? "No faxes match." : `No faxes in the last ${days} days.`}</p>
+            <div className="px-5 py-14 text-center">
+              <span className="w-12 h-12 rounded-full bg-surface-3 flex items-center justify-center mx-auto mb-3"><Printer className="w-5 h-5 text-fg-subtle" /></span>
+              <p className="text-sm font-medium text-fg-muted">{all.length ? "No faxes match your search." : `No faxes in the last ${days} days.`}</p>
             </div>
           )}
 
-          {groups.map((g) => (
-            <Fragment key={g.day}>
-              <div className="px-4 py-1.5 bg-surface-2/70 border-b border-line text-[12px] font-semibold text-fg-muted">{g.day} <span className="font-normal text-fg-subtle">· {g.faxes.length}</span></div>
-              <ul className="divide-y divide-line border-b border-line last:border-b-0">
-                {g.faxes.map((f) => {
-                  const inbound = f.direction === "in";
-                  const who = inbound ? (f.remoteName || phone(f.remote[0] ?? "") || "Unknown sender") : f.remote.map(phone).join(", ") || "–";
-                  const whoSub = inbound ? (f.remoteName ? phone(f.remote[0] ?? "") : "") : "";
-                  const details = inbound ? `to ${phone(f.ourNumber)}` : [f.subject, f.sentBy && `by ${f.sentBy}`].filter(Boolean).join(" · ") || (f.source === "email" ? "Sent by email" : "");
-                  return (
-                    <li key={`${f.direction}${f.id}`}>
-                      <button type="button" onClick={() => setOpenKey(keyOf(f))} className="w-full text-left grid grid-cols-[2rem_minmax(0,1fr)_auto] md:grid-cols-[5.5rem_minmax(0,1.6fr)_minmax(0,1fr)_4.5rem_6.5rem_2.5rem] items-center gap-x-3 px-4 py-2.5 hover:bg-surface-2/60 transition-colors">
-                        <span className="flex items-center gap-2">
-                          <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${inbound ? "bg-tint-green text-ink-green" : "bg-tint-blue text-ink-blue"}`}>{inbound ? <Inbox className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}</span>
-                          <span className="hidden md:inline text-[13px] text-fg-muted tabular-nums">{time(f.at)}</span>
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-sm text-fg truncate"><span className="text-fg-subtle">{inbound ? "From " : "To "}</span>{who}</span>
-                          <span className="block text-xs text-fg-subtle truncate">
-                            <span className="md:hidden">{time(f.at)} · {f.pages} page{f.pages === 1 ? "" : "s"} · </span>{whoSub}
-                          </span>
-                          {!inbound && f.lastError && f.status !== "success" && (
-                            <span className="flex items-center gap-1 text-xs text-ink-rose truncate">
-                              <AlertTriangle className="w-3 h-3 shrink-0" />
-                              <span className="truncate">{f.status === "in progress" ? "Retrying: " : ""}{f.lastError}</span>
-                            </span>
-                          )}
-                        </span>
-                        <span className="hidden md:block text-[13px] text-fg-muted truncate">{details}</span>
-                        <span className="hidden md:block text-[13px] text-fg-muted tabular-nums text-right">{f.pages || "–"}</span>
-                        <span><StatusBadge f={f} /></span>
-                        <span className="hidden md:flex justify-end text-fg-subtle"><FileText className="w-4 h-4" /></span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Fragment>
-          ))}
+          {/* A timeline of fax sheets: one card per fax, grouped by day. */}
+          {groups.length > 0 && (
+            <div className="px-3 sm:px-5 py-4">
+              {groups.map((g) => (
+                <section key={g.day} className="relative pl-6 sm:pl-8 pb-2 last:pb-0">
+                  {/* The rail and the day's marker. */}
+                  <span aria-hidden className="absolute left-[7px] sm:left-[11px] top-2 bottom-0 w-px bg-line" />
+                  <span aria-hidden className="absolute left-[3px] sm:left-[7px] top-[7px] w-[9px] h-[9px] rounded-full bg-surface border-2 border-fg-faint" />
+                  <h3 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.08em] text-fg-muted mb-3">
+                    {g.day}
+                    <span className="font-semibold normal-case tracking-normal text-fg-subtle">· {g.faxes.length} fax{g.faxes.length === 1 ? "" : "es"}</span>
+                  </h3>
+                  <ul className="space-y-3 pb-4">
+                    {g.faxes.map((f) => <FaxCard key={`${f.direction}${f.id}`} f={f} onOpen={() => setOpenKey(keyOf(f))} />)}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
 
           {data && all.length > 0 && (
-            <p className="px-4 py-2.5 border-t border-line text-xs text-fg-subtle">
-              Showing {shown.length} of {all.length} faxes from the last {days} days{data.truncated ? " (the newest sent faxes only; pick a shorter period to see them all)" : ""}.
+            <p className="px-5 py-3 border-t border-line-soft bg-surface-2 text-[12px] text-fg-subtle">
+              Showing {shown.length} of {all.length} fax{all.length === 1 ? "" : "es"} from the last {days} days{data.truncated ? " (the newest sent faxes only; pick a shorter period to see them all)" : ""}.
             </p>
           )}
         </section>
@@ -232,6 +222,96 @@ export default function FaxPage() {
         />
       )}
     </div>
+  );
+}
+
+/** A page, or a small stack of them, with the count on it. */
+function Sheet({ pages, tone }: { pages: number; tone: string }) {
+  return (
+    <span className="relative w-12 h-14 shrink-0" aria-hidden>
+      {pages > 1 && <span className="absolute inset-0 translate-x-1.5 -translate-y-1 rounded-[6px] border border-line bg-surface-3" />}
+      {pages > 2 && <span className="absolute inset-0 translate-x-[3px] -translate-y-[2px] rounded-[6px] border border-line bg-surface-2" />}
+      <span className="absolute inset-0 rounded-[6px] border border-line bg-surface shadow-xs overflow-hidden">
+        {/* folded corner */}
+        <span className="absolute top-0 right-0 w-3 h-3 bg-surface-3 [clip-path:polygon(0_0,100%_100%,0_100%)]" />
+        <span className="absolute left-2 right-3.5 top-2.5 h-[2px] rounded bg-line" />
+        <span className="absolute left-2 right-2 top-[15px] h-[2px] rounded bg-line" />
+        <span className="absolute left-2 right-4 top-[21px] h-[2px] rounded bg-line" />
+        <span className={`absolute inset-x-0 bottom-0 h-5 flex items-center justify-center text-[10.5px] font-bold tabular-nums ${tone}`}>
+          {pages || "–"}p
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/** The status as a small stamp: tilted outline, uppercase. */
+function Stamp({ f }: { f: Fax }) {
+  const s = f.status.toLowerCase();
+  const inbound = f.direction === "in";
+  const [label, tone] =
+    s === "in progress" ? ["Sending", "text-ink-blue border-ink-blue/50"]
+    : s === "success" ? [inbound ? "Received" : "Delivered", "text-ink-green border-ink-green/50"]
+    : s.startsWith("partial") || s === "partly sent" ? [inbound ? "Partial" : "Partly sent", "text-ink-amber border-ink-amber/50"]
+    : ["Failed", "text-ink-rose border-ink-rose/50"];
+  return (
+    <span className={`inline-flex items-center gap-1 -rotate-[4deg] rounded-[5px] border-2 px-2 py-[1px] text-[11px] font-extrabold uppercase tracking-[0.1em] ${tone}`}>
+      {s === "in progress" && <Loader2 className="w-3 h-3 animate-spin" />}
+      {label}
+    </span>
+  );
+}
+
+function FaxCard({ f, onOpen }: { f: Fax; onOpen: () => void }) {
+  const inbound = f.direction === "in";
+  const who = inbound ? (f.remoteName || phone(f.remote[0] ?? "") || "Unknown sender") : f.remote.map(phone).join(", ") || "–";
+  const meta = inbound
+    ? [f.remoteName ? phone(f.remote[0] ?? "") : "", `to ${phone(f.ourNumber)}`]
+    : [f.sentBy ? `Sent by ${f.sentBy}` : f.source === "email" ? "Sent by email" : "", f.subject ? `“${f.subject}”` : ""];
+  const failed = !inbound && f.lastError && f.status !== "success";
+  // Every call HumbleFax made, oldest first, as dots.
+  const calls = (f.recipients ?? []).flatMap((r) => r.calls).sort((x, y) => x.at - y.at);
+  const dots = calls.length > 0 && (
+    <span className="flex items-center gap-1" title={`${calls.length} call${calls.length === 1 ? "" : "s"} to deliver it`}>
+      {calls.slice(-6).map((c, i) => (
+        <span key={i} className={`w-2 h-2 rounded-full ${c.status === "success" ? "bg-ink-green" : c.status === "failure" ? "bg-ink-rose" : "bg-fg-faint animate-pulse"}`} />
+      ))}
+      <span className="text-[11px] text-fg-subtle tabular-nums ml-0.5">{calls.length} {calls.length === 1 ? "try" : "tries"}</span>
+    </span>
+  );
+  const sheetTone = f.status === "success" ? "bg-tint-green text-ink-green" : f.status === "in progress" ? "bg-tint-blue text-ink-blue" : inbound ? "bg-tint-green text-ink-green" : "bg-tint-rose text-ink-rose";
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="group w-full text-left rounded-[16px] border border-line bg-surface hover:border-line-strong hover:shadow-sm hover:-translate-y-px transition-[border-color,box-shadow,transform] p-3.5 sm:p-4 flex items-start gap-3 sm:gap-4"
+      >
+        <Sheet pages={f.pages} tone={sheetTone} />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-fg-subtle">
+            {inbound ? <Inbox className="w-3.5 h-3.5 text-ink-green" /> : <Send className="w-3.5 h-3.5 text-brand-strong" />}
+            {inbound ? "Incoming fax" : "Outgoing fax"}
+            <span className="font-semibold normal-case tracking-normal">· {time(f.at)}</span>
+          </span>
+          <span className="block font-display text-[18px] font-bold tracking-[-0.01em] text-fg truncate tabular-nums mt-0.5">{who}</span>
+          {meta.some(Boolean) && <span className="block text-[13px] text-fg-muted truncate">{meta.filter(Boolean).join(" · ")}</span>}
+          {failed && (
+            <span className="mt-2 flex items-start gap-1.5 text-[12.5px] text-ink-rose">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
+              <span className="min-w-0">{f.status === "in progress" ? "Retrying: " : ""}{f.lastError}</span>
+            </span>
+          )}
+          {/* On a phone the stamp and the tries sit under the details. */}
+          <span className="sm:hidden mt-2.5 flex items-center gap-3"><Stamp f={f} />{dots}</span>
+        </span>
+        <span className="hidden sm:flex flex-col items-end gap-2.5 shrink-0 pl-2">
+          <Stamp f={f} />
+          {dots}
+          <ChevronRight className="w-4 h-4 text-fg-faint group-hover:text-fg-muted transition-colors" />
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -265,7 +345,7 @@ function FaxViewer({ fax, onClose }: { fax: Fax | null; onClose: () => void }) {
             <div className="rounded-lg px-4 py-3 bg-tint-rose text-ink-rose text-sm flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
               <span>
-                <span className="font-medium">{fax.status === "in progress" ? "Not through yet, HumbleFax is retrying." : "This fax didn't go through."}</span>{" "}
+                <span className="font-medium">{fax.status === "in progress" ? "Not through yet. We're retrying." : "This fax didn't go through."}</span>{" "}
                 The last call said: {fax.lastError}.
               </span>
             </div>
@@ -368,7 +448,7 @@ function Compose({ numbers, onClose, onSent }: { numbers: Array<{ number: string
       open
       onClose={busy ? () => {} : onClose}
       title="New fax"
-      subtitle="Sent through HumbleFax from your fax number"
+      subtitle="Sent from your fax number"
       footer={
         <div className="flex items-center gap-2 justify-end">
           <button className="btn btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>

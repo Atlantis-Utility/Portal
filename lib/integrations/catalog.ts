@@ -13,6 +13,7 @@ export type ProviderId =
   | "webhook_in"
   | "webhook_out"
   | "whatsapp"
+  | "teams"
   // Planned:
   | "salesforce" | "zoho" | "pipedrive" | "freshsales" | "activecampaign" | "copper"
   | "gohighlevel" | "monday" | "airtable" | "calendly" | "quickbooks" | "stripe"
@@ -44,6 +45,11 @@ export interface Provider {
   syncs: boolean;
   /** How to get the credential, for the connect form. */
   howTo?: string[];
+  /**
+   * Connected by each person for themselves (Teams, through their own
+   * Microsoft sign-in), not once for the account with a key.
+   */
+  personal?: boolean;
 }
 
 const syncMinutesField: ConnectField = {
@@ -56,10 +62,20 @@ const syncMinutesField: ConnectField = {
 
 export const PROVIDERS: Provider[] = [
   {
+    id: "teams",
+    label: "Microsoft Teams",
+    category: "Messaging",
+    blurb: "Read and reply to your Microsoft Teams chats from Messages, alongside your texts. Each person connects their own account and sees only their own chats.",
+    available: true,
+    personal: true,
+    syncs: false,
+    fields: [],
+  },
+  {
     id: "whatsapp",
     label: "WhatsApp",
     category: "Messaging",
-    blurb: "Send and receive WhatsApp in Messages, beside your texts, through your own WhatsApp Business number (Meta's Cloud API).",
+    blurb: "Send and receive WhatsApp messages in Messages, alongside your texts, using your own WhatsApp Business number.",
     available: true,
     syncs: false,
     fields: [
@@ -79,7 +95,7 @@ export const PROVIDERS: Provider[] = [
     id: "hubspot",
     label: "HubSpot",
     category: "CRM",
-    blurb: "Bring HubSpot contacts in, so texts from their numbers show who they are.",
+    blurb: "Import HubSpot contacts so incoming texts and calls are matched to the right person.",
     available: true,
     syncs: true,
     fields: [
@@ -102,7 +118,7 @@ export const PROVIDERS: Provider[] = [
     id: "google_sheets",
     label: "Google Sheets",
     category: "Spreadsheets",
-    blurb: "Read people from a sheet: a contact list, a billing list, an appointment schedule.",
+    blurb: "Import people from a Google Sheet, such as a contact list, billing list or appointment schedule.",
     available: true,
     syncs: true,
     fields: [
@@ -138,7 +154,7 @@ export const PROVIDERS: Provider[] = [
     id: "webhook_in",
     label: "Incoming webhook",
     category: "Webhooks & automation",
-    blurb: "A private URL any system can send contacts or events to: Zapier, Make, n8n, or a CRM's own workflow rules.",
+    blurb: "A private URL that any system can send contacts or events to, including Zapier, Make, n8n and most CRM workflow tools.",
     available: true,
     syncs: false,
     fields: [],
@@ -147,7 +163,7 @@ export const PROVIDERS: Provider[] = [
     id: "webhook_out",
     label: "Outgoing webhook",
     category: "Webhooks & automation",
-    blurb: "Tell another system when things happen here, such as a scheduled text running.",
+    blurb: "Notify another system when activity happens here, such as a scheduled text being sent.",
     available: true,
     syncs: false,
     fields: [
@@ -165,7 +181,7 @@ export const PROVIDERS: Provider[] = [
     id: "zoho",
     label: "Zoho CRM",
     category: "CRM",
-    blurb: "Brings your Zoho CRM contacts and leads in, so texts and calls show who they are. Read-only: nothing is written back.",
+    blurb: "Import Zoho CRM contacts and leads so texts and calls are matched to the right person. Read-only; nothing is written back to Zoho.",
     available: true,
     syncs: true,
     fields: [
@@ -204,8 +220,8 @@ export const PROVIDERS: Provider[] = [
     label,
     category,
     blurb: ["zapier", "make", "n8n"].includes(id)
-      ? "Works today: point it at an incoming webhook, or add an outgoing webhook with its URL."
-      : "Coming. Meanwhile, most can call an incoming webhook from their own workflow rules.",
+      ? "Available now through webhooks: send to an incoming webhook, or add an outgoing webhook with its URL."
+      : "Direct integration is planned. In the meantime, it can send data through an incoming webhook.",
     available: false,
     syncs: false,
     fields: [],

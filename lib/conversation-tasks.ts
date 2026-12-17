@@ -1,7 +1,6 @@
 "use client";
 
 import { supabase } from "@/lib/supabase/client";
-import { TAG_BY_KEY } from "@/lib/message-tags";
 import type { KanbanCard } from "@/components/tasks/AddTaskDrawer";
 import { listThreadAnnotations } from "@/lib/db/message-threads";
 import type { SmsConversation } from "@/lib/ringlogix-messages";
@@ -20,6 +19,8 @@ import { formatPhone } from "@/lib/utils";
  * title) is kept; only the tags and what they imply are rewritten.
  *
  * The board subscribes to the tasks table, so it shows up there live.
+ * `tagKeys` is the account's current tag list (lib/use-message-tags.ts): a
+ * deleted tag counts as no tag.
  */
 
 const TABLE = "tasks";
@@ -29,9 +30,10 @@ export async function syncConversationTask(
   conv: { sessionId: string; name: string; number?: string },
   tags: string[],
   actor: { name: string; employeeId?: string | null },
+  tagKeys: string[],
 ): Promise<"created" | "updated" | "removed" | "none"> {
   const id = conversationTaskId(conv.sessionId);
-  const known = tags.filter((t) => TAG_BY_KEY[t]);
+  const known = tags.filter((t) => tagKeys.includes(t));
   const { data: row, error: readErr } = await supabase.from(TABLE).select("data").eq("id", id).maybeSingle();
   if (readErr) throw readErr;
   const existing = (row?.data as KanbanCard | undefined) ?? null;
@@ -85,7 +87,7 @@ export async function syncConversationTask(
  * gets one, a task whose conversation has no tags left goes. Run when the
  * Tasks page opens. Cheap when nothing's out of step (two small reads).
  */
-export async function reconcileConversationTasks(actor: { name: string; employeeId?: string | null }): Promise<number> {
+export async function reconcileConversationTasks(actor: { name: string; employeeId?: string | null }, tagKeys: string[]): Promise<number> {
   const annotations = await listThreadAnnotations();
   const { data: rows, error } = await supabase.from(TABLE).select("id, data").like("id", "conv-%");
   if (error) throw error;
@@ -93,7 +95,7 @@ export async function reconcileConversationTasks(actor: { name: string; employee
 
   const work: Array<{ sessionId: string; tags: string[]; by: string }> = [];
   for (const a of Object.values(annotations)) {
-    const tags = a.tags.filter((t) => TAG_BY_KEY[t]);
+    const tags = a.tags.filter((t) => tagKeys.includes(t));
     if (!tags.length) continue;
     const task = existing.get(conversationTaskId(a.sessionId));
     const same = task && [...(task.tags ?? [])].sort().join() === [...tags].sort().join();
@@ -103,7 +105,7 @@ export async function reconcileConversationTasks(actor: { name: string; employee
     const sessionId = id.slice("conv-".length);
     if (!task.conversation) continue;
     const a = annotations[sessionId];
-    if (!a || a.tags.filter((t) => TAG_BY_KEY[t]).length === 0) work.push({ sessionId, tags: [], by: "" });
+    if (!a || a.tags.filter((t) => tagKeys.includes(t)).length === 0) work.push({ sessionId, tags: [], by: "" });
   }
   if (!work.length) return 0;
 
@@ -114,6 +116,7 @@ export async function reconcileConversationTasks(actor: { name: string; employee
       { sessionId: w.sessionId, name: who?.name ?? "a conversation", number: who?.number },
       w.tags,
       { name: w.by || actor.name, employeeId: actor.employeeId },
+      tagKeys,
     );
   }
   return work.length;

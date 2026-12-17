@@ -39,7 +39,7 @@ export const NAV_PAGES: NavPage[] = [
   { href: "/",           label: "Dashboard", section: "Overview" },
 
   { href: "/messages",   label: "Messages",  section: "Communications" },
-  { href: "/inbox",      label: "Inbox",     section: "Communications", impliedBy: "/messages" },
+  { href: "/inbox",      label: "Activity",  section: "Communications", impliedBy: "/messages" },
   { href: "/workflows",  label: "Workflows", section: "Communications" },
   { href: "/fax",        label: "Fax",       section: "Communications" },
 
@@ -52,6 +52,7 @@ export const NAV_PAGES: NavPage[] = [
 
   { href: "/accounts",   label: "Accounts",  section: "Administration", staffOnly: true },
   { href: "/phone-system", label: "Phone system", section: "Administration", staffOnly: true, impliedBy: "/accounts" },
+  { href: "/billing",    label: "Billing",   section: "Administration" },
   { href: "/integrations", label: "Integrations", section: "Administration" },
   { href: "/logs",       label: "Logs",      section: "Administration" },
   { href: "/settings",   label: "Settings",  section: "Administration" },

@@ -426,7 +426,7 @@ export async function setupExtension(domain: string, input: SetupInput): Promise
       if (!ok(res.status)) fail("phone", "create", res.status, res.data);
       undo.push(() => coreApi("DELETE", `/domains/${enc(domain)}/phones/${enc(mac)}`));
       const row = await readPhone(domain, mac);
-      if (!row) throw new ProvisioningError("RingLogix accepted the phone but doesn't list it. Nothing was kept; try again.", 502);
+      if (!row) throw new ProvisioningError("The phone system accepted the phone but doesn't list it. Nothing was kept; try again.", 502);
       steps.push(`Registered the Yealink ${model.model} (${mac.toUpperCase().match(/.{2}/g)?.join(":")})`);
 
       // The button layout, as RingLogix's button builder stores it: the line,
@@ -530,7 +530,7 @@ export async function restorePhone(domain: string, snap: PhoneSnapshot): Promise
     await coreApi("POST", `/domains/${enc(domain)}/phoneconfiguration`, copy);
   }
   const row = await readPhone(domain, mac);
-  if (!row) throw new ProvisioningError("RingLogix accepted the phone but doesn't list it.", 502);
+  if (!row) throw new ProvisioningError("The phone system accepted the phone but doesn't list it.", 502);
   return withButtons(toPhone(row), await readButtons(domain, mac));
 }
 
@@ -541,7 +541,7 @@ export async function removeDeskPhone(domain: string, macInput: string): Promise
   const row = await readPhone(domain, mac);
   if (!row) throw new ProvisioningError("That phone isn't set up.", 404);
   const phone = toPhone(row);
-  if (!phone.byPortal) throw new ProvisioningError("This phone was set up in RingLogix, not here; change it there.", 403);
+  if (!phone.byPortal) throw new ProvisioningError("This phone was set up in the phone system, not here; change it there.", 403);
   const snap = await snapshotOf(domain, mac, row, Boolean(readNote(String(row.notes ?? "")).device));
   const res = await coreApi("DELETE", `/domains/${enc(domain)}/phones/${enc(mac)}`);
   if (!ok(res.status)) fail("phone", "delete", res.status, res.data);
@@ -636,7 +636,7 @@ export async function replaceDeskPhone(domain: string, input: ReplaceInput): Pro
     if (!ok(res.status)) fail("phone", "create", res.status, res.data);
     undo.push(() => coreApi("DELETE", `/domains/${enc(domain)}/phones/${enc(mac)}`));
     const row = await readPhone(domain, mac);
-    if (!row) throw new ProvisioningError("RingLogix accepted the phone but doesn't list it. Nothing was kept; try again.", 502);
+    if (!row) throw new ProvisioningError("The phone system accepted the phone but doesn't list it. Nothing was kept; try again.", 502);
     steps.push(`Registered the ${brandModel} (${mac.toUpperCase().match(/.{2}/g)?.join(":")})`);
     steps.push(`Same ${oldPhone.lines.length === 1 ? "line" : "lines"} as the old phone: ${oldPhone.lines.join(", ")}`);
 

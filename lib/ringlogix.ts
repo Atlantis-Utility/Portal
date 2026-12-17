@@ -49,7 +49,7 @@ async function fetchToken(body: Record<string, string>): Promise<RLToken> {
     // user lacks API access, "Invalid_client [OA051]" for a bad
     // client_id/secret. Without it every failure reads as a bare 403.
     const reason = res.headers.get("warning") ?? text.slice(0, 300);
-    throw new Error(`RingLogix auth failed ${res.status}: ${reason || "no reason given"}`);
+    throw new Error(`Phone system sign-in failed ${res.status}: ${reason || "no reason given"}`);
   }
 
   const data = await res.json();
@@ -133,7 +133,7 @@ export class RingLogixError extends Error {
   readonly denied: boolean;
 
   constructor(object: string, action: string, status: number, reason: string) {
-    super(`RingLogix ${object}/${action} ${status}: ${reason || "no reason given"}`);
+    super(`Phone system ${object}/${action} ${status}: ${reason || "no reason given"}`);
     this.name = "RingLogixError";
     this.object = object;
     this.action = action;

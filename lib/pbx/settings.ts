@@ -59,7 +59,7 @@ function toSettings(x: Raw): DomainSettings {
 
 async function readDomain(domain: string): Promise<Raw> {
   const x = await readOne("domain", `/domains/${enc(domain)}`);
-  if (!x) throw new PbxError("RingLogix doesn't have this phone system.", 404);
+  if (!x) throw new PbxError("That phone system wasn't found.", 404);
   return x;
 }
 

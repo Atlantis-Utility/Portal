@@ -47,7 +47,7 @@ async function hf(path: string, init: RequestInit = {}): Promise<Record<string, 
   try { body = JSON.parse(text); } catch { /* not JSON */ }
   if (!res.ok || body.result === "error") {
     const msg = typeof body.message === "string" ? body.message : typeof body.error === "string" ? body.error : text.slice(0, 200);
-    throw new FaxError(`HumbleFax: ${msg || `answered ${res.status}`}`, res.status === 429 ? 429 : res.status >= 500 ? 502 : 400);
+    throw new FaxError(`Fax service: ${msg || `answered ${res.status}`}`, res.status === 429 ? 429 : res.status >= 500 ? 502 : 400);
   }
   return (body.data ?? {}) as Record<string, unknown>;
 }
@@ -242,7 +242,7 @@ export async function faxPdf(accountId: string, direction: "in" | "out", id: str
   const ours = direction === "in" ? str(f?.toNumber) : str(f?.fromNumber);
   if (!f || !numbers.has(ours)) throw new FaxError("No such fax.", 404);
   const res = await paced(() => fetch(`${BASE}/${direction === "in" ? "incomingFax" : "sentFax"}/${id}/download`, { headers: { Authorization: auth() }, cache: "no-store" }));
-  if (!res.ok || !res.body) throw new FaxError(`HumbleFax wouldn't hand over the fax (${res.status}).`);
+  if (!res.ok || !res.body) throw new FaxError(`The fax service wouldn't hand over the fax (${res.status}).`);
   return res;
 }
 

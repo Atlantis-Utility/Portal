@@ -3,12 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Select from "@/components/ui/Select";
 import {
-  CalendarClock, X, Plus, Pause, Play, Ban, Trash2, Pencil, RefreshCw, ChevronDown, ChevronRight,
+  CalendarClock, X, Plus, Pause, Play, Ban, Trash2, Pencil, RefreshCw, ChevronDown,
   Users, MessageSquare, AlertCircle, Search, MoreHorizontal, ArrowLeft, Repeat as RepeatIcon,
-  Clock, Zap, FileText, Send, LayoutTemplate,
+  Clock, FileText, Send, LayoutTemplate,
 } from "lucide-react";
 import Overlay from "@/components/ui/Overlay";
-import StatCard from "@/components/ui/StatCard";
 import FloatingLayer from "@/components/ui/FloatingLayer";
 import DateTimePicker from "@/components/ui/DateTimePicker";
 import { useToast } from "@/lib/toast";
@@ -52,20 +51,20 @@ interface Props {
 type View = { mode: "list" } | { mode: "templates" } | { mode: "edit"; workflow: Workflow | null; template?: Template | null };
 type Filter = "all" | WorkflowStatus;
 
-const STATUS: Record<WorkflowStatus, { label: string; dot: string; text: string }> = {
-  active:    { label: "Active",    dot: "bg-ink-green",  text: "text-ink-green" },
-  paused:    { label: "Paused",    dot: "bg-ink-amber",  text: "text-ink-amber" },
-  completed: { label: "Completed", dot: "bg-fg-subtle",  text: "text-fg-muted" },
-  canceled:  { label: "Canceled",  dot: "bg-line-strong", text: "text-fg-subtle" },
+const STATUS: Record<WorkflowStatus, { label: string; dot: string; text: string; badge: string; tile: string }> = {
+  active:    { label: "Active",    dot: "bg-ink-green",  text: "text-ink-green", badge: "badge-green",   tile: "bg-tint-green text-ink-green" },
+  paused:    { label: "Paused",    dot: "bg-ink-amber",  text: "text-ink-amber", badge: "badge-amber",   tile: "bg-tint-amber text-ink-amber" },
+  completed: { label: "Completed", dot: "bg-fg-subtle",  text: "text-fg-muted",  badge: "badge-neutral", tile: "bg-surface-2 text-fg-muted" },
+  canceled:  { label: "Canceled",  dot: "bg-line-strong", text: "text-fg-subtle", badge: "badge-neutral", tile: "bg-surface-2 text-fg-subtle" },
 };
 
-const OUTCOME: Record<WorkflowRun["outcome"], { label: string; text: string; dot: string }> = {
-  sent:    { label: "Sent",        text: "text-ink-green", dot: "bg-ink-green" },
-  dry_run: { label: "Not sent",    text: "text-ink-amber", dot: "bg-ink-amber" },
-  partial: { label: "Partly sent", text: "text-ink-amber", dot: "bg-ink-amber" },
-  failed:  { label: "Failed",      text: "text-ink-rose",  dot: "bg-ink-rose" },
-  skipped: { label: "Skipped",     text: "text-fg-muted",  dot: "bg-fg-subtle" },
-  missed:  { label: "Missed",      text: "text-ink-rose",  dot: "bg-ink-rose" },
+const OUTCOME: Record<WorkflowRun["outcome"], { label: string; text: string; dot: string; badge: string }> = {
+  sent:    { label: "Sent",        text: "text-ink-green", dot: "bg-ink-green", badge: "badge-green" },
+  dry_run: { label: "Not sent",    text: "text-ink-amber", dot: "bg-ink-amber", badge: "badge-amber" },
+  partial: { label: "Partly sent", text: "text-ink-amber", dot: "bg-ink-amber", badge: "badge-amber" },
+  failed:  { label: "Failed",      text: "text-ink-rose",  dot: "bg-ink-rose",  badge: "badge-rose" },
+  skipped: { label: "Skipped",     text: "text-fg-muted",  dot: "bg-fg-subtle", badge: "badge-neutral" },
+  missed:  { label: "Missed",      text: "text-ink-rose",  dot: "bg-ink-rose",  badge: "badge-rose" },
 };
 
 /**
@@ -227,33 +226,15 @@ export default function ScheduledMessages({ conversations, contacts, senders, pr
   const list = (
     <div className="space-y-5">
       {inline && workflows !== null && workflows.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <StatCard
-            label="Active"
-            value={counts.active}
-            icon={Zap}
-            tone="bg-tint-green text-ink-green"
-            hint={counts.active === 1 ? "workflow running" : "workflows running"}
-            onClick={() => setFilter(filter === "active" ? "all" : "active")}
-            active={filter === "active"}
-          />
-          <StatCard
-            label="Paused"
-            value={counts.paused}
-            icon={Pause}
-            tone="bg-tint-amber text-ink-amber"
-            hint="waiting to resume"
-            onClick={() => setFilter(filter === "paused" ? "all" : "paused")}
-            active={filter === "paused"}
-          />
-          <StatCard
-            label="Next run"
-            value={<span className="text-base">{nextUp ? showTime(nextUp.nextRunAt).replace(/^\w+, /, "") : "—"}</span>}
-            icon={Clock}
-            tone="bg-tint-blue text-ink-blue"
-            hint={nextUp ? nextUp.name || nextUp.action.text.slice(0, 32) : "nothing scheduled"}
-          />
-        </div>
+        <Overview
+          workflows={workflows}
+          counts={counts}
+          nextUp={nextUp}
+          filter={filter}
+          setFilter={setFilter}
+          onEdit={(w) => setView({ mode: "edit", workflow: w })}
+          onNew={() => startNew()}
+        />
       )}
 
       {error ? (
@@ -282,17 +263,17 @@ export default function ScheduledMessages({ conversations, contacts, senders, pr
         <Panel>
           {/* Toolbar */}
           <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
-            <div className="flex items-center gap-1 overflow-x-auto">
+            <div className="segmented overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-w-full">
               {(["all", "active", "paused", "completed", "canceled"] as Filter[]).map((f) => (
                 <button
                   key={f}
                   onClick={() => setFilter(f)}
-                  className={`flex items-center gap-1.5 rounded-lg px-2.5 h-8 text-[13px] font-medium whitespace-nowrap transition-colors ${
-                    filter === f ? "bg-surface-3 text-fg" : "text-fg-muted hover:text-fg hover:bg-surface-2"
-                  }`}
+                  aria-pressed={filter === f}
+                  className="segmented-item inline-flex items-center gap-1.5"
+                  data-tip={f === "all" ? "Every workflow" : `Only ${STATUS[f].label.toLowerCase()} workflows`}
                 >
                   {f === "all" ? "All" : STATUS[f].label}
-                  <span className="text-[11px] tabular-nums text-fg-subtle">{counts[f]}</span>
+                  <span className="text-[11px] tabular-nums opacity-70">{counts[f]}</span>
                 </button>
               ))}
             </div>
@@ -302,12 +283,14 @@ export default function ScheduledMessages({ conversations, contacts, senders, pr
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search workflows"
+                aria-label="Search workflows"
                 className="input h-8 pl-8 pr-3"
               />
             </div>
             <button
               onClick={() => setView({ mode: "templates" })}
               className="btn btn-secondary btn-sm"
+              data-tip="Start from a ready-made workflow"
             >
               <LayoutTemplate /> Templates
             </button>
@@ -315,6 +298,7 @@ export default function ScheduledMessages({ conversations, contacts, senders, pr
               <button
                 onClick={() => startNew()}
                 className="btn btn-primary btn-sm"
+                data-tip="Set up a text that goes out on its own"
               >
                 <Plus /> New workflow
               </button>
@@ -322,14 +306,14 @@ export default function ScheduledMessages({ conversations, contacts, senders, pr
           </div>
 
           {/* Column heads */}
-          <div className="hidden md:grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_2.5rem] gap-4 px-5 py-2.5 border-b border-line bg-surface-2 text-xs font-medium text-fg-subtle">
+          <div className="hidden md:grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_2.5rem] gap-4 px-5 py-2.5 border-b border-line text-[11px] font-bold uppercase tracking-[0.06em] text-fg-subtle">
             <span>Workflow</span><span>Audience</span><span>Schedule</span><span>Last run</span><span />
           </div>
 
           {shown.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm text-fg-muted">No workflows match.</p>
           ) : (
-            <ul className="divide-y divide-line">
+            <ul className="divide-y divide-line-soft">
               {shown.map((w) => (
                 <Row
                   key={w.id}
@@ -394,6 +378,161 @@ function Modal({
         <div className="flex-1 min-h-0 overflow-y-auto">{children}</div>
       </div>
     </Overlay>
+  );
+}
+
+/** "in 2h 14m", "in 3 days", "now". */
+function countdown(ms: number, now: number): string {
+  const d = ms - now;
+  if (d <= 60_000) return "any moment";
+  const m = Math.round(d / 60_000);
+  if (m < 60) return `in ${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `in ${h}h ${m % 60}m`;
+  const days = Math.round(h / 24);
+  return `in ${days} day${days === 1 ? "" : "s"}`;
+}
+
+/**
+ * The top of the Workflows page: the next text to go out, shown as the
+ * message itself with a countdown, and the week ahead as a timeline with a
+ * mark for every run due, next to the counts that filter the list.
+ */
+function Overview({
+  workflows, counts, nextUp, filter, setFilter, onEdit, onNew,
+}: {
+  workflows: Workflow[];
+  counts: Record<string, number>;
+  nextUp: Workflow | null;
+  filter: Filter;
+  setFilter: (f: Filter) => void;
+  onEdit: (w: Workflow) => void;
+  onNew: () => void;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Every run due in the next 7 days, by day.
+  const week = useMemo(() => {
+    const start = new Date(now); start.setHours(0, 0, 0, 0);
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      return { at: d.getTime(), runs: [] as Array<{ at: number; w: Workflow }> };
+    });
+    const end = days[6].at + 86_400_000;
+    for (const w of workflows) {
+      if (w.status !== "active") continue;
+      for (const at of upcomingRuns(w.trigger, now, 14)) {
+        if (at >= end) break;
+        const i = Math.floor((at - start.getTime()) / 86_400_000);
+        if (i >= 0 && i < 7) days[i].runs.push({ at, w });
+      }
+    }
+    for (const d of days) d.runs.sort((a, b) => a.at - b.at);
+    return days;
+  }, [workflows, now]);
+  const dueThisWeek = week.reduce((n, d) => n + d.runs.length, 0);
+  const sent = workflows.reduce((n, w) => n + (w.runCount ?? 0), 0);
+  const failing = workflows.filter((w) => w.lastRun && (w.lastRun.outcome === "failed" || w.lastRun.outcome === "partial")).length;
+
+  const chip = (key: Filter, label: string, value: number, dot: string) => (
+    <button
+      type="button"
+      onClick={() => setFilter(filter === key ? "all" : key)}
+      aria-pressed={filter === key}
+      className={`flex-1 min-w-0 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${filter === key ? "border-brand bg-brand-tint" : "border-line hover:border-line-strong"}`}
+    >
+      <span className="flex items-center gap-1.5 text-[12px] font-semibold text-fg-muted"><span className={`w-2 h-2 rounded-full ${dot}`} />{label}</span>
+      <span className="block font-display text-[22px] font-bold text-fg tabular-nums leading-tight mt-0.5">{value}</span>
+    </button>
+  );
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-5">
+      {/* Up next */}
+      <section className="relative overflow-hidden rounded-[22px] ink-panel p-6 flex flex-col gap-5 min-h-[15rem]">
+        <span aria-hidden className="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full bg-brand/30 blur-3xl" />
+        <div className="relative flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#f2a07e]">
+          <span className="relative flex w-2 h-2"><span className="absolute inset-0 rounded-full bg-brand animate-ping opacity-60" /><span className="relative w-2 h-2 rounded-full bg-brand" /></span>
+          Up next
+        </div>
+        {nextUp && nextUp.nextRunAt ? (
+          <>
+            <div className="relative flex flex-wrap items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-display text-[26px] sm:text-[30px] font-bold leading-[1.15] tracking-[-0.02em] break-words">{nextUp.name || "Untitled workflow"}</p>
+                <p className="text-[13px] text-white/60 mt-1">
+                  {showTime(nextUp.nextRunAt)} · to {describeTarget(nextUp.action.target)}
+                  {nextUp.trigger.repeat !== "none" && <> · {REPEAT_LABELS[nextUp.trigger.repeat].toLowerCase()}</>}
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-white/10 ring-1 ring-white/15 px-3 py-1.5 text-[13px] font-semibold tabular-nums">
+                {countdown(Date.parse(nextUp.nextRunAt), now)}
+              </span>
+            </div>
+            {/* The text itself, the way it'll arrive. */}
+            <div className="relative max-w-md">
+              <div className="rounded-2xl rounded-bl-md bg-white/[0.08] ring-1 ring-white/10 px-4 py-3 text-[14px] leading-relaxed text-white/90 line-clamp-3 whitespace-pre-line">
+                {nextUp.action.text || "(no message)"}
+              </div>
+            </div>
+            <div className="relative mt-auto flex flex-wrap gap-2">
+              <button onClick={() => onEdit(nextUp)} className="btn btn-sm rounded-full bg-white text-[#1c1513] hover:bg-white/90"><Pencil /> Edit</button>
+              <button onClick={onNew} className="btn btn-sm rounded-full bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/15"><Plus /> New workflow</button>
+            </div>
+          </>
+        ) : (
+          <div className="relative my-auto">
+            <p className="font-display text-[26px] font-bold leading-tight">Nothing scheduled</p>
+            <p className="text-[13px] text-white/60 mt-1">Every workflow has finished or is paused.</p>
+            <button onClick={onNew} className="btn btn-sm rounded-full bg-white text-[#1c1513] hover:bg-white/90 mt-4"><Plus /> New workflow</button>
+          </div>
+        )}
+      </section>
+
+      {/* The week ahead */}
+      <section className="card p-5 flex flex-col gap-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="font-display text-[15px] font-bold text-fg">The week ahead</p>
+          <p className="text-[12px] text-fg-subtle tabular-nums">{dueThisWeek} text{dueThisWeek === 1 ? "" : "s"} due</p>
+        </div>
+        <div className="grid grid-cols-7 gap-1.5">
+          {week.map((d, i) => {
+            const date = new Date(d.at);
+            return (
+              <div
+                key={d.at}
+                data-tip={d.runs.length ? d.runs.map((r) => `${new Date(r.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} ${r.w.name || "Untitled"}`).join("\n") : "Nothing due"}
+                className={`rounded-xl border px-1 py-2 flex flex-col items-center gap-1.5 ${i === 0 ? "border-brand/40 bg-brand-tint" : "border-line"}`}
+              >
+                <span className={`text-[11px] font-semibold ${i === 0 ? "text-brand-strong" : "text-fg-subtle"}`}>{i === 0 ? "Today" : date.toLocaleDateString([], { weekday: "short" })}</span>
+                <span className="font-display text-[17px] font-bold text-fg tabular-nums leading-none">{date.getDate()}</span>
+                <span className="flex flex-wrap justify-center gap-[3px] min-h-[14px] px-0.5">
+                  {d.runs.slice(0, 6).map((r) => <span key={`${r.w.id}-${r.at}`} className="w-1.5 h-1.5 rounded-full bg-brand" />)}
+                  {d.runs.length > 6 && <span className="text-[10px] font-semibold text-fg-muted leading-none">+{d.runs.length - 6}</span>}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex gap-2 mt-auto">
+          {chip("active", "Active", counts.active ?? 0, "bg-ink-green")}
+          {chip("paused", "Paused", counts.paused ?? 0, "bg-ink-amber")}
+          <div className="flex-1 min-w-0 rounded-xl border border-line px-3.5 py-2.5">
+            <span className="flex items-center gap-1.5 text-[12px] font-semibold text-fg-muted"><Send className="w-3 h-3" />Runs so far</span>
+            <span className="block font-display text-[22px] font-bold text-fg tabular-nums leading-tight mt-0.5">{sent}</span>
+          </div>
+        </div>
+        {failing > 0 && (
+          <p className="text-[12px] rounded-lg px-3 py-2 bg-tint-rose text-ink-rose flex items-center gap-1.5">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />{failing} workflow{failing === 1 ? "" : "s"} didn&apos;t fully send last time. Open {failing === 1 ? "it" : "them"} below to see why.
+          </p>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -462,17 +601,18 @@ function Row({
   const item = "w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] text-left transition-colors hover:bg-surface-3";
 
   return (
-    <li className={open ? "bg-surface-2" : ""}>
+    <li className={open ? "shadow-[inset_3px_0_0_var(--color-brand)]" : ""}>
       <div className="grid grid-cols-[minmax(0,1fr)_2.5rem] md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_2.5rem] gap-x-4 gap-y-2 items-center px-5 py-3.5">
         {/* Name + preview */}
-        <button onClick={toggle} className="flex items-start gap-2.5 min-w-0 text-left">
-          <span className="mt-0.5 text-fg-subtle">{open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}</span>
+        <button onClick={toggle} className="group flex items-center gap-3 min-w-0 text-left" aria-expanded={open} data-tip={open ? "Hide the message and history" : "Show the message and history"}>
+          <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${status.tile}`}>
+            {flow.trigger.repeat === "none" ? <Clock className="w-4 h-4" /> : <RepeatIcon className="w-4 h-4" />}
+          </span>
           <span className="min-w-0">
             <span className="flex items-center gap-2">
-              <span className="text-sm font-medium text-fg truncate">{flow.name || "Untitled workflow"}</span>
-              <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${status.text}`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} /> {status.label}
-              </span>
+              <span className="text-sm font-semibold text-fg truncate group-hover:text-brand-strong transition-colors">{flow.name || "Untitled workflow"}</span>
+              <span className={`badge ${status.badge} !text-[10px] shrink-0`}>{status.label}</span>
+              <ChevronDown className={`w-3.5 h-3.5 text-fg-subtle shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
             </span>
             <span className="block text-[12px] text-fg-muted truncate mt-0.5">{flow.action.text}</span>
           </span>
@@ -487,6 +627,7 @@ function Row({
             className={`btn btn-ghost btn-sm btn-icon ${menu ? "bg-surface-3 text-fg" : ""}`}
             aria-label="Actions"
             aria-expanded={menu}
+            data-tip={menu ? undefined : "Run, edit, pause or cancel"}
           >
             {busy ? <RefreshCw className="animate-spin" /> : <MoreHorizontal />}
           </button>
@@ -505,9 +646,9 @@ function Row({
           )}
         </div>
 
-        <div className="col-span-2 md:col-span-1 pl-6.5 md:pl-0"><Audience target={flow.action.target} /></div>
+        <div className="col-span-2 md:col-span-1 pl-12 md:pl-0"><Audience target={flow.action.target} /></div>
 
-        <div className="col-span-2 md:col-span-1 pl-6.5 md:pl-0 min-w-0">
+        <div className="col-span-2 md:col-span-1 pl-12 md:pl-0 min-w-0">
           <span className="inline-flex items-center gap-1.5 text-[12px] text-fg">
             {flow.trigger.repeat === "none" ? <Clock className="w-3.5 h-3.5 text-fg-subtle" /> : <RepeatIcon className="w-3.5 h-3.5 text-fg-subtle" />}
             {REPEAT_LABELS[flow.trigger.repeat]}
@@ -517,10 +658,10 @@ function Row({
           </span>
         </div>
 
-        <div className="col-span-2 md:col-span-1 pl-6.5 md:pl-0 min-w-0">
+        <div className="col-span-2 md:col-span-1 pl-12 md:pl-0 min-w-0">
           {flow.lastRun ? (
             <>
-              <span className={`inline-flex items-center gap-1.5 text-[12px] font-medium ${OUTCOME[flow.lastRun.outcome].text}`}>
+              <span className={`badge ${OUTCOME[flow.lastRun.outcome].badge}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${OUTCOME[flow.lastRun.outcome].dot}`} />
                 {OUTCOME[flow.lastRun.outcome].label}
               </span>
@@ -533,7 +674,7 @@ function Row({
       </div>
 
       {open && (
-        <div className="px-5 pb-5 md:pl-12">
+        <div className="px-5 pb-5 md:pl-[4.25rem]">
           <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-4">
             <div className="card p-4">
               <p className="text-xs font-medium text-fg-subtle mb-2">Message</p>

@@ -197,7 +197,7 @@ export async function createQueue(ctx: SystemCtx, input: { queue: string; name: 
   const name = s(input.name).replace(/[\r\n"]/g, " ").trim().slice(0, 40);
   if (!/^\d{3,4}$/.test(q)) throw new PbxError("A queue's number is 3 or 4 digits.");
   if (!name) throw new PbxError("Give it a name.");
-  if (input.park && !/^71\d$/.test(q)) throw new PbxError("Park spots are 710 to 719 (the numbers RingLogix's park rule answers).");
+  if (input.park && !/^71\d$/.test(q)) throw new PbxError("Park spots are 710 to 719 (the numbers the phone system's park rule answers).");
   const strategy = input.park ? "Call Park" : s(input.strategy || "Ring All");
   if (!input.park && !(STRATEGIES as readonly string[]).includes(strategy)) throw new PbxError("Pick how the queue rings.");
   if (await readOne("user", `/domains/${enc(ctx.domain)}/users/${enc(q)}`)) throw new PbxError(`Extension ${q} is already taken.`, 409);

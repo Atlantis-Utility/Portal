@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { requireAdmin, requireTeammate, ApiAuthError } from "@/lib/api-auth";
 import { authUserByEmail, passwordProblem } from "@/lib/passwords";
+import { recordEvent } from "@/lib/portal-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
     const db = createServiceRoleClient();
     // Only someone on the administrator's own team: a customer's
     // administrator can't touch anyone else's login, or Atlantis's.
-    await requireTeammate(actor, { email }).catch(() => {
+    const person = await requireTeammate(actor, { email }).catch(() => {
       throw new ApiAuthError("That address isn't on your Users page. Add them there first.", 400);
     });
 
@@ -50,6 +51,14 @@ export async function POST(req: Request) {
       if (error) throw error;
     }
     console.log(`[auth] ${actor.email} set a ${temporary ? "temporary " : ""}password for ${email}${existing ? "" : " (new login)"}`);
+    await recordEvent({
+      accountId: actor.accountId,
+      kind: "password.set",
+      title: `A ${temporary ? "temporary " : ""}password was set for ${person.name || email}`,
+      detail: existing ? email : `${email} · new sign-in created`,
+      actor: { email: actor.email, name: actor.name },
+      href: `/employees/${person.id}`,
+    });
     return NextResponse.json({ ok: true, created: !existing, temporary });
   } catch (err) {
     if (err instanceof ApiAuthError) return NextResponse.json({ error: err.message }, { status: err.status });

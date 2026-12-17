@@ -3,6 +3,7 @@ import { createServiceRoleClient } from "@/lib/supabase/server";
 import { requireAdmin, requireTeammate, ApiAuthError } from "@/lib/api-auth";
 import { STAFF_ONLY_PAGES } from "@/lib/nav-pages";
 import { isPageOption } from "@/lib/page-options";
+import { recordEvent } from "@/lib/portal-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,6 +53,31 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     const { error } = await supabase.from("employees").update({ data: merged }).eq("account_id", actor.accountId).eq("id", id);
     if (error) throw error;
+
+    // Only a real change is news: the drawer saves the whole grant each time.
+    const before = existing.data as { access?: string[]; accessRole?: string };
+    const changes: string[] = [];
+    if (body.accessRole !== undefined && body.accessRole !== (before.accessRole ?? "Contributor")) {
+      changes.push(`role is now ${body.accessRole}`);
+    }
+    if (body.access !== undefined) {
+      const was = new Set(before.access ?? []);
+      const now = new Set(body.access);
+      const added = [...now].filter((p) => !was.has(p)).length;
+      const removed = [...was].filter((p) => !now.has(p)).length;
+      if (added) changes.push(`${added} page${added === 1 ? "" : "s"} added`);
+      if (removed) changes.push(`${removed} page${removed === 1 ? "" : "s"} removed`);
+    }
+    if (changes.length) {
+      await recordEvent({
+        accountId: actor.accountId,
+        kind: "access.changed",
+        title: `${existing.name || existing.email}'s access changed`,
+        detail: changes.join(", ").replace(/^./, (c) => c.toUpperCase()),
+        actor: { email: actor.email, name: actor.name },
+        href: `/employees/${id}`,
+      });
+    }
 
     return NextResponse.json({ ok: true });
   } catch (err) {

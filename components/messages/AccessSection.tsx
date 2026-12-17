@@ -138,9 +138,6 @@ export default function AccessSection({ sessionId, onChanged }: { sessionId: str
           {saving && <RefreshCw className="animate-spin" />} Save access
         </button>
       )}
-      <p className="text-[11px] text-fg-subtle">
-        In this app only. Whoever signs in to SNAPmobile, the web app or Teams as this conversation&apos;s extension still sees it.
-      </p>
     </div>
   );
 }

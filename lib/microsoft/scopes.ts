@@ -1,10 +1,8 @@
 /**
  * What we ask Microsoft for when somebody signs in.
  *
- * Chat.Read was here while the Teams page existed. The page is gone, so
- * the scope is too: asking people for access to their private chats and
- * then not reading them is not something to leave sitting in a consent
- * screen.
+ * Chat.ReadWrite is for Teams chats in Messages (lib/teams.ts): each person
+ * reads and answers their own chats, nobody else's.
  *
  * One constant, used by every place that starts a Microsoft OAuth, because
  * the refresh token that comes back is only as broad as the grant that
@@ -31,4 +29,4 @@
 // Microsoft directly and was refused once its redirect_uri was fixed.
 // It's the basic sign-in permission, so it adds nothing to the consent
 // screen.
-export const MS_USER_SCOPES = "openid email offline_access Calendars.Read";
+export const MS_USER_SCOPES = "openid email offline_access Calendars.Read Chat.ReadWrite";

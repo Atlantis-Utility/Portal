@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { updateEmployee } from "@/lib/db/employees";
 import { getLogs, logActivity, type ActivityLogEntry } from "@/lib/activity-log";
-import { getInitials, formatPhone } from "@/lib/utils";
+import { formatPhone } from "@/lib/utils";
 import { Pencil, Check, Mail, Shield, Clock, Phone, MapPin, Briefcase, Building2, X, Calendar, Activity } from "lucide-react";
 import Header from "@/components/layout/Header";
 import ChangePasswordForm from "@/components/auth/ChangePasswordForm";
@@ -14,6 +14,8 @@ import { useToast } from "@/lib/toast";
 import { KeyRound } from "lucide-react";
 import FormField, { inputClass } from "@/components/ui/FormField";
 import type { Employee } from "@/lib/mock-data";
+import PersonAvatar from "@/components/ui/PersonAvatar";
+import AvatarCard from "@/components/account/AvatarCard";
 
 // ── Admin-only extra profile (localStorage, used when no employee record) ──
 
@@ -436,6 +438,7 @@ export default function AccountPage() {
             </div>
           </section>
 
+          <AvatarCard />
           <PasswordCard />
           <GoogleContactsCard />
         </div>
@@ -445,9 +448,7 @@ export default function AccountPage() {
           {/* Summary */}
           <section className="card">
             <div className="flex items-center gap-4 px-5 py-4">
-              <div className="w-14 h-14 rounded-full bg-fg flex items-center justify-center shrink-0">
-                <span className="text-surface text-lg font-semibold">{getInitials(authUser.displayName)}</span>
-              </div>
+              <PersonAvatar name={authUser.displayName} email={authUser.email} size="lg" tip={false} className="w-14! h-14!" />
               <div className="min-w-0">
                 <p className="text-base font-semibold text-fg leading-tight truncate">{authUser.displayName}</p>
                 <div className="flex flex-wrap items-center gap-1.5 mt-1.5">

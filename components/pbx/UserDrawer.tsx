@@ -474,7 +474,7 @@ function SignIn({ login, user, query }: { login: Login; user: string; query: str
         <div className="flex items-center gap-3 px-3 py-2.5">
           <span className="text-[13px] text-fg-muted w-24 shrink-0">Password</span>
           <span className="text-[13px] text-fg flex-1">
-            {login.passwordSet ? "Chosen by them. Nobody else can see it, here or in RingLogix." : "Not set yet. Send the set-up email so they can choose one."}
+            {login.passwordSet ? "Chosen by them. Nobody else can see it, here or in the phone system." : "Not set yet. Send the set-up email so they can choose one."}
           </span>
         </div>
         <div className="flex items-center gap-3 px-3 py-2.5">
@@ -488,7 +488,7 @@ function SignIn({ login, user, query }: { login: Login; user: string; query: str
       </div>
       {!login.canSignIn && (
         <p className="text-[13px] rounded-lg px-3 py-2 bg-tint-amber text-ink-amber">
-          Their role is &quot;No Portal&quot;: RingLogix keeps them out of the web portal and web app. If they can&apos;t sign in to SNAPmobile either, give them the &quot;Basic User&quot; role above.
+          Their role is &quot;No Portal&quot;: the phone system keeps them out of the web portal and web app. If they can&apos;t sign in to SNAPmobile either, give them the &quot;Basic User&quot; role above.
         </p>
       )}
       <div className="flex items-center gap-3 flex-wrap">
@@ -504,7 +504,7 @@ function SignIn({ login, user, query }: { login: Login; user: string; query: str
         open={asking}
         variant="warning"
         title="Send the set-up email?"
-        description={`RingLogix emails ${login.email.split(/[;,]/)[0]} a link to set up their account and choose a password, then sign in to SNAPmobile and the web app as ${login.username}.${login.passwordSet ? " They already have a password; using the link replaces it." : ""}`}
+        description={`The phone system emails ${login.email.split(/[;,]/)[0]} a link to set up their account and choose a password, then sign in to SNAPmobile and the web app as ${login.username}.${login.passwordSet ? " They already have a password; using the link replaces it." : ""}`}
         confirmLabel="Send email"
         loading={sending}
         onConfirm={send}

@@ -420,7 +420,7 @@ export function PhoneProvider({ enabled, children }: { enabled: boolean; childre
           setStatus("error");
           setError(
             e.response?.status_code === 403 || e.cause === "Authentication Error"
-              ? "RingLogix refused the phone's login. Ask an administrator to check your extension."
+              ? "The phone system refused the phone's login. Ask an administrator to check your extension."
               : "Couldn't connect to the phone system. Retrying…",
           );
         });
@@ -631,7 +631,7 @@ export function PhoneProvider({ enabled, children }: { enabled: boolean; childre
                 // No caller on the far side to move: a call with the auto
                 // attendant or another system service.
                 ? `This call can't be ${opts.label ? "parked" : "transferred"}: it isn't with a person`
-                : `Couldn't ${opts.label ? "park" : "transfer"}: ${why ?? `RingLogix answered ${e.response?.status_code ?? e.cause ?? "nothing"}`}`,
+                : `Couldn't ${opts.label ? "park" : "transfer"}: ${why ?? `The phone system answered ${e.response?.status_code ?? e.cause ?? "nothing"}`}`,
             );
           },
           accepted: drop,

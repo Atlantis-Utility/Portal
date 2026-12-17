@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { ApiAuthError } from "@/lib/api-auth";
 import { currentCaller } from "@/lib/tenancy";
+import { noteFirstSignIn } from "@/lib/portal-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,6 +15,8 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const c = await currentCaller();
+    // After the answer: the shell shouldn't wait on a notification.
+    after(() => noteFirstSignIn(c));
     return NextResponse.json(
       {
         email: c.email,

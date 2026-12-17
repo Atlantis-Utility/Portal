@@ -1,27 +1,21 @@
 "use client";
 
-import { useState, useEffect, useRef, useSyncExternalStore } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "./Sidebar";
 import GlobalSearch from "./GlobalSearch";
-import { Menu, Bell, LogOut, User, ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { getUnreadCount } from "@/lib/notifications";
+import { Menu, LogOut, User, ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ALL_HREFS, expandAccess, hasPageAccess, NAV_PAGES, STAFF_ONLY_PAGES } from "@/lib/nav-pages";
 import AccountSwitcher, { ViewingAsBanner } from "./AccountSwitcher";
 import { areaFor } from "@/lib/areas";
 import { useAuth } from "@/lib/auth-context";
-import { getInitials } from "@/lib/utils";
+
 import { useUnreadMessages, useUnreadPoller } from "@/lib/unread-messages";
 import { PhoneProvider } from "@/components/phone/PhoneProvider";
 import PhoneWidget from "@/components/phone/PhoneWidget";
-
-// Notifications live in localStorage and announce themselves with an
-// "app-notification" event, so the unread count is read as an external store.
-function subscribeNotifications(onChange: () => void) {
-  window.addEventListener("app-notification", onChange);
-  return () => window.removeEventListener("app-notification", onChange);
-}
+import PersonAvatar from "@/components/ui/PersonAvatar";
+import NotificationBell from "@/components/layout/NotificationBell";
 
 export default function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -51,11 +45,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   // Whose portal this is, as the sidebar and breadcrumb name it.
   const workspaceName = accountName || authUser?.account?.name || "Atlantis Utility";
 
-  // The bell used to go to the Logs feed unconditionally, which 404s for
-  // anybody not granted Logs. The dashboard's own notification panel is the
-  // fallback, since the dashboard is everyone's.
-  const notificationsHref = hasPageAccess("/logs", authUser?.access) ? "/logs?filter=notifications" : "/";
-
   // The badge counts what this person is allowed to read, so it can't send
   // them to a feed where the thing it counted isn't shown — and it counts
   // nothing until the grants have resolved, rather than counting everything
@@ -65,11 +54,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   useUnreadPoller(Boolean(authUser) && hasPageAccess("/messages", access));
   const unreadMessages = useUnreadMessages();
   const signedIn = Boolean(authUser);
-  const unreadCount = useSyncExternalStore(
-    subscribeNotifications,
-    () => (signedIn ? getUnreadCount(access) : 0),
-    () => 0,
-  );
 
   const toggle = () => {
     setCollapsed((c) => {
@@ -103,23 +87,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const area = areaFor(pathname);
   const pageLabel =
     NAV_PAGES.find((p) => p.href === area.href)?.label ??
-    (area.href === "/account" ? "My profile" : "");
-  const initials = getInitials(displayName);
+    (area.href === "/account" ? "My profile" : pathname.startsWith("/notifications") ? "Notifications" : "");
 
-  const bell = (
-    <Link
-      href={notificationsHref}
-      className="relative btn btn-ghost btn-icon"
-      aria-label="Notifications"
-    >
-      <Bell className="w-4 h-4" />
-      {unreadCount > 0 && (
-        <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-ink-rose text-white text-[9px] font-bold flex items-center justify-center leading-none ring-2 ring-surface">
-          {unreadCount > 9 ? "9+" : unreadCount}
-        </span>
-      )}
-    </Link>
-  );
+  // Portal notifications are an administrator's feed (staff: every account's).
+  const bell = authUser?.isAdmin && authUser.email ? <NotificationBell email={authUser.email} /> : null;
 
   return (
     // The phone sits above the pages, so a call survives moving between them.
@@ -144,7 +115,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         }`}
       >
         {/* ── Top bar ── */}
-        <header className="relative z-20 shrink-0 flex items-center gap-2 h-14 px-3 md:px-5 border-b border-line bg-surface/85 backdrop-blur-xl">
+        <header className="relative z-20 shrink-0 flex items-center gap-2 h-16 px-3 md:px-6 border-b border-line bg-surface">
           {/* Left: navigation toggle, then search. */}
           <button
             onClick={() => setMobileOpen(true)}
@@ -163,10 +134,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           </button>
           {/* Where you are */}
           {pageLabel && (
-            <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 min-w-0 text-[13px] pl-1">
-              <span className="text-fg-subtle truncate">{workspaceName}</span>
+            <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-2 min-w-0 text-[14px] pl-1">
+              <span className="text-fg-muted truncate">{workspaceName}</span>
               <span className="text-fg-faint">/</span>
-              <span className="font-medium text-fg truncate">{pageLabel}</span>
+              <span className="font-bold text-fg truncate">{pageLabel}</span>
             </nav>
           )}
           <div className="hidden md:block w-full max-w-xs ml-auto">
@@ -181,21 +152,17 @@ export default function DashboardShell({ children }: { children: React.ReactNode
             <div className="relative" ref={profileRef}>
               <button
                 onClick={() => setProfileOpen((o) => !o)}
-                className="flex items-center gap-1.5 rounded-lg hover:bg-surface-3 p-1 pr-1.5 transition-colors"
+                className="flex items-center gap-1.5 rounded-full hover:bg-fill p-1 pr-1.5 transition-colors"
                 aria-label="Your account"
               >
-                <span className="w-7 h-7 rounded-full bg-brand-tint text-brand flex items-center justify-center shrink-0 text-[11px] font-semibold">
-                  {initials}
-                </span>
+                <PersonAvatar name={displayName} email={userEmail} size="md" tip={false} />
                 <ChevronDown className={`hidden sm:block w-3.5 h-3.5 text-fg-subtle transition-transform ${profileOpen ? "rotate-180" : ""}`} />
               </button>
 
               {profileOpen && (
                 <div className="absolute right-0 top-full mt-2 w-64 bg-surface border border-line rounded-xl shadow-lg z-50 overflow-hidden">
                   <div className="px-4 py-3 border-b border-line flex items-center gap-3">
-                    <span className="w-9 h-9 rounded-full bg-brand-tint text-brand flex items-center justify-center shrink-0 text-xs font-semibold">
-                      {initials}
-                    </span>
+                    <PersonAvatar name={displayName} email={userEmail} size="md" tip={false} className="w-9! h-9!" />
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold text-fg truncate">{displayName}</span>
                       <span className="block text-xs text-fg-subtle truncate">{userEmail}</span>

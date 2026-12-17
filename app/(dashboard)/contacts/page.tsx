@@ -8,10 +8,13 @@ import Overlay from "@/components/ui/Overlay";
 import Header from "@/components/layout/Header";
 import CallLink from "@/components/phone/CallLink";
 import ContactDrawer from "@/components/contacts/ContactDrawer";
-import { colourFor, initialsFor } from "@/components/messages/Avatar";
+import PersonAvatar from "@/components/ui/PersonAvatar";
+import { useContactMeta, SOURCE_BADGE } from "@/components/contacts/contact-source";
 import ExportMenu from "@/components/ui/ExportMenu";
-import { BookUser, Phone, Search, RefreshCw, AlertCircle, Plus, X, Trash2, MessageSquare } from "lucide-react";
+import { BookUser, Phone, Search, RefreshCw, AlertCircle, Plus, X, Trash2, MessageSquare, UserRoundPlus, ArrowLeft, Send } from "lucide-react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { contactText, setPendingShare } from "@/components/messages/ShareContact";
 import { useAuth } from "@/lib/auth-context";
 
 import { formatPhone } from "@/lib/utils";
@@ -63,6 +66,19 @@ export default function ContactsPage() {
   // The contact open in the side panel, by id, so it re-reads after a save.
   const [openId, setOpenId] = useState<string | null>(null);
   const isAdmin = Boolean(useAuth().authUser?.isAdmin);
+  const contactMeta = useContactMeta();
+  const router = useRouter();
+  // Opened from a conversation's "Share a contact": choosing someone puts
+  // their details in that conversation's message box and goes back to it.
+  const params = useSearchParams();
+  const shareId = params.get("share");
+  const share = shareId ? { sessionId: shareId, label: params.get("to") || "the conversation" } : null;
+  const back = () => router.push(share ? `/messages?session=${encodeURIComponent(share.sessionId)}` : "/messages");
+  const shareContact = (c: Contact) => {
+    if (!share) return;
+    setPendingShare(share.sessionId, contactText(c));
+    back();
+  };
 
   // The domain is always ours: the route fills it in, as Messages does.
   // The ERP picked from every reseller customer's domain, through a
@@ -111,7 +127,7 @@ export default function ContactsPage() {
   const deleteContact = async (c: Contact) => {
     const ok = await confirm({
       title: `Delete ${c.first_name} ${c.last_name}?`,
-      description: "This removes the contact from RingLogix as well.",
+      description: "This removes the contact from the phone system as well.",
     });
     if (!ok) return;
     try {
@@ -151,6 +167,8 @@ export default function ContactsPage() {
       setShowModal(false);
       setForm(EMPTY_FORM);
       load();
+      // The source is recorded just after the save answers.
+      setTimeout(contactMeta.reload, 4000);
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "Failed to add contact");
     } finally {
@@ -192,7 +210,7 @@ export default function ContactsPage() {
     <div>
       <Header
         title="Contacts"
-        subtitle={state === "ok" ? `${real.length} contact${real.length !== 1 ? "s" : ""} across every contact book` : "Every RingLogix contact book in one place"}
+        subtitle="Everyone your team calls and texts, in one place. Changes here reach the desk phones and mobile app too."
         actions={
           <>
             <ExportMenu data={exportData} disabled={state !== "ok" || filtered.length === 0} />
@@ -206,6 +224,17 @@ export default function ContactsPage() {
           </>
         }
       />
+
+      {share && (
+        <div className="mb-4 flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-brand/30 bg-brand-tint px-4 py-3">
+          <span className="w-9 h-9 rounded-full bg-surface text-brand-strong flex items-center justify-center shrink-0 ring-1 ring-brand/20"><UserRoundPlus className="w-4 h-4" /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-fg">Choose a contact to share</p>
+            <p className="text-[13px] text-fg-muted truncate">Their details go into your message to {share.label}, ready to check before sending.</p>
+          </div>
+          <button onClick={back} className="btn btn-secondary btn-sm shrink-0"><ArrowLeft /> Back to conversation</button>
+        </div>
+      )}
 
       {/* Table */}
       <section className="card overflow-hidden">
@@ -282,10 +311,10 @@ export default function ContactsPage() {
 
         {state === "ok" && filtered.length > 0 && (
           <div className="overflow-x-auto">
-            <div className="min-w-[44rem]">
+            <div className="min-w-[52rem]">
               {/* One line per contact. */}
-              <div className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_6.5rem] gap-4 px-4 py-2.5 border-b border-line bg-surface-2 text-xs font-medium text-fg-subtle">
-                <span>Name</span><span>Company</span><span>Phone</span><span>Email</span><span />
+              <div className="grid grid-cols-[minmax(0,2.3fr)_minmax(0,1.1fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_minmax(0,1fr)_6.5rem] gap-4 px-4 py-2.5 border-b border-line bg-surface-2 text-xs font-medium text-fg-subtle">
+                <span>Name</span><span>Company</span><span>Phone</span><span>Email</span><span>Source</span><span />
               </div>
               <ul className="divide-y divide-line">
                 {filtered.map((c, i) => {
@@ -294,9 +323,9 @@ export default function ContactsPage() {
                   const [primaryLabel, primary] = phones[0] ?? ["", ""];
                   const book = !c.user || c.user === "*" ? "Shared" : `Ext ${c.user}`;
                   return (
-                    <li key={(c.contact_id ?? "") + i} onClick={() => c.contact_id && setOpenId(c.contact_id)} className="cursor-pointer group grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_6.5rem] gap-4 items-center px-4 py-3 hover:bg-surface-2 transition-colors">
+                    <li key={(c.contact_id ?? "") + i} onClick={() => (share ? shareContact(c) : c.contact_id && setOpenId(c.contact_id))} className="cursor-pointer group grid grid-cols-[minmax(0,2.3fr)_minmax(0,1.1fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_minmax(0,1fr)_6.5rem] gap-4 items-center px-4 py-3 hover:bg-surface-2 transition-colors">
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 ${colourFor(name)}`}>{initialsFor(name)}</span>
+                        <PersonAvatar avatar={contactMeta.avatarOf(c)} gender="" name={name} size="md" tip={false} />
                         <span className="text-sm font-medium text-fg truncate">{name}</span>
                         <span className="badge badge-neutral shrink-0">{book}</span>
                       </span>
@@ -315,7 +344,16 @@ export default function ContactsPage() {
                         ) : <span className="text-fg-subtle">{"—"}</span>}
                       </span>
                       <span className="text-sm text-fg-muted truncate">{c.email ? <a href={`mailto:${c.email}`} onClick={(e) => e.stopPropagation()} className="hover:text-fg hover:underline">{c.email}</a> : "—"}</span>
+                      {(() => {
+                        const src = contactMeta.sourceOf(c);
+                        return <span className="min-w-0"><span data-tip={src.detail} className={`badge ${SOURCE_BADGE[src.kind]} max-w-full truncate`}>{src.label}</span></span>;
+                      })()}
                       <span className="flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+                        {share ? (
+                          <button onClick={() => shareContact(c)} className="btn btn-primary btn-sm" data-tip={`Share ${name} with ${share.label}`}>
+                            <Send /> Share
+                          </button>
+                        ) : <>
                         {primary && (
                           <Link
                             href={`/messages?to=${encodeURIComponent(primary.replace(/\D/g, ""))}`}
@@ -340,6 +378,7 @@ export default function ContactsPage() {
                         >
                           <Trash2 />
                         </button>}
+                        </>}
                       </span>
                     </li>
                   );
@@ -359,7 +398,8 @@ export default function ContactsPage() {
       <ContactDrawer
         contact={contacts.find((c) => c.contact_id && c.contact_id === openId) ?? null}
         onClose={() => setOpenId(null)}
-        onSaved={() => load()}
+        onSaved={() => { load(); contactMeta.reload(); }}
+        meta={contactMeta}
         onDelete={async (c) => { await deleteContact(c as Contact); setOpenId(null); }}
         canDelete={isAdmin}
       />

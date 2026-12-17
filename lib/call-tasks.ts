@@ -190,7 +190,7 @@ async function processCall(account: Account, c: CallRecord, people: Map<string, 
     "",
     `From ${c.direction === "in" ? "a call from" : "a call to"} ${caller} on ${whenIn(c.at)} (${minutes(c.talkSec)}), taken by ${taker}.` +
       (assignee ? "" : " Nobody in the portal is set up on that extension, so it's unassigned."),
-    "Written by Claude from the call's transcript; the recording is in the Inbox.",
+    "Written by Claude from the call's transcript; the recording is in Activity.",
   ].join("\n");
   const card = {
     id,

@@ -308,7 +308,7 @@ function DialPad({ a, onSaved }: { a: Detail; onSaved: () => void }) {
         <div className="space-y-3">
           <p className="text-sm font-medium text-fg">Key {selected}</p>
           {submenu(selected) ? (
-            <p className="text-[13px] rounded-lg px-3 py-2 bg-surface-2 text-fg-muted">This key opens a sub-menu built in RingLogix. Change it there, or pick a new action below to replace it.</p>
+            <p className="text-[13px] rounded-lg px-3 py-2 bg-surface-2 text-fg-muted">This key opens a sub-menu built in the phone system. Change it there, or pick a new action below to replace it.</p>
           ) : null}
           <Field label="When pressed">
             <select className="input" value={cur.action} onChange={(e) => { const act = e.target.value as Action; setCur({ action: act, to: act === "off" || act === "hangup" ? "" : options(act).some((o) => o.value === cur.to) ? cur.to : options(act)[0]?.value ?? "" }); }}>

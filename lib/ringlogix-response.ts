@@ -52,16 +52,16 @@ export function ringlogixFailure(err: unknown): NextResponse {
   // than a 500 and a Retry button that cannot work. The distinction below
   // is the one worth making: RingLogix blames the application for one and
   // the user for the other, and they are fixed in different places.
-  if (message.startsWith("RingLogix auth failed")) {
+  if (message.startsWith("Phone system sign-in failed")) {
     const badClient = /invalid_client/i.test(message);
     return NextResponse.json(
       {
         error: "no_api_access",
-        reason: message.replace(/^RingLogix auth failed \d+: /, ""),
+        reason: message.replace(/^Phone system sign-in failed \d+: /, ""),
         object: "token",
         message: badClient
-          ? "RingLogix rejected the API application itself - check RINGLOGIX_API_ID and RINGLOGIX_API_SECRET against the API credentials in the portal."
-          : "RingLogix rejected the API user's login - check RINGLOGIX_USERNAME and RINGLOGIX_PASSWORD.",
+          ? "The phone system rejected the API application itself - check RINGLOGIX_API_ID and RINGLOGIX_API_SECRET against the API credentials in the portal."
+          : "The phone system rejected the API user's login - check RINGLOGIX_USERNAME and RINGLOGIX_PASSWORD.",
       },
       { status: 403 },
     );

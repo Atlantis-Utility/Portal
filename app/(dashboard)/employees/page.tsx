@@ -6,14 +6,14 @@ import { useRouter } from "next/navigation";
 import Header from "@/components/layout/Header";
 import ExportMenu from "@/components/ui/ExportMenu";
 import { subscribeEmployees } from "@/lib/db/employees";
-import { getAvatarColor, getInitials, formatDate } from "@/lib/utils";
-import { Search, Plus, CheckCircle2, Clock, CircleDashed, Send, RefreshCw } from "lucide-react";
+import { formatDate } from "@/lib/utils";
+import { Search, Plus, CheckCircle2, Clock, CircleDashed, Send, RefreshCw, LayoutGrid, List, Users, ArrowUpRight, Mail, MapPin, CalendarDays, ChevronRight } from "lucide-react";
 import type { Employee, EmployeeStatus } from "@/lib/mock-data";
 import AddEmployeeDrawer from "@/components/employees/AddEmployeeDrawer";
-import Select from "@/components/ui/Select";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/lib/toast";
 import { loginState, sendInvite, type SignInStatus } from "@/lib/invites";
+import PersonAvatar from "@/components/ui/PersonAvatar";
 
 const statusConfig: Record<EmployeeStatus, { label: string; bg: string; text: string; dot: string }> = {
   active: {
@@ -88,6 +88,9 @@ export default function EmployeesPage() {
   const [selectedStatus, setSelectedStatus] = useState<"All Statuses" | EmployeeStatus>(
     "All Statuses"
   );
+  // Cards or list, remembered on this computer.
+  const [view, setViewState] = useState<"cards" | "list">(() => (localStorage.getItem("users.view") === "list" ? "list" : "cards"));
+  const setView = (v: "cards" | "list") => { setViewState(v); try { localStorage.setItem("users.view", v); } catch {} };
 
   useEffect(() => {
     const unsub = subscribeEmployees((emps) => {
@@ -118,173 +121,171 @@ export default function EmployeesPage() {
     return matchesSearch && matchesStatus;
   });
 
+  const statusOf = (emp: Employee) =>
+    statusConfig[emp.status] ?? statusConfig[String(emp.status ?? "").toLowerCase() as EmployeeStatus] ?? statusConfig.active;
+  const loginOf = (emp: Employee) => (logins ? loginState(logins[(emp.email ?? "").toLowerCase()]) : null);
+  const signedIn = logins ? employees.filter((e) => loginOf(e) === "active").length : null;
+  const invited = logins ? employees.filter((e) => loginOf(e) === "pending").length : null;
+  const noLogin = logins ? employees.length - (signedIn ?? 0) - (invited ?? 0) : null;
+  const countFor = (s: "All Statuses" | EmployeeStatus) =>
+    s === "All Statuses" ? employees.length : employees.filter((e) => (statusConfig[e.status] ? e.status : "active") === s).length;
+
   return (
     <div>
       <Header
         title="Users"
-        subtitle={`${employees.length} team members`}
+        subtitle="Your team: who they are, what they can open, and whether they've signed in."
         actions={
           <>
             <ExportMenu data={exportData} disabled={filtered.length === 0} />
-            <button
-              onClick={() => setDrawerOpen(true)}
-              className="btn btn-primary"
-            >
+            <button onClick={() => setDrawerOpen(true)} className="btn btn-primary">
               <Plus />
-              Add User
+              Add user
             </button>
           </>
         }
       />
 
-      {/* Table */}
-      <section className="card overflow-hidden">
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
-          <div className="flex flex-wrap items-center gap-2 ml-auto w-full sm:w-auto">
-            <div className="relative flex-1 sm:flex-none sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-fg-subtle" />
-              <input
-                type="text"
-                placeholder="Search by name, email, or role..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="input h-8 pl-8"
-              />
-            </div>
-
-            <div className="w-40">
-              <Select
-                value={selectedStatus}
-                onChange={(v) => setSelectedStatus(v as "All Statuses" | EmployeeStatus)}
-                className="h-8"
-                options={allStatuses.map((s) => ({
-                  value: s,
-                  label: s === "on-leave" ? "On Leave" : s.charAt(0).toUpperCase() + s.slice(1),
-                }))}
-              />
-            </div>
+      {/* ── The team at a glance: one strip, four numbers ── */}
+      <div className="card rounded-[18px] grid grid-cols-2 md:grid-cols-4 divide-x divide-line-soft mb-5 overflow-hidden [&>*:nth-child(3)]:max-md:border-l-0 max-md:[&>*:nth-child(n+3)]:border-t max-md:[&>*:nth-child(n+3)]:border-line-soft">
+        {[
+          { label: "Team members", value: employees.length, dot: "bg-fg" },
+          { label: "Signed in", value: signedIn, dot: "bg-ink-green" },
+          { label: "Invited, waiting", value: invited, dot: "bg-ink-amber" },
+          { label: "No login yet", value: noLogin, dot: "bg-fg-faint" },
+        ].map((k) => (
+          <div key={k.label} className="px-5 py-4">
+            <p className="flex items-center gap-2 text-[12.5px] font-semibold text-fg-muted"><span className={`w-2 h-2 rounded-full ${k.dot}`} />{k.label}</p>
+            {k.value === null
+              ? <span className="mt-2 block w-10 h-7 rounded-md bg-surface-3 animate-pulse" />
+              : <p className="mt-1 font-display text-[28px] font-bold leading-tight text-fg tabular-nums">{k.value}</p>}
           </div>
-        </div>
+        ))}
+      </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-180">
-            <thead>
-              <tr className="border-b border-line bg-surface-2">
-                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                  User
-                </th>
-                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                  Role
-                </th>
-                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                  Access
-                </th>
-                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                  Status
-                </th>
-                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                  Login
-                </th>
-                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                  Location
-                </th>
-                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                  Start Date
-                </th>
-                <th className="text-left text-xs font-medium text-fg-subtle px-4 py-2.5">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="text-center text-sm text-fg-muted py-10">
-                    {employees.length === 0 ? "Loading employees..." : "No employees match your search."}
-                  </td>
+      {/* ── Toolbar ── */}
+      <div className="flex flex-wrap items-center gap-2.5 mb-4">
+        <span className="segmented overflow-x-auto max-w-full">
+          {allStatuses.map((st) => (
+            <button key={st} type="button" className="segmented-item shrink-0 inline-flex items-center gap-1.5" aria-pressed={selectedStatus === st} onClick={() => setSelectedStatus(st)}>
+              {st === "All Statuses" ? "Everyone" : statusConfig[st].label}
+              <span className="tabular-nums text-[11.5px] opacity-60">{countFor(st)}</span>
+            </button>
+          ))}
+        </span>
+        <div className="flex items-center gap-2 ml-auto w-full sm:w-auto">
+          <label className="relative flex-1 sm:w-72 sm:flex-none">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-subtle pointer-events-none" />
+            <input type="text" placeholder="Search name, email or role" value={search} onChange={(e) => setSearch(e.target.value)} className="input pl-9" />
+          </label>
+          <span className="segmented shrink-0" role="group" aria-label="Layout">
+            <button type="button" className="segmented-item" aria-pressed={view === "cards"} onClick={() => setView("cards")} aria-label="Cards" data-tip="Cards"><LayoutGrid className="w-4 h-4" /></button>
+            <button type="button" className="segmented-item" aria-pressed={view === "list"} onClick={() => setView("list")} aria-label="List" data-tip="List"><List className="w-4 h-4" /></button>
+          </span>
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="card rounded-[18px] px-5 py-14 text-center">
+          <span className="w-12 h-12 rounded-full bg-surface-3 flex items-center justify-center mx-auto mb-3"><Users className="w-5 h-5 text-fg-subtle" /></span>
+          <p className="text-sm font-medium text-fg-muted">{employees.length === 0 ? "Loading your team…" : "Nobody matches your search."}</p>
+        </div>
+      ) : view === "cards" ? (
+        /* ── Cards: a profile per person ── */
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+          {filtered.map((emp) => {
+            const status = statusOf(emp);
+            return (
+              <article
+                key={emp.id}
+                onClick={() => router.push(`/employees/${emp.id}`)}
+                className="group card rounded-[18px] p-5 cursor-pointer flex flex-col hover:border-line-strong hover:shadow-sm hover:-translate-y-px transition-[border-color,box-shadow,transform]"
+              >
+                <div className="flex items-start gap-3.5">
+                  <span className="relative shrink-0">
+                    <PersonAvatar name={emp.name} email={emp.email} avatar={emp.avatar ?? null} gender={emp.gender ?? null} size="lg" tip={false} />
+                    <span className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full ring-[3px] ring-surface ${status.dot}`} title={status.label} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-bold text-fg truncate">{emp.name}</p>
+                    <p className="text-[13px] text-fg-muted truncate">{emp.role || "No title yet"}</p>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      <span className="badge badge-neutral">{emp.accessRole ?? "Contributor"}</span>
+                      <span className={`badge gap-1.5 ${status.bg} ${status.text}`}><span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />{status.label}</span>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4 text-fg-faint group-hover:text-brand transition-colors shrink-0" />
+                </div>
+
+                <dl className="mt-4 pt-4 border-t border-line-soft grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
+                  <dt className="text-fg-subtle flex items-center gap-1.5"><Mail className="w-3.5 h-3.5" />Email</dt>
+                  <dd className="text-fg truncate text-right" title={emp.email}>{emp.email || "—"}</dd>
+                  <dt className="text-fg-subtle flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" />Location</dt>
+                  <dd className="text-fg truncate text-right">{emp.location || "—"}</dd>
+                  <dt className="text-fg-subtle flex items-center gap-1.5"><CalendarDays className="w-3.5 h-3.5" />Started</dt>
+                  <dd className="text-fg text-right tabular-nums">{emp.startDate ? formatDate(emp.startDate) : "—"}</dd>
+                </dl>
+
+                <div className="mt-4 pt-3.5 border-t border-line-soft" onClick={(e) => e.stopPropagation()}>
+                  <LoginCell
+                    state={loginOf(emp)}
+                    info={logins?.[(emp.email ?? "").toLowerCase()]}
+                    canInvite={canInvite}
+                    busy={inviting === emp.id}
+                    onInvite={() => invite(emp)}
+                  />
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        /* ── List: the compact table ── */
+        <section className="card rounded-[18px] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-180">
+              <thead>
+                <tr className="border-b border-line-soft">
+                  {["Person", "Access", "Status", "Login", "Location", "Started"].map((h) => (
+                    <th key={h} className="text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-fg-subtle px-5 py-3">{h}</th>
+                  ))}
+                  <th className="w-10" />
                 </tr>
-              ) : (
-                filtered.map((emp) => {
-                  const colors = getAvatarColor(emp.name);
-                  // A status this page doesn't know (e.g. "Active" written by another
-                  // tool) must not take the whole page down.
-                  const status = statusConfig[emp.status] ?? statusConfig[String(emp.status ?? "").toLowerCase() as EmployeeStatus] ?? statusConfig.active;
+              </thead>
+              <tbody className="divide-y divide-line-soft">
+                {filtered.map((emp) => {
+                  const status = statusOf(emp);
                   return (
-                    <tr
-                      key={emp.id}
-                      className="hover:bg-surface-2 cursor-pointer transition-colors"
-                      onClick={() => router.push(`/employees/${emp.id}`)}
-                    >
-                      <td className="px-4 py-3">
+                    <tr key={emp.id} className="group hover:bg-surface-2 cursor-pointer transition-colors" onClick={() => router.push(`/employees/${emp.id}`)}>
+                      <td className="px-5 py-3">
                         <div className="flex items-center gap-3">
-                          <div
-                            className={`w-8 h-8 rounded-full ${colors.bg} ${colors.text} flex items-center justify-center shrink-0`}
-                          >
-                            <span className="text-xs font-semibold">
-                              {getInitials(emp.name)}
-                            </span>
-                          </div>
-                          <div className="min-w-0 max-w-[15rem]">
-                            <p className="text-sm font-medium text-fg truncate">{emp.name}</p>
-                            <p className="text-xs text-fg-subtle truncate" title={emp.email}>{emp.email}</p>
+                          <PersonAvatar name={emp.name} email={emp.email} avatar={emp.avatar ?? null} gender={emp.gender ?? null} size="md" tip={false} />
+                          <div className="min-w-0 max-w-[16rem]">
+                            <p className="text-sm font-semibold text-fg truncate">{emp.name}</p>
+                            <p className="text-xs text-fg-subtle truncate">{emp.role || emp.email}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
-                        <span className="block text-sm text-fg-muted truncate max-w-[12rem]" title={emp.role}>{emp.role || "—"}</span>
+                      <td className="px-5 py-3"><span className="badge badge-neutral">{emp.accessRole ?? "Contributor"}</span></td>
+                      <td className="px-5 py-3"><span className={`badge gap-1.5 ${status.bg} ${status.text}`}><span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />{status.label}</span></td>
+                      <td className="px-5 py-3" onClick={(e) => e.stopPropagation()}>
+                        <LoginCell state={loginOf(emp)} info={logins?.[(emp.email ?? "").toLowerCase()]} canInvite={canInvite} busy={inviting === emp.id} onInvite={() => invite(emp)} />
                       </td>
-                      <td className="px-4 py-3">
-                        <span className="badge badge-neutral">
-                          {emp.accessRole ?? "Contributor"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`badge gap-1.5 ${status.bg} ${status.text}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
-                          {status.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                        <LoginCell
-                          state={logins ? loginState(logins[(emp.email ?? "").toLowerCase()]) : null}
-                          info={logins?.[(emp.email ?? "").toLowerCase()]}
-                          canInvite={canInvite}
-                          busy={inviting === emp.id}
-                          onInvite={() => invite(emp)}
-                        />
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="block text-sm text-fg-muted truncate max-w-[9rem]" title={emp.location}>{emp.location || "—"}</span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="text-sm text-fg-muted whitespace-nowrap tabular-nums">{formatDate(emp.startDate)}</span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            router.push(`/employees/${emp.id}`);
-                          }}
-                          className="btn btn-sm btn-secondary"
-                        >
-                          View
-                        </button>
-                      </td>
+                      <td className="px-5 py-3"><span className="block text-sm text-fg-muted truncate max-w-[10rem]">{emp.location || "—"}</span></td>
+                      <td className="px-5 py-3"><span className="text-sm text-fg-muted whitespace-nowrap tabular-nums">{formatDate(emp.startDate)}</span></td>
+                      <td className="px-3 py-3"><ChevronRight className="w-4 h-4 text-fg-faint group-hover:text-fg-muted" /></td>
                     </tr>
                   );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
-        <div className="px-4 py-2.5 border-t border-line text-xs text-fg-subtle">
-          Showing {filtered.length} of {employees.length} employees
-        </div>
-      </section>
+      {filtered.length > 0 && (
+        <p className="mt-3 px-1 text-xs text-fg-subtle">Showing {filtered.length} of {employees.length} {employees.length === 1 ? "person" : "people"}</p>
+      )}
 
       <AddEmployeeDrawer
         open={drawerOpen}

@@ -1,5 +1,6 @@
 import { tenantDomain } from "@/lib/tenancy";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { recordPortalContact } from "@/lib/contact-meta";
 import { getContacts, createContact, updateContact, deleteContact, isConfigured, invalidateRinglogixCache } from "@/lib/ringlogix";
 import { ringlogixFailure } from "@/lib/ringlogix-response";
 import { readAllBooks } from "@/lib/contact-books";
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (!isConfigured()) return NextResponse.json({ error: "not_configured" }, { status: 503 });
   try {
-    await requireEmployee();
+    const actor = await requireEmployee();
     const body = await req.json();
     const domain = await tenantDomain();
     const user = String(body.user ?? "").trim();
@@ -85,6 +86,11 @@ export async function POST(req: NextRequest) {
       company: body.company, work_phone: body.work_phone,
       cell_phone: body.cell_phone, home_phone: body.home_phone, email: body.email,
     });
+    // Remember it was added here, for the Source column on Contacts.
+    after(() => recordPortalContact({
+      accountId: actor.accountId, domain, book: user,
+      first: String(body.first_name ?? ""), last: String(body.last_name ?? ""), by: actor.name || actor.email,
+    }));
     return NextResponse.json(data);
   } catch (err) {
     return refuse(err);

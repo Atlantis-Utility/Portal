@@ -81,7 +81,7 @@ export async function pbxWrite<T>(ctx: SystemCtx, w: {
         after = await w.read();
       }
       if (w.check && !w.check(after, before)) {
-        throw new RingLogixError(w.resource, w.action, res.status, "RingLogix accepted the change but didn't apply it");
+        throw new RingLogixError(w.resource, w.action, res.status, "The phone system accepted the change but didn't apply it");
       }
       await logChange(ctx, { resource: w.resource, key: w.key, action: ctx.logAs?.action ?? w.action, summary: ctx.logAs?.summary ?? w.summary, before, after });
       return after;

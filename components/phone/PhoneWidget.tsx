@@ -256,7 +256,7 @@ function ContactsTab({ entries, onCall }: { entries: DirectoryEntry[] | null; on
       </div>
       <div className="flex-1 overflow-y-auto">
         {!entries ? <Loading label="Loading contacts…" />
-          : sections.length === 0 ? <Empty icon={Users} title={query ? "No one matches" : "No contacts yet"} text={query ? "Try another name or number." : "Contacts saved in RingLogix show here."} />
+          : sections.length === 0 ? <Empty icon={Users} title={query ? "No one matches" : "No contacts yet"} text={query ? "Try another name or number." : "Contacts saved in the phone system show here."} />
           : (
             <ul className="pb-2">
               {sections.map((s) => (

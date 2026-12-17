@@ -26,7 +26,7 @@ const ALLOWED_HOST = /(^|\.)ringlogix\.com$/i;
 export async function GET(req: NextRequest) {
   try {
     await requireConversation((req.nextUrl.searchParams.get("session") ?? "").trim());
-    if (!isConfigured()) return NextResponse.json({ error: "RingLogix isn't configured" }, { status: 503 });
+    if (!isConfigured()) return NextResponse.json({ error: "The phone system isn't connected" }, { status: 503 });
 
     const { searchParams } = req.nextUrl;
     const domain = await tenantDomain();
@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
     });
     if (!upstream.ok) {
       return NextResponse.json(
-        { error: `RingLogix wouldn't hand over the attachment (${upstream.status})` },
+        { error: `The phone system wouldn't hand over the attachment (${upstream.status})` },
         { status: 502 },
       );
     }

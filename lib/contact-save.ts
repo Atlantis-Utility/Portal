@@ -47,7 +47,7 @@ export async function saveContact(
       title: `Replace ${e.name ?? "this contact"}?`,
       description:
         `There's already a ${e.name ?? "contact with this name"} in ${e.book ?? "this contact book"}` +
-        `${details ? ` (${details})` : ""}. RingLogix keeps one contact per name, so saving replaces their ` +
+        `${details ? ` (${details})` : ""}. The phone system keeps one contact per name, so saving replaces their ` +
         `details with these. To keep both, use a different name.`,
       confirmLabel: "Replace",
     });

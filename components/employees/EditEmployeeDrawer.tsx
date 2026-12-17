@@ -6,6 +6,8 @@ import Drawer from "@/components/ui/Drawer";
 import FormField, { inputClass } from "@/components/ui/FormField";
 import Select from "@/components/ui/Select";
 import { updateEmployee, updateEmployeeAccess } from "@/lib/db/employees";
+import AvatarEditor from "@/components/ui/AvatarEditor";
+import type { Gender } from "@/lib/avatars";
 import { logActivity } from "@/lib/activity-log";
 import { pagesFor } from "@/lib/nav-pages";
 import { defaultPageOptions, optionsForPage, PAGE_OPTIONS } from "@/lib/page-options";
@@ -41,6 +43,8 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
     status:     employee.status,
     location:   employee.location,
     startDate:  employee.startDate,
+    gender:     (employee.gender ?? "unspecified") as Gender,
+    avatar:     employee.avatar ?? "",
   });
   const [access, setAccess] = useState<string[]>([]);
   const [dashboard, setDashboard] = useState<string[]>([]);
@@ -88,6 +92,8 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
       status:     employee.status,
       location:   employee.location,
       startDate:  employee.startDate,
+      gender:     (employee.gender ?? "unspecified") as Gender,
+      avatar:     employee.avatar ?? "",
     });
     setErrors({});
     setAccess(employee.access ?? []);
@@ -164,6 +170,8 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
       status:     form.status as EmployeeStatus,
       location:   form.location.trim(),
       startDate:  form.startDate,
+      gender:     form.gender,
+      avatar:     form.avatar || undefined,
     };
     try {
       await updateEmployee(employee.id, patch);
@@ -241,9 +249,23 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
 
         <p className="text-xs font-medium text-fg-subtle mb-3">Basic Information</p>
 
-        <FormField label="Full Name" required error={errors.name}>
-          <input className={inputClass} value={form.name} onChange={(e) => set("name", e.target.value)} />
-        </FormField>
+        <div className="flex items-center gap-4">
+          <AvatarEditor
+            name={form.name}
+            email={form.email}
+            value={form.avatar}
+            onChange={(id) => set("avatar", id)}
+            gender={form.gender}
+            onGenderChange={(g) => set("gender", g)}
+            footnote="Saved with the profile"
+          />
+          <div className="flex-1 min-w-0">
+            <FormField label="Full Name" required error={errors.name}>
+              <input className={inputClass} value={form.name} onChange={(e) => set("name", e.target.value)} />
+            </FormField>
+          </div>
+        </div>
+
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormField label="Email" required error={errors.email}>

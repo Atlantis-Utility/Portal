@@ -57,14 +57,14 @@ function NavLink({
       href={href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`group relative flex items-center rounded-lg transition-colors ${
-        collapsed ? "w-9 h-9 mx-auto justify-center" : "gap-2.5 h-8 px-2.5 w-full"
-      } ${active ? "bg-fill text-fg font-medium" : "text-fg-muted hover:bg-fill/70 hover:text-fg"}`}
+      className={`group relative flex items-center rounded-[10px] transition-colors ${
+        collapsed ? "w-9 h-9 mx-auto justify-center" : "gap-2.5 h-9 px-2.5 w-full"
+      } ${active ? "bg-brand-tint text-brand-strong font-bold" : "text-fg/75 hover:bg-fill hover:text-fg"}`}
     >
-      <Icon className={`w-4 h-4 shrink-0 ${active ? "text-brand" : "text-fg-subtle group-hover:text-fg-muted"}`} strokeWidth={active ? 2.2 : 1.9} />
-      {!collapsed && <span className="text-[13.5px] whitespace-nowrap flex-1 truncate">{label}</span>}
+      <Icon className={`w-[17px] h-[17px] shrink-0 ${active ? "text-brand-strong" : "text-fg-muted group-hover:text-fg"}`} strokeWidth={active ? 2.1 : 1.8} />
+      {!collapsed && <span className="font-display text-[14px] font-semibold tracking-[-0.005em] whitespace-nowrap flex-1 truncate">{label}</span>}
       {!collapsed && badge > 0 && (
-        <span className="min-w-5 h-5 px-1.5 rounded-full bg-brand text-white text-[10.5px] font-semibold flex items-center justify-center tabular-nums">
+        <span className="min-w-5 h-5 px-1.5 rounded-full bg-brand text-white text-[10.5px] font-bold flex items-center justify-center tabular-nums">
           {badge > 99 ? "99+" : badge}
         </span>
       )}
@@ -103,14 +103,14 @@ export default function Sidebar({
     >
       <aside className="h-full w-full bg-surface border-r border-line flex flex-col overflow-hidden">
         {/* Whose portal this is */}
-        <div className={`relative h-14 flex items-center shrink-0 border-b border-line ${collapsed ? "justify-center" : "px-4"}`}>
+        <div className={`relative h-16 flex items-center shrink-0 border-b border-line ${collapsed ? "justify-center" : "px-5"}`}>
           <Link href="/" onClick={onMobileClose} className="flex items-center min-w-0" data-tip={collapsed ? accountName : undefined}>
             {collapsed ? (
-              <span className="text-[13px] font-semibold text-fg tracking-tight">{initialsOf(accountName)}</span>
+              <span className="font-display text-[15px] font-bold text-fg">{initialsOf(accountName)}</span>
             ) : (
               <span className="min-w-0">
-                <span className="block text-[14px] font-semibold text-fg truncate leading-tight tracking-[-0.01em]">{accountName}</span>
-                <span className="block text-[11.5px] text-fg-subtle truncate leading-tight mt-0.5">Portal</span>
+                <span className="block font-display text-[17px] font-bold text-fg truncate leading-tight">{accountName}</span>
+                <span className="block text-[12px] text-fg-subtle truncate leading-tight mt-0.5">Portal</span>
               </span>
             )}
           </Link>
@@ -126,17 +126,17 @@ export default function Sidebar({
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-3 space-y-4">
+        <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-5">
           {visibleSections.map((section, i) => (
             <div key={section.label || i}>
               {!collapsed ? (
                 section.label !== "Overview" && (
-                  <p className="text-[11px] font-medium text-fg-subtle px-2.5 mb-1">{section.label}</p>
+                  <p className="text-[11.5px] font-bold text-fg-subtle px-2.5 mb-1.5">{section.label}</p>
                 )
               ) : (
                 i > 0 && <div className="h-px bg-line mx-2 mb-3" />
               )}
-              <ul className="space-y-px">
+              <ul className="space-y-0.5">
                 {section.items.map((item) => (
                   <li key={item.href}>
                     <NavLink
@@ -155,18 +155,18 @@ export default function Sidebar({
         </nav>
 
         {/* Footer: settings and the theme */}
-        <div className="border-t border-line px-2.5 py-2.5 space-y-px shrink-0">
+        <div className="border-t border-line px-3 py-3 space-y-0.5 shrink-0">
           <NavLink href="/settings" label="Settings" active={isActive("/settings")} collapsed={collapsed} onClick={onMobileClose} />
           <button
             onClick={toggleTheme}
-            className={`group relative flex items-center rounded-lg transition-colors text-fg-muted hover:bg-fill/70 hover:text-fg ${
-              collapsed ? "w-9 h-9 mx-auto justify-center" : "gap-2.5 h-8 px-2.5 w-full"
+            className={`group relative flex items-center rounded-[10px] transition-colors text-fg/75 hover:bg-fill hover:text-fg ${
+              collapsed ? "w-9 h-9 mx-auto justify-center" : "gap-2.5 h-9 px-2.5 w-full"
             }`}
           >
             {isDark
-              ? <Sun className="w-4 h-4 shrink-0 text-fg-subtle group-hover:text-fg-muted" strokeWidth={1.9} />
-              : <Moon className="w-4 h-4 shrink-0 text-fg-subtle group-hover:text-fg-muted" strokeWidth={1.9} />}
-            {!collapsed && <span className="text-[13.5px]">{isDark ? "Light mode" : "Dark mode"}</span>}
+              ? <Sun className="w-[17px] h-[17px] shrink-0 text-fg-muted group-hover:text-fg" strokeWidth={1.8} />
+              : <Moon className="w-[17px] h-[17px] shrink-0 text-fg-muted group-hover:text-fg" strokeWidth={1.8} />}
+            {!collapsed && <span className="text-[14px]">{isDark ? "Light mode" : "Dark mode"}</span>}
             {collapsed && <RailTip>{isDark ? "Light mode" : "Dark mode"}</RailTip>}
           </button>
         </div>

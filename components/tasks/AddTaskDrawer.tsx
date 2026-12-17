@@ -8,7 +8,8 @@ import { TagPicker } from "@/components/ui/TagPicker";
 import DateTimePicker from "@/components/ui/DateTimePicker";
 import Select from "@/components/ui/Select";
 import { useEmployees } from "@/lib/db/employees";
-import { getAvatarColor, getInitials } from "@/lib/utils";
+
+import PersonAvatar from "@/components/ui/PersonAvatar";
 
 export type KanbanColumn = "backlog" | "in-progress" | "review" | "done";
 export type KanbanPriority = "high" | "medium" | "low";
@@ -268,7 +269,6 @@ export default function AddTaskDrawer({ open, onClose, onAdd, defaultColumn, ini
         <div className="grid grid-cols-2 gap-2">
           {employees.map((emp) => {
             const selected = form.assignees.includes(emp.name);
-            const colors = getAvatarColor(emp.name);
             return (
               <button
                 key={emp.id}
@@ -278,13 +278,7 @@ export default function AddTaskDrawer({ open, onClose, onAdd, defaultColumn, ini
                   selected ? "border-brand bg-brand-tint" : "border-line hover:border-line-strong hover:bg-surface-2"
                 }`}
               >
-                <div
-                  className={`w-7 h-7 rounded-full ${selected ? "bg-brand" : colors.bg} ${
-                    selected ? "text-white" : colors.text
-                  } flex items-center justify-center shrink-0`}
-                >
-                  <span className="text-[11px] font-semibold">{getInitials(emp.name)}</span>
-                </div>
+                <PersonAvatar name={emp.name} email={emp.email} avatar={emp.avatar ?? null} gender={emp.gender ?? null} size="sm" tip={false} className={`w-7! h-7! ${selected ? "ring-2 ring-brand ring-offset-1 ring-offset-surface" : ""}`} />
                 <div className="min-w-0">
                   <p className={`text-xs font-medium truncate ${selected ? "text-brand" : "text-fg"}`}>
                     {emp.name}

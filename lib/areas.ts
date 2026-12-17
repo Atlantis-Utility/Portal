@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, MessageSquare, Workflow, BookUser, Users, CalendarDays, KanbanSquare,
-  StickyNote, Plug, ScrollText, Settings2, UserCircle, Circle, Inbox, Building2, Phone, Printer,
+  StickyNote, Plug, ScrollText, Settings2, UserCircle, Circle, History, Building2, Phone, Printer, Receipt,
 } from "lucide-react";
 
 /**
@@ -71,7 +71,7 @@ export interface Area {
 export const AREAS: Area[] = [
   { href: "/",             accent: "indigo", icon: LayoutDashboard },
   { href: "/messages",     accent: "blue",   icon: MessageSquare },
-  { href: "/inbox",        accent: "green",  icon: Inbox },
+  { href: "/inbox",        accent: "green",  icon: History },
   { href: "/workflows",    accent: "violet", icon: Workflow },
   { href: "/fax",          accent: "teal",   icon: Printer },
   { href: "/contacts",     accent: "cyan",   icon: BookUser },
@@ -81,6 +81,7 @@ export const AREAS: Area[] = [
   { href: "/notes",        accent: "pink",   icon: StickyNote },
   { href: "/accounts",     accent: "indigo", icon: Building2 },
   { href: "/phone-system", accent: "green",  icon: Phone },
+  { href: "/billing",      accent: "violet", icon: Receipt },
   { href: "/integrations", accent: "teal",   icon: Plug },
   { href: "/logs",         accent: "slate",  icon: ScrollText },
   { href: "/settings",     accent: "slate",  icon: Settings2 },

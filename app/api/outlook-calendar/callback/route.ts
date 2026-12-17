@@ -1,16 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { MS_USER_SCOPES } from "@/lib/microsoft/scopes";
 import { requestOrigin } from "@/lib/app-origin";
+import { claimsOf } from "@/lib/microsoft/graph";
+import { currentLogin, linkMicrosoft } from "@/lib/microsoft/link";
 
 export async function GET(req: NextRequest) {
   // Same origin the connect route sent Microsoft, so the two redirect_uri
   // values match and the cookie lands on the site the person is using.
   const origin = requestOrigin(req);
   const code = req.nextUrl.searchParams.get("code");
+  // An administrator approving Teams for the whole company comes back here
+  // too (the one redirect address registered with Microsoft), with no code.
+  if (req.nextUrl.searchParams.get("state") === "admin-consent") {
+    const approved = req.nextUrl.searchParams.get("admin_consent")?.toLowerCase() === "true";
+    return NextResponse.redirect(`${origin}/integrations?teams=${approved ? "approved" : "not-approved"}`);
+  }
+  // Messages sends people here to connect Teams; everyone else came from the calendar.
+  const state = req.nextUrl.searchParams.get("state");
+  const back = state === "messages" ? "messages?teams" : state === "integrations" ? "integrations?teams" : state === "settings" ? "settings?outlook" : "calendar?outlook";
 
   if (!code) {
     return NextResponse.redirect(
-      `${origin}/calendar?outlook=error`
+      `${origin}/${back}=error`
     );
   }
 
@@ -39,8 +50,12 @@ export async function GET(req: NextRequest) {
       throw new Error("token_exchange_failed");
     }
 
+    // Whoever is signed in here just proved this Microsoft account is theirs.
+    const login = await currentLogin().catch(() => null);
+    if (login && tokens.access_token) await linkMicrosoft(login.uid, claimsOf(tokens.access_token).oid).catch(() => {});
+
     const res = NextResponse.redirect(
-      `${origin}/calendar?outlook=connected`
+      `${origin}/${back}=connected`
     );
 
     res.cookies.set("outlook_refresh", tokens.refresh_token, {
@@ -66,7 +81,7 @@ export async function GET(req: NextRequest) {
       console.error("[outlook-calendar:callback] unexpected failure", err);
     }
     return NextResponse.redirect(
-      `${origin}/calendar?outlook=error`
+      `${origin}/${back}=error`
     );
   }
 }

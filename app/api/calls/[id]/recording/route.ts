@@ -22,7 +22,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!/^[0-9a-f]{20,64}$/i.test(id)) return NextResponse.json({ error: "Which call?" }, { status: 400 });
     const domain = actor.domain;
     const detail = await callDetail(domain, id, actor.accountId);
-    if (!detail) return NextResponse.json({ error: "That call isn't in RingLogix's records." }, { status: 404 });
+    if (!detail) return NextResponse.json({ error: "That call isn't in the phone system's records." }, { status: 404 });
     await requireCallAccess(detail.extensions);
 
     const address = await recordingUrl(domain, id);
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       cache: "no-store",
     });
     if (!upstream.ok && upstream.status !== 206) {
-      return NextResponse.json({ error: `RingLogix wouldn't hand over the recording (${upstream.status})` }, { status: 502 });
+      return NextResponse.json({ error: `The phone system wouldn't hand over the recording (${upstream.status})` }, { status: 502 });
     }
     const headers = new Headers({
       "Content-Type": upstream.headers.get("content-type") || "audio/wav",

@@ -279,7 +279,7 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
       inUse ? `• ${macPretty(digits)} comes off extension ${inUse.extension}${names.get(inUse.extension) ? ` · ${names.get(inUse.extension)}` : ""}. That extension stays as it is, just without this phone.` : null,
       `• ${macPretty(digits)} (Yealink ${chosenModel}) is set up exactly like ${who}'s phone: ${setup}, and all its other settings.`,
       retireOld
-        ? `• The old phone ${macPretty(oldPhone.mac)} is retired: RingLogix stops configuring it.`
+        ? `• The old phone ${macPretty(oldPhone.mac)} is retired: the phone system stops configuring it.`
         : `• The old phone ${macPretty(oldPhone.mac)} keeps working until you retire it.`,
       inUse ? "• Then restart the phone so it picks up its new setup." : "• Then factory-reset the new phone and plug it in.",
       "",
@@ -331,14 +331,14 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
   async function remove(p: DeskPhone, retire = false) {
     const yes = await confirm(retire ? {
       title: `Retire the old phone ${macPretty(p.mac)}?`,
-      description: `RingLogix stops configuring it. Its ${p.lines.length === 1 ? "line" : "lines"} (${p.lines.join(", ")}) stay, since the new phone ${macPretty(p.replacedBy)} uses them. Do this once the new phone is online.`,
+      description: `The phone system stops configuring it. Its ${p.lines.length === 1 ? "line" : "lines"} (${p.lines.join(", ")}) stay, since the new phone ${macPretty(p.replacedBy)} uses them. Do this once the new phone is online.`,
       confirmLabel: "Retire",
       variant: "warning",
     } : {
       title: `Remove ${macPretty(p.mac)}?`,
       description: p.replaces
-        ? `RingLogix stops configuring this phone. Its lines are the old phone's too, so they stay.`
-        : `RingLogix stops configuring this phone, and its line on extension ${p.extension} (device ${p.device}) is deleted. The extension itself, and everything else on it, stays.`,
+        ? `The phone system stops configuring this phone. Its lines are the old phone's too, so they stay.`
+        : `The phone system stops configuring this phone, and its line on extension ${p.extension} (device ${p.device}) is deleted. The extension itself, and everything else on it, stays.`,
       confirmLabel: "Remove",
       variant: "danger",
     });
@@ -488,11 +488,11 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
                     {oldPhone.keys.length > 0 && `Buttons for ${oldPhone.keys.join(", ")}`}
                   </p>
                 )}
-                <p>Its settings and button layout, as they are in RingLogix. The extension itself doesn&apos;t change, and the old phone keeps working until you retire it.</p>
+                <p>Its settings and button layout, as they are in the phone system. The extension itself doesn&apos;t change, and the old phone keeps working until you retire it.</p>
               </div>
             )}
             {oldPhone && (
-              <Row title="Retire the old phone straight away" hint="RingLogix stops configuring it as soon as the new one is set up. Leave off to retire it later, once the new phone is online.">
+              <Row title="Retire the old phone straight away" hint="The phone system stops configuring it as soon as the new one is set up. Leave off to retire it later, once the new phone is online.">
                 <Switch on={retireOld} onChange={setRetireOld} label="Retire the old phone" />
               </Row>
             )}
@@ -614,7 +614,7 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
 
       <div className="px-5 py-3.5 border-t border-line bg-surface-2/60 flex items-center gap-3">
         <p className="text-[13px] text-fg-muted flex-1 min-w-0">
-          {missing.length ? `Still needed: ${missing.join(", ")}.` : "Everything is done in RingLogix at once, or nothing is."}
+          {missing.length ? `Still needed: ${missing.join(", ")}.` : "Everything is done in the phone system at once, or nothing is."}
         </p>
         <button type="submit" disabled={saving || missing.length > 0 || !current} className="btn btn-primary shrink-0">
           {saving ? <RefreshCw className="animate-spin" /> : <CheckCircle2 />} {mode === "new" ? "Create extension" : mode === "replace" ? "Replace phone" : "Set up phone"}
@@ -654,7 +654,7 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
                   <span className="font-mono text-[12.5px]">{macPretty(p.mac)}</span>
                   {p.serial && <><span className="text-fg-subtle">·</span><span>S/N {p.serial}</span></>}
                   <span className="text-fg-subtle">·</span>
-                  <span className="text-fg-subtle">{p.byPortal ? "Set up in the portal" : "Set up in RingLogix"}</span>
+                  <span className="text-fg-subtle">{p.byPortal ? "Set up in the portal" : "Set up in the phone system"}</span>
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                   <span className="badge badge-neutral" data-tip={p.lines.length > 1 ? `Lines ${p.lines.join(", ")}` : undefined}>
@@ -736,7 +736,7 @@ export default function PhonesManager({ accountId: fixedAccount, embedded = fals
       ) : (
         <Header
           title="Phone setup"
-          subtitle="Set up a new person and the Yealink you'll ship them, or replace a phone, in one go. RingLogix holds the configuration, and the phone sets itself up the first time it's plugged in."
+          subtitle="Set up a new person and the Yealink you'll ship them, or replace a phone, in one go. The phone system holds the configuration, and the phone sets itself up the first time it's plugged in."
           actions={
             <>
             <div className="flex items-center gap-2">

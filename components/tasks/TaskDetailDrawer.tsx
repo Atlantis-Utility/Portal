@@ -8,13 +8,14 @@ import DateTimePicker from "@/components/ui/DateTimePicker";
 import TimePicker from "@/components/ui/TimePicker";
 import Select from "@/components/ui/Select";
 import { useEmployees } from "@/lib/db/employees";
-import { getAvatarColor, getInitials, getErrorMessage } from "@/lib/utils";
+import { getErrorMessage } from "@/lib/utils";
 import Link from "next/link";
 import {
   Clock, Trash2, Pencil, ExternalLink, Video,
   FolderKanban, AlertCircle, CheckCircle2, Check, Building2,
 } from "lucide-react";
 import type { KanbanCard, KanbanColumn, KanbanPriority } from "./AddTaskDrawer";
+import PersonAvatar from "@/components/ui/PersonAvatar";
 
 const PLATFORM_CONFIG: Record<string, { label: string; color: string; letter: string }> = {
   zoom:        { label: "Zoom",        color: "#2D8CFF", letter: "Z"  },
@@ -374,7 +375,6 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
           <div className="grid grid-cols-2 gap-2">
             {employees.map((emp) => {
               const selected = form.assignees.includes(emp.name);
-              const colors   = getAvatarColor(emp.name);
               return (
                 <button
                   key={emp.id}
@@ -386,13 +386,7 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
                       : "border-line hover:border-line-strong hover:bg-surface-2"
                   }`}
                 >
-                  <div
-                    className={`w-7 h-7 rounded-full ${
-                      selected ? "bg-brand" : colors.bg
-                    } ${selected ? "text-white" : colors.text} flex items-center justify-center shrink-0`}
-                  >
-                    <span className="text-[11px] font-semibold">{getInitials(emp.name)}</span>
-                  </div>
+                  <PersonAvatar name={emp.name} email={emp.email} avatar={emp.avatar ?? null} gender={emp.gender ?? null} size="sm" tip={false} className={`w-7! h-7! ${selected ? "ring-2 ring-brand ring-offset-1 ring-offset-surface" : ""}`} />
                   <div className="min-w-0">
                     <p className={`text-xs font-medium truncate ${selected ? "text-brand" : "text-fg"}`}>
                       {emp.name}
@@ -603,12 +597,9 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
           ) : (
             <div className="space-y-2">
               {card.assignees.map((name) => {
-                const colors = getAvatarColor(name);
                 return (
                   <div key={name} className="flex items-center gap-2.5">
-                    <div className={`w-7 h-7 rounded-full ${colors.bg} ${colors.text} flex items-center justify-center shrink-0`}>
-                      <span className="text-[11px] font-semibold">{getInitials(name)}</span>
-                    </div>
+                    <PersonAvatar name={name} size="sm" tip={false} className="w-7! h-7!" />
                     <span className="text-sm text-fg font-medium">{name}</span>
                   </div>
                 );

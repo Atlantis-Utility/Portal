@@ -23,6 +23,10 @@ export interface TranscriptLine {
   speaker: string;
   /** Our side of the call, for colouring. */
   internal: boolean;
+  /** Our side only: the extension that spoke, so the portal can show the person's own face. */
+  ext?: string;
+  /** Our side only: the portal person on that extension (phone_extensions), if anyone. */
+  email?: string;
   text: string;
   /** Seconds from the start of the recording. */
   at: number;
@@ -132,6 +136,9 @@ async function cachedSummary(accountId: string, id: string): Promise<CallSummary
   return { summary: String(data.summary), nextSteps: (data.next_steps as string[]) ?? [], source: data.source as CallSummary["source"] };
 }
 
+/** Anything the phone system sends where text is expected, as trimmed text. */
+const textOf = (v: unknown): string => (v === null || v === undefined || typeof v === "object" ? "" : String(v).trim());
+
 export const summariesEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY?.trim());
 
 /** A call on `domain`; the cached summary is the account's own. */
@@ -147,22 +154,24 @@ export async function callDetail(domain: string, id: string, accountId: string):
   const names = new Map((subs ?? []).map((s) => [String(s.user), `${s.first_name ?? ""} ${s.last_name ?? ""}`.trim()]));
 
   const lines: TranscriptLine[] = (tx?.["call-intelligence-segments"] ?? [])
-    .filter((s) => (s.comment ?? "").trim())
+    // A segment's text sometimes arrives as a number ("2") rather than a
+    // string; read everything as text. Seen 2026-12-17.
+    .filter((s) => textOf(s.comment))
     .map((s) => {
       // "sip:100pt@277215" is one of ours (the device names its extension);
       // anything at another host is the far side.
-      const m = /^sips?:([^@]+)@(.+)$/.exec(s.speaker ?? "");
+      const m = /^sips?:([^@]+)@(.+)$/.exec(textOf(s.speaker));
       const user = m?.[1] ?? "";
       const internal = m?.[2] === domain;
       const ext = internal ? user.replace(/\D+$/, "").replace(/[a-z]+$/i, "") : "";
       const speaker = internal
         ? names.get(ext) || `Extension ${ext || user}`
         : user.replace(/\D/g, "").length >= 7 ? user.replace(/\D/g, "") : "Caller";
-      return { speaker, internal, text: (s.comment ?? "").replace(/\\(["'\\])/g, "$1").trim(), at: seconds(s["start-time"]) };
+      return { speaker, internal, ...(ext ? { ext } : {}), text: textOf(s.comment).replace(/\\(["'\\])/g, "$1").trim(), at: seconds(s["start-time"]) };
     });
 
   const pos = tx?.["call-intelligence-percent-positive"];
-  const ringlogixSummary = (tx?.["call-intelligence-summary"] ?? "").trim();
+  const ringlogixSummary = textOf(tx?.["call-intelligence-summary"]);
   return {
     id,
     extensions: [cdr["call-orig-user"], cdr["call-term-user"]].filter((e) => e !== null && e !== undefined && e !== "").map(String),

@@ -91,8 +91,10 @@ export interface SmsConversation {
   /** A name somebody gave the conversation, where one was given. */
   name: string;
   hasMedia: boolean;
-  /** Where it happens: a text through RingLogix (the default) or WhatsApp. */
-  channel?: "sms" | "whatsapp";
+  /** Where it happens: a text through RingLogix (the default), WhatsApp or a Teams chat. */
+  channel?: "sms" | "whatsapp" | "teams";
+  /** Teams: who else is in the chat. */
+  teamsMembers?: string[];
   /** WhatsApp: the name on their WhatsApp profile. */
   waName?: string;
   /** WhatsApp: until when a free-form reply is allowed (ms); 0 = only a template. */

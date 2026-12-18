@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   MessageSquare, StickyNote, CalendarDays, ArrowRight, Phone, PhoneMissed, Voicemail as VoicemailIcon,
   Plus, PenSquare, Check, Inbox, AlertTriangle, Sparkles, Activity,
+  ChevronLeft, ChevronRight, PhoneCall, PhoneIncoming, PhoneOutgoing, ClipboardList,
 } from "lucide-react";
 import TodaySchedule from "@/components/dashboard/TodaySchedule";
 import PersonAvatar from "@/components/ui/PersonAvatar";
@@ -47,6 +48,69 @@ function ago(ms: number, now: number) {
   const h = Math.round(m / 60);
   if (h < 24) return `${h}h ago`;
   return new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+/** "12 minutes ago", "3 hours ago": spelled out for the top card. */
+function agoLong(ms: number, now: number) {
+  const m = Math.max(0, Math.round((now - ms) / 60_000));
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} minute${m === 1 ? "" : "s"} ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`;
+  const d = Math.round(h / 24);
+  return `${d} day${d === 1 ? "" : "s"} ago`;
+}
+
+/** "Today at 2:14 PM", "Yesterday at 9:02 AM", "Mon, Dec 14 at 4:30 PM". */
+function whenLong(ms: number, now: number) {
+  const t = new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const start = new Date(now); start.setHours(0, 0, 0, 0);
+  if (ms >= start.getTime()) return `Today at ${t}`;
+  if (ms >= start.getTime() - 86_400_000) return `Yesterday at ${t}`;
+  return `${new Date(ms).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} at ${t}`;
+}
+
+/** A due date ("2026-12-14") as "due yesterday", "was due Dec 12". */
+function dueLong(date: string, today: string) {
+  const days = Math.round((new Date(`${today}T12:00`).getTime() - new Date(`${date}T12:00`).getTime()) / 86_400_000);
+  if (days === 0) return "Due today";
+  if (days === 1) return "Was due yesterday";
+  if (days > 1) return `Was due ${new Date(`${date}T12:00`).toLocaleDateString([], { month: "short", day: "numeric" })} · ${days} days late`;
+  return `Due ${new Date(`${date}T12:00`).toLocaleDateString([], { month: "short", day: "numeric" })}`;
+}
+
+/** 0:42, 12:05, 1:02:09 */
+function clock(ms: number) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const mm = h ? String(m).padStart(2, "0") : String(m);
+  return `${h ? `${h}:` : ""}${mm}:${String(sec).padStart(2, "0")}`;
+}
+
+/** A call the signed-in person is on right now (/api/phone/live). */
+interface MyLiveCall {
+  id: string;
+  state: "ringing" | "talking" | "held" | "parked";
+  outgoing: boolean;
+  name: string;
+  number: string;
+  startedAt: number;
+  answeredAt: number | null;
+}
+
+/** A call you're on right now. */
+const isLive = (kind: string) => kind === "live";
+
+/** One card in the top slideshow. */
+interface Slide {
+  key: string;
+  kind: "live" | "call" | "text" | "task" | "meeting";
+  eyebrow: string;
+  title: string;
+  sub: string;
+  time: string;
+  Icon: typeof Inbox;
+  action: ReactNode;
 }
 
 const dayKey = (ms: number) => {
@@ -230,6 +294,34 @@ export default function DashboardPage() {
     return () => { live = false; clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [canMessages, loadRecents]);
 
+  // The calls you're on right now, on any of your phones. Polled every few
+  // seconds while the tab is visible; a 1s clock runs only during a call.
+  const [liveCalls, setLiveCalls] = useState<MyLiveCall[]>([]);
+  // Asked even when the portal phone isn't connected: a call on the desk
+  // phone or the mobile app is still yours. No extension = an empty list.
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      if (document.visibilityState !== "visible") return;
+      fetch("/api/phone/live", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((b) => { if (alive && b) setLiveCalls(Array.isArray(b.calls) ? b.calls : []); })
+        .catch(() => {});
+    };
+    load();
+    const timer = setInterval(load, 5_000);
+    document.addEventListener("visibilitychange", load);
+    return () => { alive = false; clearInterval(timer); document.removeEventListener("visibilitychange", load); };
+  }, []);
+  const [clockNow, setClockNow] = useState(() => Date.now());
+  const portalCall = phone?.call && phone.call.state !== "ended" ? phone.call : null;
+  const onCall = liveCalls.length > 0 || Boolean(portalCall);
+  useEffect(() => {
+    if (!onCall) return;
+    const t = setInterval(() => setClockNow(Date.now()), 1_000);
+    return () => clearInterval(t);
+  }, [onCall]);
+
   const unread = useUnreadMessages();
   const me = (authUser?.displayName ?? "").trim().toLowerCase();
   const today = new Date(now).toISOString().slice(0, 10);
@@ -320,28 +412,87 @@ export default function DashboardPage() {
       .sort((a, b) => (a.meetingTime ?? "").localeCompare(b.meetingTime ?? ""))[0];
   }, [cards, today, now]);
 
-  // ── The one next thing: a call you missed today, then the newest text
-  // waiting, then your oldest overdue task, then your next meeting.
-  const focus = (() => {
-    const call = missed[0];
-    if (call) {
-      const number = call.direction === "in" ? call.fromNumber : call.fromExtension;
-      const who = call.fromName || formatPhone(number) || number || "Unknown caller";
-      return { eyebrow: "Missed call", title: `Call back ${who}`, sub: `Rang ${ago(call.at, now)}${call.voicemail ? " · left a voicemail" : ""}`, Icon: PhoneMissed, action: number ? <CallLink number={number} name={call.fromName} className="btn btn-primary">Call back <ArrowRight /></CallLink> : null };
+  // ── The top card's slideshow: a call you're on (always first, and the card
+  // stays on it), then calls you missed today, texts waiting, overdue and
+  // today's tasks, and your next meeting.
+  const nameFor = (number: string) => {
+    if (!number) return "";
+    if (/^\d{2,5}$/.test(number)) return threads?.names[number] ?? `Extension ${number}`;
+    return threads?.contacts[number.replace(/\D/g, "").slice(-10)]?.name || "";
+  };
+  const slides: Slide[] = [];
+  const live = liveCalls.map((c) => ({ ...c, who: c.name || nameFor(c.number) || formatPhone(c.number) || c.number || "Unknown caller" }));
+  if (!live.length && portalCall) {
+    const n = portalCall.number;
+    live.push({ id: "portal", state: portalCall.held ? "held" : portalCall.state === "active" ? "talking" : "ringing", outgoing: portalCall.direction === "out", name: portalCall.name, number: n, startedAt: portalCall.startedAt ?? clockNow, answeredAt: portalCall.state === "active" ? portalCall.startedAt : null, who: portalCall.name || nameFor(n) || formatPhone(n) || n || "Unknown caller" });
+  }
+  for (const c of live) {
+    const ringing = c.state === "ringing";
+    const number = c.number && c.who !== formatPhone(c.number) && c.who !== c.number ? ` · ${formatPhone(c.number) || c.number}` : "";
+    slides.push({
+      key: `live-${c.id}`, kind: "live",
+      eyebrow: ringing ? (c.outgoing ? "Calling" : "Incoming call") : c.state === "held" ? "On hold" : c.state === "parked" ? "Parked" : "On a call",
+      title: ringing && !c.outgoing ? `${c.who} is calling` : c.outgoing && ringing ? `Ringing ${c.who}` : `With ${c.who}`,
+      sub: `${c.outgoing ? "You called" : "They called"}${number}`,
+      time: ringing ? `Ringing for ${clock(clockNow - c.startedAt)}` : `${clock(clockNow - (c.answeredAt ?? c.startedAt))} on the line`,
+      Icon: ringing ? (c.outgoing ? PhoneOutgoing : PhoneIncoming) : PhoneCall,
+      action: phone ? <button type="button" onClick={() => phone.setOpen(true)} className="btn btn-primary">Open phone <ArrowRight /></button> : null,
+    });
+  }
+  for (const call of missed) {
+    const number = call.direction === "in" ? call.fromNumber : call.fromExtension;
+    const who = call.fromName || nameFor(number) || formatPhone(number) || number || "Unknown caller";
+    slides.push({
+      key: `call-${call.id}`, kind: "call", eyebrow: call.voicemail ? "Missed call · voicemail" : "Missed call",
+      title: `Call back ${who}`, sub: call.voicemail ? "They left you a voicemail" : formatPhone(number) && who !== formatPhone(number) ? formatPhone(number) : "No voicemail left",
+      time: `${whenLong(call.at, now)} · ${agoLong(call.at, now)}`, Icon: PhoneMissed,
+      action: number ? <CallLink number={number} name={call.fromName} className="btn btn-primary">Call back <ArrowRight /></CallLink> : null,
+    });
+  }
+  if (canMessages) {
+    for (const text of waiting.slice(0, 6)) {
+      slides.push({
+        key: `text-${text.sessionId}`, kind: "text", eyebrow: "Waiting on a reply",
+        title: person(text), sub: text.lastMessage || (text.hasMedia ? "Sent a picture" : "New message"),
+        time: `${whenLong(text.lastAt, now)} · ${agoLong(text.lastAt, now)}`, Icon: MessageSquare,
+        action: <Link href={`/messages?session=${encodeURIComponent(text.sessionId)}`} className="btn btn-primary">Reply <ArrowRight /></Link>,
+      });
     }
-    const text = canMessages ? waiting[0] : undefined;
-    if (text) {
-      return { eyebrow: "Waiting on a reply", title: person(text), sub: text.lastMessage || (text.hasMedia ? "Sent a picture" : "New message"), Icon: MessageSquare, action: <Link href={`/messages?session=${encodeURIComponent(text.sessionId)}`} className="btn btn-primary">Reply <ArrowRight /></Link> };
-    }
-    const task = overdue[0];
-    if (task) {
-      return { eyebrow: "Overdue task", title: task.title, sub: `Was due ${new Date(`${task.dueDate}T12:00`).toLocaleDateString([], { month: "short", day: "numeric" })}`, Icon: AlertTriangle, action: <button type="button" onClick={() => complete(task)} className="btn btn-primary"><Check /> Mark done</button> };
-    }
-    if (nextMeeting) {
-      return { eyebrow: "Next meeting", title: nextMeeting.title, sub: `Today at ${nextMeeting.meetingTime}`, Icon: CalendarDays, action: nextMeeting.meetingUrl ? <a href={nextMeeting.meetingUrl} target="_blank" rel="noreferrer" className="btn btn-primary">Join <ArrowRight /></a> : null };
-    }
-    return null;
-  })();
+  }
+  for (const task of [...overdue, ...dueToday].slice(0, 6)) {
+    const late = isLate(task);
+    slides.push({
+      key: `task-${task.id}`, kind: "task", eyebrow: late ? "Overdue task" : "Due today",
+      title: task.title, sub: task.description?.trim() || (late ? "This one is past its due date" : "On your list for today"),
+      time: dueLong(task.dueDate, today), Icon: late ? AlertTriangle : ClipboardList,
+      action: <button type="button" onClick={() => complete(task)} disabled={completing === task.id} className="btn btn-primary"><Check /> Mark done</button>,
+    });
+  }
+  if (nextMeeting) {
+    slides.push({
+      key: `meet-${nextMeeting.id}`, kind: "meeting", eyebrow: "Next meeting", title: nextMeeting.title,
+      sub: nextMeeting.meetingUrl ? "Online meeting" : "On your calendar",
+      time: `Today at ${new Date(`${today}T${nextMeeting.meetingTime}`).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`,
+      Icon: CalendarDays,
+      action: nextMeeting.meetingUrl ? <a href={nextMeeting.meetingUrl} target="_blank" rel="noreferrer" className="btn btn-primary">Join <ArrowRight /></a> : null,
+    });
+  }
+
+  // Which slide shows. A new live call jumps the card to it; otherwise the
+  // card moves on by itself every 8 seconds, pausing on hover, focus and
+  // during a call.
+  const liveKey = live.map((c) => c.id).join(",");
+  const [nav, setNav] = useState({ i: 0, live: "" });
+  const [paused, setPaused] = useState(false);
+  const count = slides.length;
+  const index = count === 0 ? 0 : nav.live === liveKey ? nav.i % count : 0;
+  const go = (step: number) => setNav({ i: (index + step + count) % count, live: liveKey });
+  useEffect(() => {
+    if (count < 2 || paused || liveKey) return;
+    const t = setInterval(() => setNav((p) => ({ i: ((p.live === liveKey ? p.i : 0) + 1) % count, live: liveKey })), 8_000);
+    return () => clearInterval(t);
+  }, [count, paused, liveKey]);
+  const slide = slides[index];
 
   const facts = [
     canMessages && { label: "Need a reply", value: unread ?? "–", href: "/messages" },
@@ -495,18 +646,53 @@ export default function DashboardPage() {
             )}
           </div>
 
-          {/* The one next thing. */}
-          <div className="relative flex-1 flex flex-col justify-end">
-            {focus ? (
-              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.08em] text-brand">
-                    <span aria-hidden className="relative flex w-2 h-2"><span className="absolute inset-0 rounded-full bg-brand animate-ping opacity-60" /><span className="relative w-2 h-2 rounded-full bg-brand" /></span> Up next · {focus.eyebrow}
+          {/* The slideshow: a live call first, then what's waiting on you. */}
+          <div
+            className="relative flex-1 flex flex-col justify-end"
+            onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+            onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
+            aria-roledescription="carousel" aria-label="What's waiting on you"
+          >
+            {slide ? (
+              <div key={slide.key} className={`slide-in ${isLive(slide.kind) ? "live-ring rounded-[16px] p-4 sm:p-5 -mx-1" : ""}`} aria-live={isLive(slide.kind) ? "polite" : "off"}>
+                <div className="flex items-center justify-between gap-3">
+                  <p className={`inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.08em] ${isLive(slide.kind) ? "live-text" : "text-brand"}`}>
+                    <span aria-hidden className="relative flex w-2 h-2">
+                      <span className={`absolute inset-0 rounded-full animate-ping opacity-60 ${isLive(slide.kind) ? "live-bg" : "bg-brand"}`} />
+                      <span className={`relative w-2 h-2 rounded-full ${isLive(slide.kind) ? "live-bg" : "bg-brand"}`} />
+                    </span>
+                    <span className={isLive(slide.kind) ? "" : "hidden sm:inline"}>{isLive(slide.kind) ? "Live" : "Up next"} · </span>{slide.eyebrow}
                   </p>
-                  <p className="font-display text-[26px] sm:text-[32px] leading-[1.25] font-bold tracking-[-0.02em] text-surface mt-1.5 line-clamp-2">{focus.title}</p>
-                  <p className="text-[14px] text-surface/65 mt-1.5 line-clamp-1">{focus.sub}</p>
+                  {count > 1 && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-[12px] font-semibold text-surface/55 tabular-nums mr-1.5">{index + 1} of {count}</span>
+                      <button type="button" onClick={() => go(-1)} data-tip="Previous" aria-label="Previous" className="w-8 h-8 rounded-full bg-surface/10 hover:bg-surface/20 border border-surface/15 text-surface flex items-center justify-center transition-colors"><ChevronLeft className="w-4 h-4" /></button>
+                      <button type="button" onClick={() => go(1)} data-tip="Next" aria-label="Next" className="w-8 h-8 rounded-full bg-surface/10 hover:bg-surface/20 border border-surface/15 text-surface flex items-center justify-center transition-colors"><ChevronRight className="w-4 h-4" /></button>
+                    </div>
+                  )}
                 </div>
-                {focus.action && <div className="shrink-0">{focus.action}</div>}
+                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mt-1.5">
+                  <div className="min-w-0 flex items-start gap-3.5">
+                    <span className={`hidden sm:flex w-11 h-11 rounded-2xl items-center justify-center shrink-0 mt-1 ${isLive(slide.kind) ? "live-bg live-ink" : "bg-surface/10 border border-surface/15 text-surface"}`}><slide.Icon className="w-5 h-5" /></span>
+                    <div className="min-w-0">
+                      <p className="font-display text-[24px] sm:text-[30px] leading-[1.25] font-bold tracking-[-0.02em] text-surface line-clamp-2">{slide.title}</p>
+                      <p className="text-[14px] text-surface/70 mt-1 line-clamp-1">{slide.sub}</p>
+                      <p className={`text-[13px] font-semibold mt-1.5 tabular-nums ${isLive(slide.kind) ? "live-text" : "text-surface/55"}`}>{slide.time}</p>
+                    </div>
+                  </div>
+                  {slide.action && <div className="shrink-0">{slide.action}</div>}
+                </div>
+                {count > 1 && (
+                  <div className="flex gap-1.5 mt-4" role="tablist" aria-label="Choose a card">
+                    {slides.map((sl, i) => (
+                      <button
+                        key={sl.key} type="button" role="tab" aria-selected={i === index} aria-label={`${sl.eyebrow}: ${sl.title}`}
+                        onClick={() => setNav({ i, live: liveKey })}
+                        className={`h-1.5 rounded-full transition-all ${i === index ? "w-6 bg-surface" : isLive(sl.kind) ? "w-1.5 live-bg" : sl.kind === "call" ? "w-1.5 bg-brand" : "w-1.5 bg-surface/30 hover:bg-surface/50"}`}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
               <div>

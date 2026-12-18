@@ -273,6 +273,13 @@ export interface LiveCall {
   toNumber: string;
   toExtension: string;
   transfer: Transfer | null;
+  /**
+   * Every extension on any leg of the call (caller, callee, the phone that
+   * picked it up, a transfer target). RingLogix lists a call once per leg
+   * and only one leg is kept above, so "is this person on the call" asks
+   * this, never toExtension alone.
+   */
+  parties: string[];
 }
 
 /** The raw v2 `/domains/{d}/calls` row; only what's read here. */
@@ -324,7 +331,24 @@ function toLive(r: RawLiveCall): LiveCall | null {
     toNumber: direction === "out" ? digitsOf(dialled) : "",
     toExtension,
     transfer,
+    parties: partiesOf(r, [fromExtension, toExtension, transfer?.to ?? ""]),
   };
+}
+
+/** Extensions named anywhere in a live-call row: users, and devices like sip:102m@277215 (their extension). */
+function partiesOf(r: RawLiveCall, known: string[]): string[] {
+  const out = new Set(known.filter(isExtension));
+  for (const v of Object.values(r as Record<string, unknown>)) {
+    const t = str(v);
+    const dev = /^(\d{2,6})[a-z]+$/i.exec(t);
+    if (dev) out.add(dev[1]);
+    for (const m of t.matchAll(/sip:(\d{2,6})[a-z]*@/gi)) out.add(m[1]);
+  }
+  for (const k of ["call-orig-user", "call-term-user"] as const) {
+    const t = str(r[k]);
+    if (isExtension(t)) out.add(t);
+  }
+  return [...out];
 }
 
 /**
@@ -339,8 +363,13 @@ export function loadLiveCalls(domain: string): Promise<LiveCall[]> {
     if (status !== 200) throw new RingLogixError("calls", "list", status, "live calls");
     // RingLogix can list one call twice (once per leg); keep one per call,
     // the later entry, which carries the current state.
+    // Every leg's extensions are kept, though.
     const byId = new Map<string, LiveCall>();
-    for (const c of (Array.isArray(data) ? (data as RawLiveCall[]) : []).map(toLive)) if (c) byId.set(c.id, c);
+    for (const c of (Array.isArray(data) ? (data as RawLiveCall[]) : []).map(toLive)) {
+      if (!c) continue;
+      const before = byId.get(c.id);
+      byId.set(c.id, before ? { ...c, parties: [...new Set([...before.parties, ...c.parties])] } : c);
+    }
     return [...byId.values()].sort((a, b) => a.startedAt - b.startedAt);
   });
 }

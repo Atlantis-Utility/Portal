@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { RefreshCw, MessageSquareText, ChevronRight, CheckCircle2, ImageIcon } from "lucide-react";
+import { RefreshCw, MessageSquareText, ChevronRight, CheckCircle2, ImageIcon, MessageSquareText as MessageSquareTextIcon } from "lucide-react";
 import Drawer from "@/components/ui/Drawer";
 import Select from "@/components/ui/Select";
 import { pbxSend, usePbx, usePbxData } from "@/components/pbx/PbxProvider";
@@ -9,6 +9,7 @@ import { useExtensions } from "@/components/pbx/names";
 import { useToast } from "@/lib/toast";
 import { formatPhone } from "@/lib/utils";
 
+import { SectionTitle, ListSkeleton, EmptyState, Summary } from "@/components/pbx/ui";
 /** Texting numbers: whose Messages inbox each one's texts land in. */
 
 interface SmsNumber { number: string; application: string; dest: string; carrier: string; mms: boolean }
@@ -21,16 +22,19 @@ export default function PbxTextingPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[17px] font-semibold text-fg">Texting</h2>
-          <p className="text-[13px] text-fg-muted">The numbers that can text, and whose inbox each one&apos;s texts land in.</p>
-        </div>
+        <SectionTitle icon={MessageSquareTextIcon} title="Texting" description={"The numbers that can text, and whose inbox each one's texts land in."} />
         <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh"><RefreshCw /></button>
       </div>
       {error && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
+      <Summary loading={!data} items={[
+        { label: "Texting numbers", value: data?.numbers.length ?? 0 },
+        { label: "To a person", value: (data?.numbers ?? []).filter((n) => n.application === "user").length },
+        { label: "To a queue", value: (data?.numbers ?? []).filter((n) => n.application !== "user").length },
+        { label: "Picture messages", value: (data?.numbers ?? []).filter((n) => n.mms).length, hint: "numbers that can send MMS" },
+      ]} />
       <section className="card overflow-hidden">
-        {!data && !error && <p className="px-4 py-10 text-center text-sm text-fg-subtle">Loading…</p>}
-        {data && data.numbers.length === 0 && <p className="px-4 py-10 text-center text-sm text-fg-muted">No numbers on this phone system can text yet. Texting is turned on number by number.</p>}
+        {!data && !error && <ListSkeleton />}
+        {data && data.numbers.length === 0 && <EmptyState icon={MessageSquareTextIcon}>No numbers on this phone system can text yet. Texting is turned on number by number.</EmptyState>}
         <ul className="divide-y divide-line">
           {(data?.numbers ?? []).map((n) => (
             <li key={n.number}>

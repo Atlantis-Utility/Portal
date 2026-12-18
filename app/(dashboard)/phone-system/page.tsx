@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Users, Phone, PhoneCall, ListOrdered, Hash, CheckCircle2, AlertTriangle, RefreshCw } from "lucide-react";
-import StatCard from "@/components/ui/StatCard";
+import { Phone, ListOrdered, Hash, CheckCircle2, RefreshCw, LayoutGrid as LayoutGridIcon } from "lucide-react";
 import { usePbx, usePbxData } from "@/components/pbx/PbxProvider";
 import { formatPhone } from "@/lib/utils";
 
+import { SectionTitle, Summary } from "@/components/pbx/ui";
 /** A phone system at a glance, and what needs attention. */
 
 interface Overview {
@@ -53,22 +53,19 @@ export default function PhoneSystemOverview() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[17px] font-semibold text-fg">Overview</h2>
-          <p className="text-[13px] text-fg-muted">The phone system right now, and anything that needs a look.</p>
-        </div>
+        <SectionTitle icon={LayoutGridIcon} title="Overview" description="The phone system right now, and anything that needs a look." />
         <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh"><RefreshCw /></button>
       </div>
       {error && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
 
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard label="People" value={data?.people ?? 0} icon={Users} tone="bg-tint-orange text-ink-orange" loading={!data} href={href("/phone-system/users")} />
-        <StatCard label="Desk phones online" value={data ? `${data.phones.online}/${data.phones.total}` : 0} icon={Phone} tone="bg-tint-green text-ink-green" loading={!data} href={href("/phone-system/phones")} />
-        <StatCard label="Calls right now" value={data?.liveCalls ?? 0} icon={PhoneCall} tone="bg-tint-blue text-ink-blue" loading={!data} />
-        <StatCard label="Needs a look" value={issues} icon={AlertTriangle} tone={issues ? "bg-tint-amber text-ink-amber" : "bg-tint-slate text-ink-slate"} loading={!data} alert={issues > 0} />
-      </div>
+      <Summary loading={!data} items={[
+        { label: "People", value: data?.people ?? 0, href: href("/phone-system/users") },
+        { label: "Desk phones online", value: data ? `${data.phones.online}/${data.phones.total}` : 0, tone: data && data.phones.offline.length ? "warn" : "good", href: href("/phone-system/phones") },
+        { label: "Calls right now", value: data?.liveCalls ?? 0, href: href("/phone-system/calls") },
+        { label: "Needs a look", value: issues, tone: issues ? "alert" : "good", hint: issues ? "see below" : "all clear" },
+      ]} />
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start">
+      <div className="grid gap-5 2xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start">
         <section className="card overflow-hidden">
           <div className="px-4 py-3.5 border-b border-line"><h3 className="section-title">Needs a look</h3></div>
           {!data ? (

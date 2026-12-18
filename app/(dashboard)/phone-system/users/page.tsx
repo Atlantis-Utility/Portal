@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Search, RefreshCw, UserPlus, Voicemail, ChevronRight } from "lucide-react";
+import { Search, RefreshCw, UserPlus, Voicemail, ChevronRight, Users as UsersIcon } from "lucide-react";
 import { usePbx, usePbxData } from "@/components/pbx/PbxProvider";
 import UserDrawer, { type PbxUser } from "@/components/pbx/UserDrawer";
 import { colourFor, initialsFor } from "@/components/messages/Avatar";
 import { formatPhone } from "@/lib/utils";
 
+import { SectionTitle, ListSkeleton, EmptyState, Summary } from "@/components/pbx/ui";
 /** Every extension on the phone system; click one to edit it. */
 
 type Filter = "person" | "queue" | "attendant" | "system" | "all";
@@ -34,16 +35,19 @@ export default function PbxUsersPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[17px] font-semibold text-fg">Users</h2>
-          <p className="text-[13px] text-fg-muted">Extensions: profile, caller ID, voicemail, forwarding and devices.</p>
-        </div>
+        <SectionTitle icon={UsersIcon} title="Users" description="Extensions: profile, caller ID, voicemail, forwarding and devices." />
         <div className="flex items-center gap-2">
           <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh"><RefreshCw /></button>
           <Link href={`/phone-system/phones?${query}`} className="btn btn-primary"><UserPlus /> New person</Link>
         </div>
       </div>
       {error && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
+      <Summary loading={!data} items={[
+        { label: "People", value: counts.person ?? 0, onClick: () => setFilter("person") },
+        { label: "Queues", value: counts.queue ?? 0, onClick: () => setFilter("queue") },
+        { label: "Menus", value: counts.attendant ?? 0, onClick: () => setFilter("attendant") },
+        { label: "Voicemail on", value: users.filter((u) => u.kind === "person" && u.voicemail).length, hint: "people with a mailbox" },
+      ]} />
 
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-line">
@@ -60,8 +64,8 @@ export default function PbxUsersPage() {
           </label>
         </div>
 
-        {!data && !error && <p className="px-4 py-10 text-center text-sm text-fg-subtle">Loading…</p>}
-        {data && shown.length === 0 && <p className="px-4 py-10 text-center text-sm text-fg-muted">{search ? "Nothing matches." : "None here."}</p>}
+        {!data && !error && <ListSkeleton />}
+        {data && shown.length === 0 && <EmptyState icon={UsersIcon}>{search ? "Nothing matches." : "None here."}</EmptyState>}
 
         <ul className="divide-y divide-line">
           {shown.map((u) => (

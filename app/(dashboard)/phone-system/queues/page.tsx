@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RefreshCw, ListOrdered, ChevronRight, Plus, CheckCircle2, Trash2, X, Users, PhoneIncoming, ArrowUp, ArrowDown } from "lucide-react";
+import { RefreshCw, ListOrdered, ChevronRight, Plus, CheckCircle2, Trash2, X, Users, PhoneIncoming, ArrowUp, ArrowDown, ListOrdered as ListOrderedIcon } from "lucide-react";
 import Drawer from "@/components/ui/Drawer";
 import Select from "@/components/ui/Select";
 import { pbxSend, usePbx, usePbxData } from "@/components/pbx/PbxProvider";
 import { useExtensions } from "@/components/pbx/names";
-import { ChangeSummary, Field, Row, Switch } from "@/components/pbx/ui";
+import { ChangeSummary, Field, Row, Switch, SectionTitle, ListSkeleton, EmptyState, Summary } from "@/components/pbx/ui";
 import UserDrawer from "@/components/pbx/UserDrawer";
 import { useToast } from "@/lib/toast";
 
@@ -36,20 +36,23 @@ export default function PbxQueuesPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[17px] font-semibold text-fg">Queues & ring groups</h2>
-          <p className="text-[13px] text-fg-muted">How each group rings, who&apos;s in it, and where calls go when nobody answers.</p>
-        </div>
+        <SectionTitle icon={ListOrderedIcon} title="Queues & ring groups" description={"How each group rings, who's in it, and where calls go when nobody answers."} />
         <div className="flex items-center gap-2">
           <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh"><RefreshCw /></button>
           <button onClick={() => setCreating(true)} className="btn btn-primary"><Plus /> New queue</button>
         </div>
       </div>
       {error && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
+      <Summary loading={!data} items={[
+        { label: "Queues & ring groups", value: queues.length },
+        { label: "Agents logged in", value: `${queues.reduce((n, q) => n + q.agentsIn, 0)}/${queues.reduce((n, q) => n + q.agentsTotal, 0)}` },
+        { label: "Nobody logged in", value: queues.filter((q) => q.agentsIn === 0).length, tone: queues.some((q) => q.agentsIn === 0) ? "warn" : undefined },
+        { label: "Calls waiting", value: queues.reduce((n, q) => n + q.waiting, 0), tone: queues.some((q) => q.waiting > 0) ? "alert" : undefined },
+      ]} />
 
       <section className="card overflow-hidden">
-        {!data && !error && <p className="px-4 py-10 text-center text-sm text-fg-subtle">Loading…</p>}
-        {data && queues.length === 0 && <p className="px-4 py-10 text-center text-sm text-fg-muted">No queues or ring groups yet.</p>}
+        {!data && !error && <ListSkeleton />}
+        {data && queues.length === 0 && <EmptyState icon={ListOrderedIcon}>No queues or ring groups yet.</EmptyState>}
         <ul className="divide-y divide-line">
           {queues.map((q) => (
             <li key={q.queue}>

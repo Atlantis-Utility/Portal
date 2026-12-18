@@ -1,62 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import {
-  LayoutGrid, Users, Phone, ScrollText, Hash, CalendarClock, Network, ListOrdered, ParkingSquare,
-  Music, MessageSquareText, Settings2, History,
-} from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { PhoneCall } from "lucide-react";
 import Select from "@/components/ui/Select";
 import { useAuth } from "@/lib/auth-context";
 import { PbxProvider, usePbx } from "@/components/pbx/PbxProvider";
+import { PBX_GROUPS, PBX_SECTIONS, sectionFor } from "@/components/pbx/sections";
 
 /**
  * The Phone system area (Atlantis administrators only): everything about a
- * customer's RingLogix setup, managed from here. The customer is picked
- * once at the top; each section works on that phone system.
+ * customer's phone system, managed from here. The customer is picked once
+ * at the top; a rail on the left moves between sections (a dropdown on
+ * smaller screens), and each section works on that customer's system.
  */
-
-const GROUPS: Array<{ label: string; items: Array<{ href: string; label: string; icon: React.ElementType }> }> = [
-  {
-    label: "",
-    items: [
-      { href: "/phone-system", label: "Overview", icon: LayoutGrid },
-      { href: "/phone-system/calls", label: "Call history", icon: History },
-    ],
-  },
-  {
-    label: "People & devices",
-    items: [
-      { href: "/phone-system/users", label: "Users", icon: Users },
-      { href: "/phone-system/phones", label: "Phones", icon: Phone },
-    ],
-  },
-  {
-    label: "Call routing",
-    items: [
-      { href: "/phone-system/numbers", label: "Numbers", icon: Hash },
-      { href: "/phone-system/timeframes", label: "Timeframes", icon: CalendarClock },
-      { href: "/phone-system/attendants", label: "Menus", icon: Network },
-      { href: "/phone-system/queues", label: "Queues", icon: ListOrdered },
-      { href: "/phone-system/park", label: "Park", icon: ParkingSquare },
-    ],
-  },
-  {
-    label: "Media & texting",
-    items: [
-      { href: "/phone-system/audio", label: "Hold music & greetings", icon: Music },
-      { href: "/phone-system/texting", label: "Texting", icon: MessageSquareText },
-    ],
-  },
-  {
-    label: "Administration",
-    items: [
-      { href: "/phone-system/settings", label: "Settings", icon: Settings2 },
-      { href: "/phone-system/changes", label: "Change log", icon: ScrollText },
-    ],
-  },
-];
-const ALL = GROUPS.flatMap((g) => g.items);
 
 export default function PhoneSystemLayout({ children }: { children: React.ReactNode }) {
   const { authUser } = useAuth();
@@ -70,62 +27,94 @@ export default function PhoneSystemLayout({ children }: { children: React.ReactN
 
 function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { accounts, accountId, account, setAccount, error, query } = usePbx();
-  const active = ALL.filter((s) => pathname === s.href || pathname.startsWith(`${s.href}/`)).sort((a, b) => b.href.length - a.href.length)[0];
+  const active = sectionFor(pathname);
+  const link = (href: string) => `${href}${query ? `?${query}` : ""}`;
 
   return (
     <div>
-      {/* Title, whose system this is, and the customer picker */}
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.015em] text-fg">Phone system</h1>
-            {account && (
-              <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-fill text-[12px] font-medium text-fg-muted" title="Changes made here apply to this phone system straight away">
-                <span className={`w-1.5 h-1.5 rounded-full ${account.isHome ? "bg-brand" : "bg-switch-on"}`} />
-                Live · domain {account.domain}
-              </span>
-            )}
+      {/* Whose phone system this is, and the customer picker */}
+      <header className="card px-5 py-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+          <span className="w-11 h-11 rounded-2xl bg-brand text-white flex items-center justify-center shrink-0 shadow-[0_6px_16px_-6px_rgb(223_55_0/0.55)]">
+            <PhoneCall className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <h1 className="font-display text-[24px] leading-8 font-bold tracking-[-0.015em] text-fg">Phone system</h1>
+            <p className="text-[13px] text-fg-muted flex items-center gap-2 flex-wrap">
+              {account ? (
+                <>
+                  <span className="font-medium text-fg truncate">{account.name}</span>
+                  <span className="text-fg-subtle">·</span>
+                  <span className="tabular-nums">Domain {account.domain}</span>
+                  <span className="inline-flex items-center gap-1.5 h-5 px-2 rounded-full bg-tint-green text-ink-green text-[11.5px] font-semibold" data-tip="Changes made here apply to this phone system straight away">
+                    <span className="w-1.5 h-1.5 rounded-full bg-ink-green" /> Live
+                  </span>
+                </>
+              ) : (
+                <span>Loading customers…</span>
+              )}
+            </p>
           </div>
         </div>
-        <Select
-          className="w-full sm:w-80"
-          searchable
-          value={accountId}
-          onChange={setAccount}
-          options={accounts.map((a) => ({ value: a.id, label: a.name }))}
-          placeholder="Loading customers…"
-          disabled={!accounts.length}
-        />
-      </div>
+        <label className="w-full sm:w-80 shrink-0">
+          <span className="block text-[11px] font-semibold uppercase tracking-wide text-fg-subtle mb-1">Customer</span>
+          <Select
+            searchable
+            value={accountId}
+            onChange={setAccount}
+            options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+            placeholder="Loading customers…"
+            disabled={!accounts.length}
+          />
+        </label>
+      </header>
 
-      {/* Sections: one row of tabs, grouped by small gaps */}
-      <nav aria-label="Phone system sections" className="mt-5 mb-6 border-b border-line">
-        <div className="flex items-end gap-0.5 overflow-x-auto -mb-px">
-          {GROUPS.map((g, gi) => (
-            <div key={g.label || "top"} className={`flex items-end gap-0.5 shrink-0 ${gi ? "ml-2 pl-2 border-l border-line-soft" : ""}`} title={g.label || undefined}>
-              {g.items.map((s) => {
-                const on = active?.href === s.href;
-                return (
-                  <Link
-                    key={s.href}
-                    href={`${s.href}${query ? `?${query}` : ""}`}
-                    aria-current={on ? "page" : undefined}
-                    className={`flex items-center h-10 px-3 text-[13.5px] whitespace-nowrap border-b-2 transition-colors ${
-                      on ? "border-brand text-fg font-medium" : "border-transparent text-fg-muted hover:text-fg hover:border-line-strong"
-                    }`}
-                  >
-                    {s.label}
-                  </Link>
-                );
-              })}
+      <div className="mt-6 xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:gap-7 items-start">
+        {/* Sections: a grouped rail on wide screens */}
+        <nav aria-label="Phone system sections" className="hidden xl:block sticky top-4">
+          {PBX_GROUPS.map((g, gi) => (
+            <div key={g.label} className={gi ? "mt-5" : ""}>
+              <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{g.label}</p>
+              <ul className="space-y-0.5">
+                {g.items.map((s) => {
+                  const on = active?.href === s.href;
+                  const Icon = s.icon;
+                  return (
+                    <li key={s.href}>
+                      <Link
+                        href={link(s.href)}
+                        aria-current={on ? "page" : undefined}
+                        className={`group flex items-center gap-2.5 h-9 px-3 rounded-xl text-[13.5px] transition-colors ${
+                          on ? "bg-brand-tint text-brand-strong font-semibold" : "text-fg-muted hover:bg-surface-2 hover:text-fg font-medium"
+                        }`}
+                      >
+                        <Icon className={`w-4 h-4 shrink-0 ${on ? "" : "text-fg-subtle group-hover:text-fg-muted"}`} />
+                        <span className="truncate">{s.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           ))}
-        </div>
-      </nav>
+        </nav>
 
-      {error && <p className="mb-4 text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
-      <div className="min-w-0">{accountId ? children : <div className="card p-10 text-center text-sm text-fg-subtle">Loading…</div>}</div>
+        {/* …and a dropdown on smaller screens */}
+        <div className="xl:hidden mb-5">
+          <Select
+            value={active?.href ?? "/phone-system"}
+            onChange={(href) => router.push(link(href))}
+            options={PBX_SECTIONS.map((s) => ({ value: s.href, label: s.label }))}
+          />
+        </div>
+
+        <div className="min-w-0">
+          {error && <p className="mb-4 text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
+          {accountId ? children : <div className="card p-10 text-center text-sm text-fg-subtle">Loading…</div>}
+        </div>
+      </div>
     </div>
   );
 }

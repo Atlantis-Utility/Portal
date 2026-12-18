@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { RefreshCw, Music, Voicemail, Plus, Trash2, CheckCircle2, Upload, Type, AlertTriangle } from "lucide-react";
+import { RefreshCw, Music, Voicemail, Plus, Trash2, CheckCircle2, Upload, Type, AlertTriangle, Music as MusicIcon } from "lucide-react";
 import Drawer from "@/components/ui/Drawer";
 import Select from "@/components/ui/Select";
 import AudioPlayer from "@/components/ui/AudioPlayer";
 import { pbxSend, usePbx, usePbxData } from "@/components/pbx/PbxProvider";
 import { useExtensions } from "@/components/pbx/names";
-import { Field } from "@/components/pbx/ui";
+import { Field, SectionTitle, ListSkeleton } from "@/components/pbx/ui";
 import { useConfirm } from "@/lib/confirm";
 import { useToast } from "@/lib/toast";
 
@@ -30,10 +30,7 @@ export default function PbxAudioPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[17px] font-semibold text-fg">Greetings & hold music</h2>
-          <p className="text-[13px] text-fg-muted">What callers hear on hold, and each person&apos;s voicemail greeting.</p>
-        </div>
+        <SectionTitle icon={MusicIcon} title="Greetings & hold music" description={"What callers hear on hold, and each person's voicemail greeting."} />
         <span className="segmented">
           <button type="button" className="segmented-item" aria-pressed={tab === "moh"} onClick={() => setTab("moh")}><Music className="w-3.5 h-3.5 inline -mt-0.5" /> Hold music</button>
           <button type="button" className="segmented-item" aria-pressed={tab === "greeting"} onClick={() => setTab("greeting")}><Voicemail className="w-3.5 h-3.5 inline -mt-0.5" /> Voicemail greetings</button>
@@ -107,7 +104,7 @@ function AudioList({ kind, user }: { kind: Kind; user?: string }) {
         </p>
       )}
       {error && <p className="m-4 text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
-      {!data && !error && <p className="px-4 py-10 text-center text-sm text-fg-subtle">Loading…</p>}
+      {!data && !error && <ListSkeleton />}
       {kind === "greeting" && data && (
         <label className="flex items-center gap-3 px-4 py-3 border-b border-line cursor-pointer hover:bg-surface-2">
           <input type="radio" name={`active-${user}`} checked={data.active === 0} disabled={busy} onChange={() => activate(0)} className="accent-[var(--brand)]" />

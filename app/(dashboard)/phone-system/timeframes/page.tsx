@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { RefreshCw, CalendarClock, Plus, Trash2, CheckCircle2, X, PartyPopper, Infinity as Always } from "lucide-react";
+import { RefreshCw, CalendarClock, Plus, Trash2, CheckCircle2, X, PartyPopper, Infinity as Always, CalendarClock as CalendarClockIcon } from "lucide-react";
 import Drawer from "@/components/ui/Drawer";
 import { pbxSend, usePbx, usePbxData } from "@/components/pbx/PbxProvider";
-import { ChangeSummary, Field } from "@/components/pbx/ui";
+import { ChangeSummary, Field, SectionTitle, ListSkeleton, Summary } from "@/components/pbx/ui";
 import { useConfirm } from "@/lib/confirm";
 import { useToast } from "@/lib/toast";
 
@@ -43,17 +43,20 @@ export default function PbxTimeframesPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[17px] font-semibold text-fg">Timeframes</h2>
-          <p className="text-[13px] text-fg-muted">Business hours, holidays and set dates. Forwarding and phone menus switch on these.</p>
-        </div>
+        <SectionTitle icon={CalendarClockIcon} title="Timeframes" description="Business hours, holidays and set dates. Forwarding and phone menus switch on these." />
         <div className="flex items-center gap-2">
           <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh"><RefreshCw /></button>
           <button onClick={() => setOpen("new")} className="btn btn-primary"><Plus /> New timeframe</button>
         </div>
       </div>
       {error && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
-      {!data && !error && <div className="card p-10 text-center text-sm text-fg-subtle">Loading…</div>}
+      <Summary loading={!data} items={[
+        { label: "Timeframes", value: data?.timeframes.length ?? 0 },
+        { label: "Weekly hours", value: (data?.timeframes ?? []).filter((t) => t.weekly).length },
+        { label: "Holidays & dates", value: (data?.timeframes ?? []).filter((t) => t.holidays || t.dates).length },
+        { label: "Not used", value: (data?.timeframes ?? []).filter((t) => !t.usedBy.length).length, hint: "nothing switches on them" },
+      ]} />
+      {!data && !error && <div className="card overflow-hidden"><ListSkeleton /></div>}
 
       <div className="grid gap-4 xl:grid-cols-2 items-start">
         {(data?.timeframes ?? []).map((s) => {

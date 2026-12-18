@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { RefreshCw, CheckCircle2, MapPin, Info } from "lucide-react";
+import { RefreshCw, CheckCircle2, MapPin, Info, Settings2 as Settings2Icon } from "lucide-react";
 import { pbxSend, usePbx, usePbxData } from "@/components/pbx/PbxProvider";
-import { ChangeSummary, Field, Row, Switch, TIME_ZONES } from "@/components/pbx/ui";
+import { ChangeSummary, Field, Row, Switch, TIME_ZONES, SectionTitle, ListSkeleton } from "@/components/pbx/ui";
 import { useToast } from "@/lib/toast";
 
 /** The phone system's own settings: company caller ID, 911 callback, area code, time zone, hold music, recording. */
@@ -25,14 +25,11 @@ export default function PbxSettingsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[17px] font-semibold text-fg">Settings</h2>
-          <p className="text-[13px] text-fg-muted">The phone system&apos;s defaults: caller ID, 911, time zone, hold music and call recording.</p>
-        </div>
+        <SectionTitle icon={Settings2Icon} title="Settings" description={"The phone system's defaults: caller ID, 911, time zone, hold music and call recording."} />
         <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh"><RefreshCw /></button>
       </div>
       {error && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
-      {!data && !error && <div className="card p-10 text-center text-sm text-fg-subtle">Loading…</div>}
+      {!data && !error && <div className="card overflow-hidden"><ListSkeleton /></div>}
       {data && <Form key={JSON.stringify(data.settings)} data={data} onSaved={reload} />}
     </div>
   );

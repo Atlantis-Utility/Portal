@@ -3,12 +3,12 @@
 import { Fragment, useMemo, useState } from "react";
 import {
   RefreshCw, Search, PhoneIncoming, PhoneOutgoing, PhoneMissed, Voicemail, ArrowRightLeft, Phone,
-  PhoneCall, Clock, Play, X, Download,
+  Play, X, Download, History as HistoryIcon,
 } from "lucide-react";
-import StatCard from "@/components/ui/StatCard";
 import { usePbx, usePbxData } from "@/components/pbx/PbxProvider";
 import { formatPhone } from "@/lib/utils";
 
+import { SectionTitle, Summary } from "@/components/pbx/ui";
 /** Every call on a customer's phone system: who called whom, how it ended, and its recording. */
 
 interface Call {
@@ -89,10 +89,7 @@ export default function CallHistoryPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-[17px] font-semibold text-fg">Call history</h2>
-          <p className="text-[13px] text-fg-muted">Every call on this phone system: who called whom, how it ended, and the recording.</p>
-        </div>
+        <SectionTitle icon={HistoryIcon} title="Call history" description="Every call on this phone system: who called whom, how it ended, and the recording." />
         <div className="flex items-center gap-2">
           <span className="segmented">
             {RANGES.map((r) => (
@@ -104,12 +101,12 @@ export default function CallHistoryPage() {
       </div>
       {error && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
 
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard label="Calls" value={all.length} icon={PhoneCall} tone="bg-tint-blue text-ink-blue" loading={!data} />
-        <StatCard label="Incoming" value={inbound.length} icon={PhoneIncoming} tone="bg-tint-green text-ink-green" loading={!data} />
-        <StatCard label="Missed incoming" value={missed} icon={PhoneMissed} tone={missed ? "bg-tint-rose text-ink-rose" : "bg-tint-slate text-ink-slate"} loading={!data} onClick={() => { setDir("in"); setResult("missed"); }} />
-        <StatCard label="Average talk time" value={avg ? dur(avg) : "–"} icon={Clock} tone="bg-tint-amber text-ink-amber" loading={!data} />
-      </div>
+      <Summary loading={!data} items={[
+        { label: "Calls", value: all.length, hint: `last ${days === 1 ? "24 hours" : `${days} days`}` },
+        { label: "Incoming", value: inbound.length },
+        { label: "Missed incoming", value: missed, tone: missed ? "alert" : undefined, onClick: () => { setDir("in"); setResult("missed"); } },
+        { label: "Average talk time", value: avg ? dur(avg) : "–" },
+      ]} />
 
       <section className="card overflow-hidden">
         <div className="px-4 py-3 border-b border-line flex items-center gap-2 flex-wrap">

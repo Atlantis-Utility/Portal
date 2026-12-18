@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, RefreshCw, Hash, ChevronRight, CheckCircle2, ArrowRight } from "lucide-react";
+import { Search, RefreshCw, Hash, ChevronRight, CheckCircle2, ArrowRight, Hash as HashIcon } from "lucide-react";
 import Drawer from "@/components/ui/Drawer";
 import Select from "@/components/ui/Select";
 import { pbxSend, usePbx, usePbxData } from "@/components/pbx/PbxProvider";
 import { useExtensions } from "@/components/pbx/names";
-import { ChangeSummary, Field, Row, Switch } from "@/components/pbx/ui";
+import { ChangeSummary, Field, Row, Switch, SectionTitle, ListSkeleton, EmptyState, Summary } from "@/components/pbx/ui";
 import { useConfirm } from "@/lib/confirm";
 import { useToast } from "@/lib/toast";
 import { formatPhone } from "@/lib/utils";
@@ -42,13 +42,16 @@ export default function PbxNumbersPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[17px] font-semibold text-fg">Numbers</h2>
-          <p className="text-[13px] text-fg-muted">Each phone number and where its calls go.</p>
-        </div>
+        <SectionTitle icon={HashIcon} title="Numbers" description="Each phone number and where its calls go." />
         <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh"><RefreshCw /></button>
       </div>
       {error && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
+      <Summary loading={!data} items={[
+        { label: "Numbers", value: data?.numbers.length ?? 0 },
+        { label: "Ring someone", value: (data?.numbers ?? []).filter((n) => n.enabled && n.route.kind === "user").length, hint: "a person, queue or menu" },
+        { label: "To voicemail", value: (data?.numbers ?? []).filter((n) => n.enabled && n.route.kind === "voicemail").length },
+        { label: "Off or nowhere", value: (data?.numbers ?? []).filter((n) => !n.enabled || n.route.kind === "hangup").length, tone: (data?.numbers ?? []).some((n) => !n.enabled || n.route.kind === "hangup") ? "warn" : undefined },
+      ]} />
 
       <section className="card overflow-hidden">
         <div className="flex items-center gap-2 px-4 py-3 border-b border-line">
@@ -58,8 +61,8 @@ export default function PbxNumbersPage() {
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search number or label" className="input h-8 pl-8" />
           </label>
         </div>
-        {!data && !error && <p className="px-4 py-10 text-center text-sm text-fg-subtle">Loading…</p>}
-        {data && shown.length === 0 && <p className="px-4 py-10 text-center text-sm text-fg-muted">{search ? "Nothing matches." : "No numbers on this phone system."}</p>}
+        {!data && !error && <ListSkeleton />}
+        {data && shown.length === 0 && <EmptyState icon={HashIcon}>{search ? "Nothing matches." : "No numbers on this phone system."}</EmptyState>}
         <ul className="divide-y divide-line">
           {shown.map((n) => (
             <li key={n.number}>

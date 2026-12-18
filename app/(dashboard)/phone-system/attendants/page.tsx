@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RefreshCw, Network, ChevronRight, Hash, Plus, CheckCircle2, Trash2, Type, Upload, Pencil } from "lucide-react";
+import { RefreshCw, Network, ChevronRight, Hash, Plus, CheckCircle2, Trash2, Type, Upload, Pencil, Network as NetworkIcon } from "lucide-react";
 import Drawer from "@/components/ui/Drawer";
 import Select from "@/components/ui/Select";
 import AudioPlayer from "@/components/ui/AudioPlayer";
 import { pbxSend, usePbx, usePbxData } from "@/components/pbx/PbxProvider";
 import { useExtensions, type Ext } from "@/components/pbx/names";
-import { ChangeSummary, Field, Row, Switch } from "@/components/pbx/ui";
+import { ChangeSummary, Field, Row, Switch, SectionTitle, ListSkeleton, EmptyState, Summary } from "@/components/pbx/ui";
 import { useToast } from "@/lib/toast";
 import { formatPhone } from "@/lib/utils";
 
@@ -49,20 +49,22 @@ export default function PbxAttendantsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[17px] font-semibold text-fg">Menus</h2>
-          <p className="text-[13px] text-fg-muted">The phone menus callers hear: the greeting, and where each key on the dial pad goes.</p>
-        </div>
+        <SectionTitle icon={NetworkIcon} title="Menus" description="The phone menus callers hear: the greeting, and where each key on the dial pad goes." />
         <div className="flex items-center gap-2">
           <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh"><RefreshCw /></button>
           <button onClick={() => setCreating(true)} className="btn btn-primary"><Plus /> New menu</button>
         </div>
       </div>
       {error && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
+      <Summary loading={!data} items={[
+        { label: "Menus", value: data?.attendants.length ?? 0 },
+        { label: "Timeframes in use", value: new Set((data?.attendants ?? []).flatMap((a) => a.schedules)).size, hint: "the hours these menus follow" },
+        { label: "Change with the hours", value: (data?.attendants ?? []).filter((a) => a.schedules.length > 1).length, hint: "more than one timeframe" },
+      ]} />
 
       <section className="card overflow-hidden">
-        {!data && !error && <p className="px-4 py-10 text-center text-sm text-fg-subtle">Loading…</p>}
-        {data && data.attendants.length === 0 && <p className="px-4 py-10 text-center text-sm text-fg-muted">No phone menus on this system yet.</p>}
+        {!data && !error && <ListSkeleton />}
+        {data && data.attendants.length === 0 && <EmptyState icon={NetworkIcon}>No phone menus on this system yet.</EmptyState>}
         <ul className="divide-y divide-line">
           {(data?.attendants ?? []).map((a) => {
             const lines = numbers.filter((n) => n.route.to === a.user);

@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { RefreshCw, ChevronDown, CheckCircle2, XCircle, Search, Undo2 } from "lucide-react";
+import { RefreshCw, ChevronDown, CheckCircle2, XCircle, Search, Undo2, ScrollText as ScrollTextIcon } from "lucide-react";
 import { pbxSend, usePbx, usePbxData } from "@/components/pbx/PbxProvider";
 import { useConfirm } from "@/lib/confirm";
 import { useToast } from "@/lib/toast";
 
+import { SectionTitle, ListSkeleton, EmptyState } from "@/components/pbx/ui";
 /** Every change made to this phone system from the portal: who, when, and what it was before and after. */
 
 interface Change {
@@ -81,10 +82,7 @@ export default function PbxChangesPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[17px] font-semibold text-fg">Change log</h2>
-          <p className="text-[13px] text-fg-muted">Every change made to this phone system from the portal, with what it was before.</p>
-        </div>
+        <SectionTitle icon={ScrollTextIcon} title="Change log" description="Every change made to this phone system from the portal, with what it was before." />
         <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh"><RefreshCw /></button>
       </div>
       {error && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
@@ -109,9 +107,9 @@ export default function PbxChangesPage() {
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search changes or people" className="input h-8 pl-8" />
           </label>
         </div>
-        {!data && !error && <p className="px-4 py-10 text-center text-sm text-fg-subtle">Loading…</p>}
-        {data && data.changes.length > 0 && shown.length === 0 && <p className="px-4 py-10 text-center text-sm text-fg-muted">Nothing matches.</p>}
-        {data && data.changes.length === 0 && !data.missing && <p className="px-4 py-10 text-center text-sm text-fg-muted">No changes made from the portal yet.</p>}
+        {!data && !error && <ListSkeleton />}
+        {data && data.changes.length > 0 && shown.length === 0 && <EmptyState icon={ScrollTextIcon}>Nothing matches.</EmptyState>}
+        {data && data.changes.length === 0 && !data.missing && <EmptyState icon={ScrollTextIcon}>No changes made from the portal yet.</EmptyState>}
         <ul className="divide-y divide-line">
           {shown.map((c) => {
             const rows = open === c.id ? diff(c.before, c.after) : [];

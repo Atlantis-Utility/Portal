@@ -119,3 +119,92 @@ export function ChangeSummary({ items }: { items: string[] }) {
   if (!items.length) return <p className="text-[13px] text-fg-subtle">No changes yet.</p>;
   return <p className="text-[13px] text-fg-muted">Changing: <span className="text-fg">{items.join(", ")}</span></p>;
 }
+
+/* ── Page furniture shared by every section ─────────────────────────────── */
+
+/**
+ * A section's heading: its icon tile, the title in the display face and a
+ * one-line description. The icon comes from the section the page is in.
+ */
+export function SectionTitle({ title, description, icon: Icon }: { title: string; description?: string; icon?: React.ElementType }) {
+  return (
+    <div className="flex items-start gap-3 min-w-0">
+      {Icon && (
+        <span className="w-10 h-10 rounded-xl bg-brand-tint text-brand-strong flex items-center justify-center shrink-0 mt-0.5">
+          <Icon className="w-[18px] h-[18px]" />
+        </span>
+      )}
+      <div className="min-w-0">
+        <h2 className="font-display text-[20px] leading-7 font-bold tracking-[-0.01em] text-fg">{title}</h2>
+        {description && <p className="text-[13px] leading-5 text-fg-muted">{description}</p>}
+      </div>
+    </div>
+  );
+}
+
+export interface SummaryItem {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+  /** "alert" paints the value rose, "good" green; default is plain. */
+  tone?: "alert" | "good" | "warn";
+  href?: string;
+  onClick?: () => void;
+}
+
+/**
+ * The numbers that matter for a section, in one strip divided by hairlines
+ * (rather than a row of separate cards). Two columns on a phone.
+ */
+export function Summary({ items, loading }: { items: SummaryItem[]; loading?: boolean }) {
+  const cols = items.length >= 4 ? "sm:grid-cols-4" : items.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2";
+  return (
+    <div className={`card grid grid-cols-2 ${cols} overflow-hidden`}>
+      {items.map((it, i) => {
+        const tone = it.tone === "alert" ? "text-ink-rose" : it.tone === "good" ? "text-ink-green" : it.tone === "warn" ? "text-ink-amber" : "text-fg";
+        const body = (
+          <>
+            <span className="block text-[12px] font-medium text-fg-muted truncate">{it.label}</span>
+            <span className={`block mt-1 font-display text-[24px] leading-7 font-bold tabular-nums ${tone}`}>
+              {loading ? <span className="inline-block w-10 h-5 rounded-md bg-fill animate-pulse align-middle" /> : it.value}
+            </span>
+            {it.hint && <span className="block mt-0.5 text-[12px] text-fg-subtle truncate">{it.hint}</span>}
+          </>
+        );
+        const cls = `flex flex-col justify-start text-left px-4 py-3.5 min-w-0 border-line ${i % 2 ? "border-l" : ""} ${i >= 2 ? "border-t sm:border-t-0" : ""} ${i ? "sm:border-l" : ""}`;
+        if (it.href) return <a key={it.label} href={it.href} className={`${cls} hover:bg-surface-2 transition-colors`}>{body}</a>;
+        if (it.onClick) return <button key={it.label} type="button" onClick={it.onClick} className={`${cls} hover:bg-surface-2 transition-colors`}>{body}</button>;
+        return <div key={it.label} className={cls}>{body}</div>;
+      })}
+    </div>
+  );
+}
+
+/** Placeholder rows while a list loads. */
+export function ListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <ul className="divide-y divide-line" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <li key={i} className="flex items-center gap-3 px-4 py-3.5">
+          <span className="w-9 h-9 rounded-xl bg-fill animate-pulse shrink-0" />
+          <span className="flex-1 min-w-0 space-y-1.5">
+            <span className="block h-3 rounded bg-fill animate-pulse" style={{ width: `${46 - (i % 3) * 8}%` }} />
+            <span className="block h-2.5 rounded bg-fill animate-pulse" style={{ width: `${28 + (i % 2) * 10}%` }} />
+          </span>
+          <span className="w-14 h-5 rounded-full bg-fill animate-pulse" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A list with nothing in it: an icon, a line, and an optional action. */
+export function EmptyState({ icon: Icon, children, action }: { icon?: React.ElementType; children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="px-6 py-12 flex flex-col items-center text-center gap-3">
+      {Icon && <span className="w-11 h-11 rounded-full bg-fill text-fg-subtle flex items-center justify-center"><Icon className="w-5 h-5" /></span>}
+      <p className="text-sm text-fg-muted max-w-sm">{children}</p>
+      {action}
+    </div>
+  );
+}

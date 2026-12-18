@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { RefreshCw, ParkingSquare, Plus, Trash2, Megaphone, PhoneCall, CheckCircle2 } from "lucide-react";
+import { RefreshCw, ParkingSquare, Plus, Trash2, Megaphone, PhoneCall, CheckCircle2, ParkingSquare as ParkingSquareIcon } from "lucide-react";
 import Drawer from "@/components/ui/Drawer";
 import { pbxSend, usePbx, usePbxData } from "@/components/pbx/PbxProvider";
-import { Field } from "@/components/pbx/ui";
+import { Field, SectionTitle, ListSkeleton, EmptyState, Summary } from "@/components/pbx/ui";
 import { useConfirm } from "@/lib/confirm";
 import { useToast } from "@/lib/toast";
 import { formatPhone } from "@/lib/utils";
@@ -44,21 +44,23 @@ export default function PbxParkPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[17px] font-semibold text-fg">Park & paging</h2>
-          <p className="text-[13px] text-fg-muted">Park a call on a spot to pick it up from any phone; page over the speakers.</p>
-        </div>
+        <SectionTitle icon={ParkingSquareIcon} title="Park & paging" description="Park a call on a spot to pick it up from any phone; page over the speakers." />
         <div className="flex items-center gap-2">
           <button onClick={reload} className="btn btn-secondary btn-icon" aria-label="Refresh" data-tip="Refresh"><RefreshCw /></button>
           <button onClick={() => setAdding(true)} className="btn btn-primary" disabled={!data || used.size >= 10}><Plus /> Add park spot</button>
         </div>
       </div>
       {error && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{error}</p>}
+      <Summary loading={!data} items={[
+        { label: "Park spots", value: data?.spots.length ?? 0, hint: "of 10 possible (710 to 719)" },
+        { label: "Calls parked now", value: (data?.spots ?? []).filter((s) => s.parked).length, tone: (data?.spots ?? []).some((s) => s.parked) ? "good" : undefined },
+        { label: "Paging groups", value: data?.paging.length ?? 0 },
+      ]} />
 
       <section className="card overflow-hidden">
         <div className="px-4 py-3.5 border-b border-line"><h3 className="section-title">Park spots</h3></div>
-        {!data && !error && <p className="px-4 py-10 text-center text-sm text-fg-subtle">Loading…</p>}
-        {data && data.spots.length === 0 && <p className="px-4 py-10 text-center text-sm text-fg-muted">No park spots on this phone system.</p>}
+        {!data && !error && <ListSkeleton />}
+        {data && data.spots.length === 0 && <EmptyState icon={ParkingSquareIcon}>No park spots on this phone system.</EmptyState>}
         <ul className="divide-y divide-line">
           {(data?.spots ?? []).map((s) => (
             <li key={s.spot} className="flex items-center gap-3 px-4 py-3">

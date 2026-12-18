@@ -72,6 +72,8 @@ export async function recordEvent(e: {
   href?: string | null;
   meta?: Record<string, unknown>;
 }): Promise<void> {
+  // Automated test logins (reserved .invalid addresses) aren't real changes.
+  if (/@example\.invalid$/i.test(e.actor?.email ?? "")) return;
   try {
     const { error } = await createServiceRoleClient().from("portal_events").insert({
       account_id: e.accountId,

@@ -261,12 +261,7 @@ export default function CalendarPage() {
               className="inline-flex items-center gap-2 h-8 px-3 rounded-lg border border-line bg-surface text-[13px] font-medium text-fg hover:bg-surface-2 transition-colors"
             >
               {MS_LOGO}
-              Outlook
-              {outlookConnected ? (
-                <span className="w-1.5 h-1.5 rounded-full bg-ink-green" aria-label="Synced" />
-              ) : (
-                <span className="text-brand-strong">Connect</span>
-              )}
+              {outlookConnected ? "Outlook connected" : <>Outlook <span className="text-brand-strong">Connect</span></>}
             </Link>
           }
         />

@@ -18,6 +18,7 @@ import { colourFor, initialsFor } from "@/components/messages/Avatar";
 import { useAuth } from "@/lib/auth-context";
 import { canSeeWidget } from "@/lib/dashboard-widgets";
 import { hasPageAccess } from "@/lib/nav-pages";
+import { hasPageOption } from "@/lib/page-options";
 import { addTask, subscribeTasks, updateTask } from "@/lib/db/tasks";
 import { subscribeNotes, type Note } from "@/lib/db/notes";
 import { useUnreadMessages } from "@/lib/unread-messages";
@@ -767,7 +768,7 @@ export default function DashboardPage() {
 
       {/* Calls in progress, for whoever can see the Inbox; only while
           someone is actually on the phone. */}
-      {hasPageAccess("/inbox", access) && (
+      {hasPageAccess("/inbox", access) && (authUser?.isUnrestricted || hasPageOption("calls.everyone", authUser)) && (
         <LiveCalls
           hideWhenEmpty
           names={threads?.names}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { tenantDomain } from "@/lib/tenancy";
 import { ApiAuthError, requireEmployee, requirePageAccess } from "@/lib/api-auth";
+import { callerSeesAllCalls } from "@/lib/call-access";
 import { extensionFor } from "@/lib/phone";
 import { isConfigured, ringlogixAuthHeader } from "@/lib/ringlogix";
 import { ringlogixFailure } from "@/lib/ringlogix-response";
@@ -25,12 +26,13 @@ export async function GET(req: NextRequest) {
     const id = (req.nextUrl.searchParams.get("id") ?? "").trim();
     // The Inbox page reads every box. Without it, the portal phone still
     // plays the person's own: their extension's box and nobody else's.
-    try {
-      await requirePageAccess("/inbox");
-    } catch (err) {
-      if (!(err instanceof ApiAuthError) || err.status !== 403) throw err;
-      const actor = await requireEmployee();
-      if (!user || (await extensionFor(actor.accountId, actor.email)) !== user) throw err;
+    // Everyone's boxes need the "every extension" permission; otherwise
+    // their own extension's box and nobody else's.
+    const actor = await requireEmployee();
+    let allowed = false;
+    if (await callerSeesAllCalls()) allowed = await requirePageAccess("/inbox").then(() => true, () => false);
+    if (!allowed && (!user || (await extensionFor(actor.accountId, actor.email)) !== user)) {
+      throw new ApiAuthError("You can only play voicemail from your own extension.", 403);
     }
     if (!isConfigured()) return NextResponse.json({ error: "The phone system isn't connected" }, { status: 503 });
     if (!user || !id) return NextResponse.json({ error: "Which voicemail?" }, { status: 400 });

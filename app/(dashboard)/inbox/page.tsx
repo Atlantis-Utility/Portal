@@ -15,6 +15,8 @@ import AudioPlayer from "@/components/ui/AudioPlayer";
 import Select from "@/components/ui/Select";
 import { colourFor, initialsFor } from "@/components/messages/Avatar";
 import { usePolling } from "@/lib/use-polling";
+import { useAuth } from "@/lib/auth-context";
+import { hasPageOption } from "@/lib/page-options";
 import { formatPhone } from "@/lib/utils";
 import type { SmsConversation } from "@/lib/ringlogix-messages";
 import type { CallRecord, Voicemail } from "@/lib/inbox";
@@ -83,6 +85,11 @@ function duration(sec: number) {
 export default function InboxPage() {
   const [cached] = useState(readCache);
   const [data, setData] = useState<Data | null>(cached);
+  // Every extension's calls and the live board need the "See every
+  // extension and live calls" permission (administrators hold it); the
+  // server applies the same rule to what it sends.
+  const { authUser } = useAuth();
+  const seesAll = Boolean(authUser?.isUnrestricted || hasPageOption("calls.everyone", authUser));
   const [state, setState] = useState<"loading" | "ok" | "error">(cached ? "ok" : "loading");
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -227,7 +234,7 @@ export default function InboxPage() {
     <div>
       <Header
         title="Activity"
-        subtitle="Every call, voicemail and text across your extensions."
+        subtitle={seesAll ? "Every call, voicemail and text across your extensions." : "Your calls, voicemail and texts."}
         actions={
           <div className="flex items-center gap-3">
             {now > 0 && <span className="hidden sm:inline text-xs text-fg-subtle">Updated {clock(now)}</span>}
@@ -263,7 +270,7 @@ export default function InboxPage() {
       </div>
 
       {/* What's happening right now, above what already happened. */}
-      <LiveCalls names={names} person={person} className="mb-5" />
+      {seesAll && <LiveCalls names={names} person={person} className="mb-5" />}
 
       <section className="card overflow-hidden">
         {/* Toolbar */}

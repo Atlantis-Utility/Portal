@@ -37,6 +37,14 @@ export const PAGE_OPTIONS: PageOption[] = [
     label: "Schedule messages",
     hint: "Set up texts that go out later or on a repeat, unattended, to real customers.",
   },
+  {
+    // Checked by lib/call-access.ts (callerSeesAllCalls). Administrators
+    // always hold it, whatever their saved list says.
+    key: "calls.everyone",
+    page: "/inbox",
+    label: "See every extension and live calls",
+    hint: "Calls, voicemail, recordings and live calls for the whole company. Without it, only their own extension's.",
+  },
 ];
 
 export const ALL_PAGE_OPTIONS: string[] = PAGE_OPTIONS.map((o) => o.key);

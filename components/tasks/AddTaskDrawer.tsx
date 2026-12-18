@@ -8,6 +8,7 @@ import { TagPicker } from "@/components/ui/TagPicker";
 import DateTimePicker from "@/components/ui/DateTimePicker";
 import Select from "@/components/ui/Select";
 import { useEmployees } from "@/lib/db/employees";
+import VisibilityPicker, { type Visibility } from "@/components/ui/VisibilityPicker";
 
 import PersonAvatar from "@/components/ui/PersonAvatar";
 
@@ -56,6 +57,14 @@ export interface KanbanCard {
    */
   createdBy?: string;
   /**
+   * Who can see it, besides administrators (supabase/migration-task-visibility.sql):
+   * "personal" (or unset) = whoever created it and the people assigned;
+   * "selected" = those plus `sharedWith` (employee names, like assignees);
+   * "company" = everyone on the account.
+   */
+  visibility?: "personal" | "selected" | "company";
+  sharedWith?: string[];
+  /**
    * Set on a task that comes from tagging a conversation in Messages
    * (lib/conversation-tasks.ts): which thread, so the card links back and
    * the tags stay in step with it.
@@ -86,6 +95,8 @@ const emptyForm = {
   dueDateTbd: false,
   tags: "",
   assignees: [] as string[],
+  visibility: "personal" as Visibility,
+  sharedWith: [] as string[],
 };
 
 type FormErrors = Partial<Record<"title" | "dueDate", string>>;
@@ -132,6 +143,8 @@ export default function AddTaskDrawer({ open, onClose, onAdd, defaultColumn, ini
       column: defaultColumn ?? form.column,
       priority: form.priority,
       assignees: form.assignees,
+      visibility: form.visibility,
+      sharedWith: form.visibility === "selected" ? form.sharedWith : [],
       dueDate: form.dueDateTbd ? "" : form.dueDate,
       dueDateTbd: form.dueDateTbd || undefined,
       tags: form.tags
@@ -288,6 +301,15 @@ export default function AddTaskDrawer({ open, onClose, onAdd, defaultColumn, ini
               </button>
             );
           })}
+        </div>
+
+        <div className="border-t border-line pt-4">
+          <VisibilityPicker
+            value={form.visibility} onChange={(v) => set("visibility", v)}
+            people={employees.map((e) => ({ key: e.name, name: e.name, email: e.email }))}
+            selected={form.sharedWith} onSelectedChange={(k) => set("sharedWith", k)}
+            hints={{ personal: "You and the people assigned", selected: "Plus the people you choose", company: "Everyone at the company" }}
+          />
         </div>
       </div>
     </Drawer>

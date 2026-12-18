@@ -5,6 +5,7 @@ import { saveContact } from "@/lib/contact-save";
 import { usePolling } from "@/lib/use-polling";
 import { useConfirm } from "@/lib/confirm";
 import Modal from "@/components/ui/Modal";
+import VisibilityPicker, { type Visibility, type VisibilityPerson } from "@/components/ui/VisibilityPicker";
 import Header from "@/components/layout/Header";
 import CallLink from "@/components/phone/CallLink";
 import ContactDrawer from "@/components/contacts/ContactDrawer";
@@ -89,8 +90,18 @@ export default function ContactsPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  // Which extension's book a new contact goes into, when none is filtered.
-  const [saveTo, setSaveTo] = useState("");
+  // Who a new contact is for: which contact books it's written into.
+  const [visibility, setVisibility] = useState<Visibility>("personal");
+  const [sharePeople, setSharePeople] = useState<string[]>([]);
+  const [colleagues, setColleagues] = useState<VisibilityPerson[] | null>(null);
+  const openAdd = () => {
+    setShowModal(true);
+    if (colleagues === null) {
+      fetch("/api/contacts/people").then((r) => (r.ok ? r.json() : { people: [] }))
+        .then((b) => setColleagues((b.people ?? []).map((p: { email: string; name: string }) => ({ key: p.email, name: p.name, email: p.email }))))
+        .catch(() => setColleagues([]));
+    }
+  };
 
   // "initial": the page opens already loading; "silent": a background
   // refresh that keeps the list if it fails; "manual": the Load button.
@@ -151,21 +162,21 @@ export default function ContactsPage() {
       setSaveError("First and last name are required.");
       return;
     }
-    const target = (user.trim() || saveTo.trim());
-    if (!target) {
-      setSaveError("Pick which extension's contact book it goes in.");
+    if (visibility === "selected" && sharePeople.length === 0) {
+      setSaveError("Choose who it's for.");
       return;
     }
     setSaving(true);
     setSaveError("");
     try {
-      const saved = await saveContact({ ...form, user: target }, confirm);
+      const saved = await saveContact({ ...form, visibility, people: visibility === "selected" ? sharePeople : undefined }, confirm);
       if (!saved.ok) {
         if (saved.canceled) return;
         throw new Error(saved.error ?? "Failed to add contact");
       }
       setShowModal(false);
       setForm(EMPTY_FORM);
+      setSharePeople([]);
       load();
       // The source is recorded just after the save answers.
       setTimeout(contactMeta.reload, 4000);
@@ -215,7 +226,7 @@ export default function ContactsPage() {
           <>
             <ExportMenu data={exportData} disabled={state !== "ok" || filtered.length === 0} />
             <button
-              onClick={() => setShowModal(true)}
+              onClick={openAdd}
               className="btn btn-primary"
             >
               <Plus />
@@ -321,7 +332,7 @@ export default function ContactsPage() {
                   const name = [c.first_name, c.last_name].filter(Boolean).join(" ") || c.company || "Unnamed";
                   const phones = ([["Mobile", c.cell_phone], ["Work", c.work_phone], ["Home", c.home_phone]] as Array<[string, string | undefined]>).filter(([, n]) => n);
                   const [primaryLabel, primary] = phones[0] ?? ["", ""];
-                  const book = !c.user || c.user === "*" ? "Shared" : `Ext ${c.user}`;
+                  const book = !c.user || c.user === "*" ? "Everyone" : `Ext ${c.user}`;
                   return (
                     <li key={(c.contact_id ?? "") + i} onClick={() => (share ? shareContact(c) : c.contact_id && setOpenId(c.contact_id))} className="cursor-pointer group grid grid-cols-[minmax(0,2.3fr)_minmax(0,1.1fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_minmax(0,1fr)_6.5rem] gap-4 items-center px-4 py-3 hover:bg-surface-2 transition-colors">
                       <span className="flex items-center gap-2.5 min-w-0">
@@ -421,19 +432,6 @@ export default function ContactsPage() {
           </>}
         >
             <div className="space-y-4">
-              {!user.trim() && (
-                <div>
-                  <label className="field-label">Save to extension *</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 100"
-                    value={saveTo}
-                    onChange={(e) => setSaveTo(e.target.value)}
-                    className="input"
-                  />
-                  <p className="field-hint">Whose contact book it goes in. Every extension&apos;s book shows here and names numbers in Messages.</p>
-                </div>
-              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="field-label">First name *</label>
@@ -459,6 +457,18 @@ export default function ContactsPage() {
               <div>
                 <label className="field-label">Email</label>
                 <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} className="input" />
+              </div>
+              <div className="pt-1">
+                <VisibilityPicker
+                  value={visibility} onChange={setVisibility}
+                  people={colleagues ?? []} selected={sharePeople} onSelectedChange={setSharePeople}
+                  disabled={saving}
+                  hints={{
+                    personal: "In your contact book and on your phones",
+                    selected: "A copy in each person's contact book and phones",
+                    company: "In the company book, on every phone",
+                  }}
+                />
               </div>
               {saveError && <p className="text-xs text-ink-rose">{saveError}</p>}
             </div>

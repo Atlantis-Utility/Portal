@@ -46,10 +46,15 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   overwrites the first one's details instead of adding an entry (verified
   2026-11-23). The contacts route refuses a same-name save with a 409 until
   the caller confirms a replace (`lib/contact-save.ts`).
-- **Making a contact shared via the API is unsolved**: `shared=yes` on
-  create is accepted (200) but ignored, and the call updates the existing
-  same-name contact instead. Ask RingLogix for the parameter before
-  guessing further on the live PBX.
+- **Shared (company-wide) contacts are created through v2**: v1 `contact/create`
+  with `shared=yes` is accepted (200) but ignored and updates a same-name
+  contact instead; v2 `POST /domains/{d}/contacts` with `name-first-name`,
+  `name-last-name`, `phonenumber-cell`… answers 200 with the new `unique-id`
+  and the contact is in the shared book (verified 2026-12-17, test contact
+  deleted again with a 202). "Who can see this" on Add contact
+  (`lib/contact-share.ts`): Just me = the saver's extension book, Selected
+  people = a copy in each chosen person's book, Everyone = the shared book.
+  Non-administrators see only the shared book and their own on Contacts.
 - **Editing a contact goes through v2 by id**, which sidesteps the by-name
   match: `PUT /domains/{d}/users/{u}/contacts/{unique-id}` (or
   `/domains/{d}/contacts/{id}` for the shared book) is a partial update and

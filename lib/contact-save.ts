@@ -12,7 +12,11 @@ import { formatPhone } from "@/lib/utils";
  * this turns the refusal into a question and only overwrites on a yes.
  */
 export interface ContactFields {
-  user: string;
+  /** One book by extension (Messages), or leave it out and say who it's for. */
+  user?: string;
+  visibility?: "personal" | "selected" | "company";
+  /** Emails of the people it's for, when visibility is "selected". */
+  people?: string[];
   first_name: string;
   last_name: string;
   company?: string;

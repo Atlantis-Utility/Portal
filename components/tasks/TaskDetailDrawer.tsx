@@ -8,6 +8,7 @@ import DateTimePicker from "@/components/ui/DateTimePicker";
 import TimePicker from "@/components/ui/TimePicker";
 import Select from "@/components/ui/Select";
 import { useEmployees } from "@/lib/db/employees";
+import VisibilityPicker, { type Visibility } from "@/components/ui/VisibilityPicker";
 import { getErrorMessage } from "@/lib/utils";
 import Link from "next/link";
 import {
@@ -73,6 +74,8 @@ const emptyForm = {
   dueDateTbd: false,
   tagsStr: "",
   assignees: [] as string[],
+  visibility: "personal" as Visibility,
+  sharedWith: [] as string[],
   meetingDate: "",
   meetingTime: "",
   meetingUrl: "",
@@ -120,6 +123,8 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
         dueDateTbd:  card.dueDateTbd ?? false,
         tagsStr:     card.tags.join(", "),
         assignees:   [...card.assignees],
+        visibility:  card.visibility ?? "personal",
+        sharedWith:  [...(card.sharedWith ?? [])],
         meetingDate: card.meetingDate ?? "",
         meetingTime: card.meetingTime ?? "",
         meetingUrl:  card.meetingUrl  ?? "",
@@ -156,6 +161,8 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
         dueDateTbd:  form.dueDateTbd || undefined,
         tags:        form.tagsStr.split(",").map((t) => t.trim()).filter(Boolean),
         assignees:   form.assignees,
+        visibility:  form.visibility,
+        sharedWith:  form.visibility === "selected" ? form.sharedWith : [],
       };
       if (card.type === "meeting") {
         patch.meetingDate = form.meetingDate;
@@ -397,6 +404,15 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
               );
             })}
           </div>
+
+          <div className="border-t border-line pt-4">
+            <VisibilityPicker
+              value={form.visibility} onChange={(v) => setF("visibility", v)}
+              people={employees.map((e) => ({ key: e.name, name: e.name, email: e.email }))}
+              selected={form.sharedWith} onSelectedChange={(k) => setF("sharedWith", k)}
+              hints={{ personal: "You and the people assigned", selected: "Plus the people you choose", company: "Everyone at the company" }}
+            />
+          </div>
         </div>
       </Drawer>
     );
@@ -588,6 +604,16 @@ export default function TaskDetailDrawer({ card, open, onClose, onUpdate, onDele
             <TagChips tags={card.tags} max={20} />
           </div>
         )}
+
+        {/* Who can see it */}
+        <div>
+          <p className="text-xs font-medium text-fg-subtle mb-2">Who can see this</p>
+          <p className="text-sm text-fg">
+            {card.visibility === "company" ? "Everyone at the company"
+              : card.visibility === "selected" ? `You, the people assigned, and ${(card.sharedWith ?? []).join(", ") || "nobody else yet"}`
+              : "Just you and the people assigned"}
+          </p>
+        </div>
 
         {/* Assignees */}
         <div>

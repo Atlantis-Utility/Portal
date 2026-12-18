@@ -5,6 +5,8 @@ import { getContacts, createContact, updateContact, deleteContact, isConfigured,
 import { ringlogixFailure } from "@/lib/ringlogix-response";
 import { readAllBooks } from "@/lib/contact-books";
 import { requireAdmin, requireEmployee, ApiAuthError } from "@/lib/api-auth";
+import { extensionFor } from "@/lib/phone";
+import { colleaguesWithBooks, createSharedContact, type ContactVisibility } from "@/lib/contact-share";
 
 /**
  * These three had no guard on them at all: anybody who could reach the
@@ -25,13 +27,23 @@ export async function GET(req: NextRequest) {
   const domain = await tenantDomain();
   const user   = p.get("user") ?? "";
   try {
-    await requireEmployee();
+    const actor = await requireEmployee();
     // No extension named: every book at once - the shared one and each
     // extension's - which is the set Messages uses to name numbers. A
     // contact saved from a conversation lands in that conversation's
     // extension, so a one-book view kept missing them.
     if (!user || user === "all") {
-      return NextResponse.json(await readAllBooks(domain));
+      const all = await readAllBooks(domain);
+      if (actor.isAdmin) return NextResponse.json(all);
+      // Everyone else sees the company-wide book and their own: a contact
+      // saved "just for me" stays theirs (and their copies of ones shared
+      // with them, which are in their book).
+      const mine = await extensionFor(actor.accountId, actor.email);
+      return NextResponse.json(all.filter((c) => c.user === "*" || (mine && c.user === mine)));
+    }
+    if (!actor.isAdmin) {
+      const mine = await extensionFor(actor.accountId, actor.email);
+      if (user !== "*" && user !== mine) return NextResponse.json({ error: "That contact book isn't yours." }, { status: 403 });
     }
     const data = await getContacts(domain, user, {
       first_name: p.get("first_name") ?? undefined,
@@ -50,6 +62,8 @@ export async function POST(req: NextRequest) {
     const actor = await requireEmployee();
     const body = await req.json();
     const domain = await tenantDomain();
+    const visibility = body.visibility as ContactVisibility | undefined;
+    if (visibility) return saveByVisibility(actor, domain, visibility, body);
     const user = String(body.user ?? "").trim();
     if (!user) return NextResponse.json({ error: "Which extension's contact book should it go in?" }, { status: 400 });
 
@@ -95,6 +109,75 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return refuse(err);
   }
+}
+
+/**
+ * A contact saved with "who can see it": written into the company-wide book,
+ * the saver's own book, or a copy in each chosen person's book. A same-name
+ * contact in any of those books stops the save (409, naming who is there)
+ * until the caller confirms a replace, as for a single book.
+ */
+async function saveByVisibility(
+  actor: Awaited<ReturnType<typeof requireEmployee>>,
+  domain: string,
+  visibility: ContactVisibility,
+  body: Record<string, unknown>,
+) {
+  const mine = await extensionFor(actor.accountId, actor.email);
+  let books: string[];
+  if (visibility === "company") books = ["*"];
+  else if (visibility === "personal") {
+    if (!mine) return NextResponse.json({ error: "You don't have an extension yet, so you have no contact book of your own. Choose Everyone, or the people it's for." }, { status: 400 });
+    books = [mine];
+  } else {
+    const wanted = new Set((Array.isArray(body.people) ? body.people : []).map((e) => String(e).toLowerCase()));
+    if (!wanted.size) return NextResponse.json({ error: "Choose who it's for." }, { status: 400 });
+    const colleagues = (await colleaguesWithBooks(actor.accountId)).filter((c) => wanted.has(c.email));
+    books = [...new Set([...(mine ? [mine] : []), ...colleagues.map((c) => c.extension)])];
+    if (!colleagues.length) return NextResponse.json({ error: "None of those people has an extension, so they have no contact book." }, { status: 400 });
+  }
+
+  const fields = {
+    first_name: String(body.first_name ?? "").trim(), last_name: String(body.last_name ?? "").trim(),
+    company: String(body.company ?? ""), email: String(body.email ?? ""),
+    cell_phone: String(body.cell_phone ?? ""), work_phone: String(body.work_phone ?? ""), home_phone: String(body.home_phone ?? ""),
+  };
+  if (!fields.first_name || !fields.last_name) return NextResponse.json({ error: "First and last name are required." }, { status: 400 });
+
+  if (body.replace !== true) {
+    invalidateRinglogixCache("rl:contact:");
+    const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
+    for (const book of books) {
+      const rows = ((await getContacts(domain, book).catch(() => [])) ?? []) as Array<Record<string, unknown>>;
+      const clash = rows.find((c) => (book === "*" || String(c.shared) !== "true")
+        && norm(c.first_name) === norm(fields.first_name) && norm(c.last_name) === norm(fields.last_name));
+      if (clash) {
+        return NextResponse.json({
+          error: "A contact with that name is already in this book.",
+          existing: {
+            name: `${String(clash.first_name ?? "")} ${String(clash.last_name ?? "")}`.trim(),
+            book: book === "*" ? "the company-wide book" : `extension ${book}'s book`,
+            phone: String(clash.cell_phone || clash.work_phone || clash.home_phone || ""),
+            company: String(clash.company ?? ""),
+          },
+        }, { status: 409 });
+      }
+    }
+  }
+
+  const failed: string[] = [];
+  for (const book of books) {
+    try {
+      if (book === "*") await createSharedContact(domain, fields);
+      else await createContact(domain, book, fields.first_name, fields.last_name, fields);
+      after(() => recordPortalContact({ accountId: actor.accountId, domain, book, first: fields.first_name, last: fields.last_name, by: actor.name || actor.email }));
+    } catch {
+      failed.push(book === "*" ? "the company-wide book" : `extension ${book}`);
+    }
+  }
+  invalidateRinglogixCache("rl:contact:");
+  if (failed.length === books.length) return NextResponse.json({ error: "The phone system didn't save the contact. Try again." }, { status: 502 });
+  return NextResponse.json({ ok: true, books, failed });
 }
 
 export async function DELETE(req: NextRequest) {

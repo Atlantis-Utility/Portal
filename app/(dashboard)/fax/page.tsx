@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus, RefreshCw, Search, FileText, FileDown, Inbox, Send, Printer, AlertTriangle, Loader2,
-  X, Paperclip, Upload, CheckCircle2, Clock3, ExternalLink, ChevronRight,
+  X, Paperclip, Upload, Camera, CheckCircle2, Clock3, ExternalLink, ChevronRight,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import StatCard from "@/components/ui/StatCard";
@@ -39,7 +39,39 @@ interface Loaded { days: number; numbers: Array<{ number: string; label: string 
 
 const RANGES = [{ days: 7, label: "7 days" }, { days: 30, label: "30 days" }, { days: 90, label: "90 days" }] as const;
 const MAX_BYTES = 4 * 1024 * 1024;
-const ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,.odt,.jpg,.jpeg,.png,.gif,.tif,.tiff";
+const ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,.odt,.jpg,.jpeg,.png,.gif,.tif,.tiff,.heic,.heif,.webp";
+
+/**
+ * A photo, made fax-sized: a phone camera's 3-8 MB picture becomes a JPEG
+ * about 2000px on its long side (a fax page is 1700 x 2200 at "Fine"), on
+ * white, usually a few hundred KB. HEIC/WebP come out as JPEG, which the fax
+ * service takes. createImageBitmap applies the photo's own rotation. Anything
+ * that can't be decoded is sent as it is and the server decides.
+ */
+async function faxReadyImage(file: File, n: number): Promise<File> {
+  const isImage = file.type.startsWith("image/") || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name);
+  if (!isImage || /\.(gif|tiff?)$/i.test(file.name)) return file;
+  if (file.size < 700_000 && /\.(jpe?g|png)$/i.test(file.name)) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0, w, h);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.82));
+    if (!blob) return file;
+    const base = file.name.replace(/\.[^.]+$/, "").replace(/^image$/i, "");
+    return new File([blob], `${base || `photo-${n}`}.jpg`, { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
 
 const phone = (n: string) => formatPhone(n.replace(/^1(?=\d{10}$)/, "")) || n;
 const dayLabel = (ms: number) => {
@@ -410,17 +442,29 @@ function Compose({ numbers, onClose, onSent }: { numbers: Array<{ number: string
   const [err, setErr] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const [preparing, setPreparing] = useState(false);
+  // Previews for the pictures attached, released when they change.
+  const previews = useMemo(() => files.map((f) => (f.type.startsWith("image/") ? URL.createObjectURL(f) : "")), [files]);
+  useEffect(() => () => previews.forEach((u) => u && URL.revokeObjectURL(u)), [previews]);
 
   const total = files.reduce((n, f) => n + f.size, 0);
   const validTo = to.map((t) => t.replace(/\D/g, "")).filter((d) => d.length === 10 || (d.length === 11 && d.startsWith("1")));
   const badTo = to.some((t) => t.trim() && !validTo.includes(t.replace(/\D/g, "")));
-  const ready = validTo.length > 0 && !badTo && (files.length > 0 || cover) && total <= MAX_BYTES && !busy;
+  const ready = validTo.length > 0 && !badTo && (files.length > 0 || cover) && total <= MAX_BYTES && !busy && !preparing;
 
-  const add = (list: FileList | null) => {
+  const add = async (list: FileList | null) => {
     // Copy now: a FileList is live, and the input is cleared right after.
     const picked = list ? Array.from(list) : [];
     if (!picked.length) return;
-    setFiles((prev) => [...prev, ...picked].slice(0, 10));
+    setPreparing(true);
+    try {
+      const start = files.length;
+      const ready = await Promise.all(picked.map((f, i) => faxReadyImage(f, start + i + 1)));
+      setFiles((prev) => [...prev, ...ready].slice(0, 10));
+    } finally {
+      setPreparing(false);
+    }
   };
 
   const send = async () => {
@@ -487,30 +531,49 @@ function Compose({ numbers, onClose, onSent }: { numbers: Array<{ number: string
 
         <div>
           <span className="field-label">Documents</span>
-          <div
-            onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={(e) => { e.preventDefault(); setDrag(false); add(e.dataTransfer.files); }}
-            onClick={() => input.current?.click()}
-            className={`rounded-xl border-2 border-dashed px-4 py-6 text-center cursor-pointer transition-colors ${drag ? "border-brand bg-tint-blue" : "border-line hover:bg-surface-2"}`}
-          >
-            <Upload className="w-5 h-5 mx-auto text-fg-subtle" />
-            <p className="text-sm text-fg mt-1.5">Drop files here or <span className="text-ink-blue font-medium">choose</span></p>
-            <p className="text-xs text-fg-subtle mt-0.5">PDF, Word, Excel or images · 4 MB in all</p>
-            <input ref={input} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button" onClick={() => camera.current?.click()} disabled={preparing}
+              className="rounded-xl border border-line bg-surface hover:bg-surface-2 px-4 py-5 text-center transition-colors disabled:opacity-60"
+            >
+              <span className="w-10 h-10 mx-auto rounded-full bg-brand-tint text-brand-strong flex items-center justify-center"><Camera className="w-5 h-5" /></span>
+              <span className="block text-sm font-semibold text-fg mt-2">Take a photo</span>
+              <span className="block text-xs text-fg-subtle mt-0.5">Snap a page with your camera</span>
+              <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void add(e.target.files); e.target.value = ""; }} />
+            </button>
+            <div
+              role="button" tabIndex={0}
+              onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+              onDragLeave={() => setDrag(false)}
+              onDrop={(e) => { e.preventDefault(); setDrag(false); void add(e.dataTransfer.files); }}
+              onClick={() => input.current?.click()}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.current?.click(); } }}
+              className={`rounded-xl border-2 border-dashed px-4 py-5 text-center cursor-pointer transition-colors ${drag ? "border-brand bg-brand-tint" : "border-line hover:bg-surface-2"}`}
+            >
+              <span className="w-10 h-10 mx-auto rounded-full bg-surface-3 text-fg-muted flex items-center justify-center"><Upload className="w-5 h-5" /></span>
+              <span className="block text-sm font-semibold text-fg mt-2">Choose files</span>
+              <span className="block text-xs text-fg-subtle mt-0.5">PDF, Word, Excel or photos, or drop them here</span>
+              <input ref={input} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { void add(e.target.files); e.target.value = ""; }} />
+            </div>
           </div>
+          {preparing && <p className="text-xs text-fg-muted mt-2 flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Getting the photo ready…</p>}
           {files.length > 0 && (
             <ul className="mt-2 space-y-1.5">
               {files.map((f, i) => (
-                <li key={`${f.name}${i}`} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm">
-                  <Paperclip className="w-4 h-4 text-fg-subtle shrink-0" />
+                <li key={`${f.name}${i}`} className="flex items-center gap-3 rounded-lg border border-line px-3 py-2 text-sm">
+                  {previews[i]
+                    // A local preview (blob:), which next/image can't optimise.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={previews[i]} alt="" className="w-10 h-12 rounded-md object-cover border border-line shrink-0 bg-surface-2" />
+                    : <Paperclip className="w-4 h-4 text-fg-subtle shrink-0" />}
                   <span className="truncate text-fg">{f.name}</span>
                   <span className="ml-auto text-xs text-fg-subtle shrink-0">{size(f.size)}</span>
-                  <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Remove ${f.name}`} onClick={() => setFiles((p) => p.filter((_, j) => j !== i))}><X /></button>
+                  <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Remove ${f.name}`} data-tip="Remove" onClick={() => setFiles((p) => p.filter((_, j) => j !== i))}><X /></button>
                 </li>
               ))}
             </ul>
           )}
+          <p className="text-xs text-fg-subtle mt-2">4 MB in all. Photos are made fax-sized automatically.</p>
           {total > MAX_BYTES && <p className="text-xs text-ink-rose mt-1.5">That&apos;s {size(total)}; faxes can carry 4 MB at most.</p>}
         </div>
 

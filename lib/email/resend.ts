@@ -102,3 +102,29 @@ export async function sendEmail(opts: {
     throw new Error(`Resend send failed ${res.status}: ${text.slice(0, 300)}`);
   }
 }
+
+/**
+ * One plain-text message from a given address, with files attached. Used for
+ * email-to-fax, where the phone system only accepts a fax account's own
+ * address as the sender, so the fixed RESEND_FROM_EMAIL won't do. The address
+ * must be on a domain Resend has verified (atlantisutility.com).
+ */
+export async function sendEmailAs(opts: {
+  from: string;
+  to: string;
+  subject: string;
+  text: string;
+  attachments: Array<{ filename: string; content: string /* base64 */ }>;
+}): Promise<void> {
+  if (!RESEND_API_KEY) throw new Error("EMAIL_NOT_CONFIGURED");
+  const res = await fetch(RESEND_API_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json", "User-Agent": "atlantis-erp" },
+    body: JSON.stringify({ from: opts.from, to: [opts.to], subject: opts.subject, text: opts.text, attachments: opts.attachments }),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Resend send failed ${res.status}: ${text.slice(0, 300)}`);
+  }
+}

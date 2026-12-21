@@ -309,6 +309,17 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   account's. Portal sends carry a `uuid` that `fax_sends` maps to the
   sender's name. Webhooks carry no signature, so a receiver must put a
   secret in its URL.
+- **IP fax (Pangea) can be set up and sent from** (2026-12-21, AT Demo 284184):
+  v1 `fax/create` with `domain`, `user`, `phonenumber` (10 digits; `number`
+  is 400 "Missing phonenumber") answers 202 and the account reads back with
+  `fax/read`; `fax/update` answered 202 but changed nothing (fax-to-email and
+  report emails are set by hand in the PBX portal, Fax → Settings). The number
+  routes `to-connection` → `central.ipfax.net` (parameter = domain). Sending
+  is email-to-fax only: mail `<10 or 11 digits>@ipfax.net` from the fax
+  user's own email (body = cover sheet, subject dropped); there is no API for
+  history or delivery results. `fax_numbers.provider = 'ipfax'` +
+  `sender_email` (migration-fax-ipfax.sql) make `sendFax` go that way through
+  Resend, and the Fax page lists only the portal's own sends (`fax_sends`).
 - **Moving a phone between extensions** is Replace with "Move it here"
   (`takeOver`): the phone's entry and layout come off the extension it was
   on (snapshotted, undoable), then it's set up as the old phone's copy.

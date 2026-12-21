@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "crypto";
 import { createServiceRoleClient } from "./supabase/server";
 import { withCache, invalidate } from "./server-cache";
+import { sendEmailAs } from "./email/resend";
 
 /**
  * Fax, through HumbleFax (api.humblefax.com). Our fax numbers are forwarded
@@ -62,16 +63,33 @@ export function faxNumber(raw: string): string {
 
 // ── Which numbers an account has ─────────────────────────────────────────
 
-export interface AccountFaxNumber { number: string; label: string }
+/** "ipfax": sends by email-to-fax through the phone system; nothing to read back. */
+export type FaxProvider = "humblefax" | "ipfax";
+export interface AccountFaxNumber { number: string; label: string; provider: FaxProvider }
+interface FaxNumberRow extends AccountFaxNumber { senderEmail: string }
 
-export async function faxNumbersFor(accountId: string): Promise<AccountFaxNumber[]> {
+async function faxNumberRows(accountId: string): Promise<FaxNumberRow[]> {
   const db = createServiceRoleClient();
-  const { data, error } = await db.from("fax_numbers").select("number, label").eq("account_id", accountId).order("number");
+  const full = await db.from("fax_numbers").select("number, label, provider, sender_email").eq("account_id", accountId).order("number");
+  let data: Array<Record<string, unknown>> | null = full.data;
+  let error = full.error;
+  // Before migration-fax-ipfax.sql: every number is the fax service's.
+  if (error && /provider|sender_email/.test(error.message)) ({ data, error } = await db.from("fax_numbers").select("number, label").eq("account_id", accountId).order("number"));
   if (error) {
     if (/fax_numbers/.test(error.message)) throw new FaxError("Fax needs supabase/migration-fax.sql run first.", 503);
     throw new FaxError(error.message, 500);
   }
-  return (data ?? []).map((r) => ({ number: String(r.number), label: String(r.label ?? "") }));
+  return (data ?? []).map((r) => ({
+    number: String(r.number),
+    label: String(r.label ?? ""),
+    provider: r.provider === "ipfax" ? "ipfax" : "humblefax",
+    senderEmail: String(r.sender_email ?? ""),
+  }));
+}
+
+/** The account's fax numbers, as the browser may see them. */
+export async function faxNumbersFor(accountId: string): Promise<AccountFaxNumber[]> {
+  return (await faxNumberRows(accountId)).map(({ number, label, provider }) => ({ number, label, provider }));
 }
 
 // ── Faxes ────────────────────────────────────────────────────────────────
@@ -97,6 +115,10 @@ export interface Fax {
   lastError?: string;
   /** The tag the portal sent it with (fax_sends.uuid). */
   tag?: string;
+  /** Sent by email-to-fax: no copy or delivery result to show here. */
+  byEmail?: boolean;
+  /** Files sent, for email-to-fax sends. */
+  files?: string[];
 }
 
 /** One recipient of a sent fax, and every call HumbleFax made to them. */
@@ -203,6 +225,31 @@ async function sentFor(number: string, days: number): Promise<Fax[]> {
   return out;
 }
 
+/** What the portal sent from an email-to-fax number: the only record there is. */
+async function emailSendsFor(accountId: string, number: string, days: number): Promise<Fax[]> {
+  const db = createServiceRoleClient();
+  const since = new Date(Date.now() - days * 86400_000).toISOString();
+  const { data, error } = await db.from("fax_sends").select("uuid, to_numbers, sent_by_name, created_at, subject, file_names")
+    .eq("account_id", accountId).eq("from_number", number).gte("created_at", since).order("created_at", { ascending: false }).limit(500);
+  if (error) return [];
+  return (data ?? []).map((r) => ({
+    id: String(r.uuid),
+    direction: "out" as const,
+    at: Date.parse(String(r.created_at)) || 0,
+    status: "submitted",
+    ourNumber: number,
+    remote: (r.to_numbers as string[] | null) ?? [],
+    remoteName: "",
+    pages: 0,
+    subject: String(r.subject ?? ""),
+    sentBy: String(r.sent_by_name ?? ""),
+    source: "portal",
+    tag: String(r.uuid),
+    byEmail: true,
+    files: (r.file_names as string[] | null) ?? [],
+  }));
+}
+
 /** Who in the portal sent which fax (HumbleFax only knows "the API"). */
 async function portalSenders(accountId: string): Promise<Map<string, string>> {
   const db = createServiceRoleClient();
@@ -215,6 +262,7 @@ export async function listFaxes(accountId: string, days: number): Promise<{ numb
   const faxes: Fax[] = [];
   let truncated = false;
   for (const n of numbers) {
+    if (n.provider === "ipfax") { faxes.push(...(await emailSendsFor(accountId, n.number, days))); continue; }
     faxes.push(...(await incomingFor(n.number, days)));
     const sent = await sentFor(n.number, days);
     if (sent.length >= MAX_SENT_DETAILS) truncated = true;
@@ -262,7 +310,7 @@ export interface SendInput {
 }
 
 export async function sendFax(actor: { accountId: string; email: string; name: string }, input: SendInput): Promise<{ id: string }> {
-  const numbers = await faxNumbersFor(actor.accountId);
+  const numbers = await faxNumberRows(actor.accountId);
   const from = faxNumber(input.from) || numbers[0]?.number || "";
   if (!numbers.some((n) => n.number === from)) throw new FaxError("That isn't one of your fax numbers.", 400);
   const to = [...new Set(input.to.map(faxNumber))];
@@ -274,6 +322,8 @@ export async function sendFax(actor: { accountId: string; email: string; name: s
   for (const f of input.files) if (!FAX_TYPES.test(f.name)) throw new FaxError(`${f.name}: send a PDF, Word document or image.`, 415);
 
   const uuid = randomUUID();
+  const line = numbers.find((n) => n.number === from)!;
+  if (line.provider === "ipfax") return sendByEmail(actor, line, to, input, uuid);
   const json: Record<string, unknown> = {
     recipients: to.map(Number),
     fromNumber: Number(from),
@@ -309,4 +359,58 @@ export async function sendFax(actor: { accountId: string; email: string; name: s
   });
   invalidate(`fax:out:${from}:`);
   return { id };
+}
+
+/**
+ * Email-to-fax through the phone system's IP fax: one email per recipient to
+ * <number>@ipfax.net, from the fax account's own address (anything else is
+ * refused). The body becomes the cover sheet; the subject isn't sent. Whether
+ * it went through is only reported by email to that address.
+ */
+async function sendByEmail(
+  actor: { accountId: string; email: string; name: string },
+  line: FaxNumberRow,
+  to: string[],
+  input: SendInput,
+  uuid: string,
+): Promise<{ id: string }> {
+  if (!line.senderEmail) throw new FaxError("This fax number isn't fully set up yet. Ask an administrator.", 503);
+  const attachments = await Promise.all(input.files.map(async (f) => ({
+    filename: f.name.replace(/[^\w.\- ]/g, "_"),
+    content: Buffer.from(await f.arrayBuffer()).toString("base64"),
+  })));
+  const cover = input.cover
+    ? [
+        input.toName?.trim() && `To: ${input.toName.trim().slice(0, 200)}`,
+        `From: ${actor.name.slice(0, 200)}`,
+        input.subject?.trim() && `Re: ${input.subject.trim().slice(0, 1000)}`,
+        input.message?.trim() && `\n${input.message.trim().slice(0, 9000)}`,
+      ].filter(Boolean).join("\n")
+    : "";
+  const from = line.label ? `${line.label.replace(/[<>"]/g, "")} <${line.senderEmail}>` : line.senderEmail;
+  const sent: string[] = [];
+  for (const n of to) {
+    try {
+      await sendEmailAs({ from, to: `${n}@ipfax.net`, subject: input.subject?.trim() || "Fax", text: cover, attachments });
+      sent.push(n);
+    } catch (err) {
+      console.error("[fax:ipfax] send failed", err);
+      if (!sent.length) throw new FaxError("The fax service didn't accept the fax. Try again in a minute.", 502);
+      break;
+    }
+  }
+  const db = createServiceRoleClient();
+  const row = {
+    account_id: actor.accountId, uuid, hf_id: null, from_number: line.number, to_numbers: sent,
+    sent_by_email: actor.email, sent_by_name: actor.name,
+    subject: input.subject?.trim().slice(0, 1000) ?? "", file_names: input.files.map((f) => f.name),
+  };
+  const { error } = await db.from("fax_sends").insert(row);
+  if (error && /subject|file_names/.test(error.message)) {
+    const { subject: _s, file_names: _f, ...old } = row;
+    void _s; void _f;
+    await db.from("fax_sends").insert(old);
+  }
+  if (sent.length < to.length) throw new FaxError(`Sent to ${sent.map((n) => n.slice(1)).join(", ")} only. The rest didn't go: try them again.`, 502);
+  return { id: uuid };
 }

@@ -29,13 +29,17 @@ interface Fax {
   source: string;
   recipients?: Recipient[];
   lastError?: string;
+  /** Sent by email through the phone system: no copy or delivery result here. */
+  byEmail?: boolean;
+  files?: string[];
 }
 interface Recipient {
   number: string;
   status: string;
   calls: Array<{ at: number; status: string; pagesSent: number; reason: string; seconds: number }>;
 }
-interface Loaded { days: number; numbers: Array<{ number: string; label: string }>; faxes: Fax[]; truncated: boolean }
+interface FaxLine { number: string; label: string; provider?: "humblefax" | "ipfax" }
+interface Loaded { days: number; numbers: FaxLine[]; faxes: Fax[]; truncated: boolean }
 
 const RANGES = [{ days: 7, label: "7 days" }, { days: 30, label: "30 days" }, { days: 90, label: "90 days" }] as const;
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -88,6 +92,7 @@ const size = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `
 function StatusBadge({ f }: { f: Fax }) {
   const s = f.status.toLowerCase();
   if (s === "in progress") return <span className="badge badge-blue inline-flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" />Sending</span>;
+  if (s === "submitted") return <span className="badge badge-neutral">Sent</span>;
   if (s === "success") return <span className="badge badge-green">{f.direction === "in" ? "Received" : "Delivered"}</span>;
   if (s.startsWith("partial") || s === "partly sent") return <span className="badge badge-amber">{f.direction === "in" ? "Partial" : "Partly sent"}</span>;
   return <span className="badge badge-rose">Failed</span>;
@@ -283,6 +288,7 @@ function Stamp({ f }: { f: Fax }) {
   const inbound = f.direction === "in";
   const [label, tone] =
     s === "in progress" ? ["Sending", "text-ink-blue border-ink-blue/50"]
+    : s === "submitted" ? ["Sent", "text-fg-muted border-line-strong"]
     : s === "success" ? [inbound ? "Received" : "Delivered", "text-ink-green border-ink-green/50"]
     : s.startsWith("partial") || s === "partly sent" ? [inbound ? "Partial" : "Partly sent", "text-ink-amber border-ink-amber/50"]
     : ["Failed", "text-ink-rose border-ink-rose/50"];
@@ -299,7 +305,7 @@ function FaxCard({ f, onOpen }: { f: Fax; onOpen: () => void }) {
   const who = inbound ? (f.remoteName || phone(f.remote[0] ?? "") || "Unknown sender") : f.remote.map(phone).join(", ") || "–";
   const meta = inbound
     ? [f.remoteName ? phone(f.remote[0] ?? "") : "", `to ${phone(f.ourNumber)}`]
-    : [f.sentBy ? `Sent by ${f.sentBy}` : f.source === "email" ? "Sent by email" : "", f.subject ? `“${f.subject}”` : ""];
+    : [f.sentBy ? `Sent by ${f.sentBy}` : f.source === "email" ? "Sent by email" : "", f.subject ? `“${f.subject}”` : "", f.byEmail && f.files?.length ? `${f.files.length} file${f.files.length === 1 ? "" : "s"}` : ""];
   const failed = !inbound && f.lastError && f.status !== "success";
   // Every call HumbleFax made, oldest first, as dots.
   const calls = (f.recipients ?? []).flatMap((r) => r.calls).sort((x, y) => x.at - y.at);
@@ -311,7 +317,7 @@ function FaxCard({ f, onOpen }: { f: Fax; onOpen: () => void }) {
       <span className="text-[11px] text-fg-subtle tabular-nums ml-0.5">{calls.length} {calls.length === 1 ? "try" : "tries"}</span>
     </span>
   );
-  const sheetTone = f.status === "success" ? "bg-tint-green text-ink-green" : f.status === "in progress" ? "bg-tint-blue text-ink-blue" : inbound ? "bg-tint-green text-ink-green" : "bg-tint-rose text-ink-rose";
+  const sheetTone = f.byEmail ? "bg-surface-2 text-fg-muted" : f.status === "success" ? "bg-tint-green text-ink-green" : f.status === "in progress" ? "bg-tint-blue text-ink-blue" : inbound ? "bg-tint-green text-ink-green" : "bg-tint-rose text-ink-rose";
   return (
     <li>
       <button
@@ -356,8 +362,8 @@ function FaxViewer({ fax, onClose }: { fax: Fax | null; onClose: () => void }) {
       onClose={onClose}
       width="xl"
       title={fax ? (inbound ? `Fax from ${fax.remoteName || phone(fax.remote[0] ?? "") || "unknown"}` : `Fax to ${fax.remote.map(phone).join(", ")}`) : ""}
-      subtitle={fax ? `${when(fax.at)} · ${fax.pages} page${fax.pages === 1 ? "" : "s"}` : undefined}
-      footer={fax && (
+      subtitle={fax ? (fax.byEmail ? when(fax.at) : `${when(fax.at)} · ${fax.pages} page${fax.pages === 1 ? "" : "s"}`) : undefined}
+      footer={fax && !fax.byEmail && (
         <div className="flex items-center gap-2 justify-end">
           <a className="btn btn-secondary" href={url} target="_blank" rel="noreferrer"><ExternalLink />Open in a tab</a>
           <a className="btn btn-primary" href={`${url}?download`}><FileDown />Download PDF</a>
@@ -383,7 +389,17 @@ function FaxViewer({ fax, onClose }: { fax: Fax | null; onClose: () => void }) {
             </div>
           )}
           {!inbound && fax.recipients && fax.recipients.length > 0 && <DeliveryLog recipients={fax.recipients} />}
-          {fax.status === "in progress"
+          {fax.byEmail ? (
+            <div className="rounded-xl border border-line px-4 py-4 space-y-3 text-[13px]">
+              {fax.files && fax.files.length > 0 && (
+                <div>
+                  <p className="text-fg-subtle mb-1.5">Files sent</p>
+                  <ul className="space-y-1">{fax.files.map((n, i) => <li key={i} className="flex items-center gap-2 text-fg"><FileText className="w-4 h-4 text-fg-subtle shrink-0" /><span className="truncate">{n}</span></li>)}</ul>
+                </div>
+              )}
+              <p className="text-fg-muted">Handed to the phone system to fax out from {phone(fax.ourNumber)}. Whether it went through is emailed to this fax number&apos;s inbox, so no copy or delivery result shows here.</p>
+            </div>
+          ) : fax.status === "in progress"
             ? <p className="text-sm text-fg-muted rounded-lg bg-surface-2 px-4 py-10 text-center">Still sending. The copy appears here once it&apos;s through.</p>
             : <iframe key={url} src={url} title="Fax" className="w-full h-[70vh] rounded-lg border border-line bg-surface-2" />}
         </div>
@@ -430,7 +446,7 @@ function DeliveryLog({ recipients }: { recipients: Recipient[] }) {
   );
 }
 
-function Compose({ numbers, onClose, onSent }: { numbers: Array<{ number: string; label: string }>; onClose: () => void; onSent: () => void }) {
+function Compose({ numbers, onClose, onSent }: { numbers: FaxLine[]; onClose: () => void; onSent: () => void }) {
   const [from, setFrom] = useState(numbers[0]?.number ?? "");
   const [to, setTo] = useState<string[]>([""]);
   const [files, setFiles] = useState<File[]>([]);
@@ -503,6 +519,11 @@ function Compose({ numbers, onClose, onSent }: { numbers: Array<{ number: string
       <div className="space-y-5">
         {err && <p className="text-sm rounded-lg px-4 py-3 bg-tint-rose text-ink-rose">{err}</p>}
 
+        {numbers.find((n) => n.number === from)?.provider === "ipfax" && (
+          <p className="text-[13px] rounded-lg px-4 py-3 bg-surface-2 text-fg-muted">
+            This number faxes through the phone system. The delivery report goes to the fax number&apos;s email inbox instead of showing here.
+          </p>
+        )}
         {numbers.length > 1 && (
           <label className="block">
             <span className="field-label">From</span>

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/server";
-import { approveJob, discardJob } from "@/lib/pbx/assistant";
+import { approveJob, discardJob, revisePlan } from "@/lib/pbx/assistant";
 import { revertJob } from "@/lib/pbx/jobs";
 import { PbxError, refuse } from "@/lib/pbx/guard";
 import { serviceSystem } from "@/lib/pbx/service";
@@ -20,8 +20,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const ctx = await serviceSystem(req, new URL(req.url).searchParams.get("account"));
     const id = Number((await params).id);
     if (!Number.isInteger(id) || id < 1) throw new PbxError("Which job?");
-    const { action } = (await req.json().catch(() => ({}))) as { action?: string };
+    const { action, answer } = (await req.json().catch(() => ({}))) as { action?: string; answer?: string };
     if (action === "approve") return NextResponse.json(await approveJob(ctx, id));
+    if (action === "revise") {
+      const text = String(answer ?? "").trim();
+      if (!text) throw new PbxError("Say what to change, or answer the questions.");
+      return NextResponse.json({ ok: true, id: await revisePlan(ctx, id, text.slice(0, 4000)) });
+    }
     if (action === "discard") { await discardJob(ctx, id); return NextResponse.json({ ok: true }); }
     if (action === "revert") {
       const { data: job } = await createServiceRoleClient().from("pbx_jobs")
@@ -32,7 +37,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const r = await revertJob(job);
       return NextResponse.json({ ok: r.outcome === "reverted", message: r.outcome === "reverted" ? "Put back and checked 3 times." : r.detail ?? "It couldn't be put back." });
     }
-    throw new PbxError("Approve, discard or revert?");
+    throw new PbxError("Approve, revise, discard or revert?");
   } catch (err) {
     return refuse(err);
   }

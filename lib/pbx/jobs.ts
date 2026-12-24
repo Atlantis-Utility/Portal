@@ -9,6 +9,7 @@ import { getChange, undoneBy, type Change } from "./changes";
 import type { SystemCtx } from "./guard";
 import { undoChange } from "./undo";
 import { core, readOne } from "./write";
+import { askedText } from "./request-text";
 
 /**
  * Temporary phone-system changes put back on time (pbx_jobs.revert_by).
@@ -112,7 +113,8 @@ async function restored(ctx: SystemCtx, c: Change): Promise<boolean | null> {
       const days = (x: Raw) => (Array.isArray(x["timeframe-days-of-week-array"]) ? (x["timeframe-days-of-week-array"] as Raw[]) : [])
         .flatMap((e) => Object.entries(e).filter(([k, v]) => /^timeframe-weekly-[a-z]+-(start|end)-time-\d+$/.test(k) && s(v) !== "").map(([k, v]) => `${k}=${s(v)}`))
         .sort();
-      const dates = (x: Raw) => canon([x["timeframe-specific-dates-array"] ?? null, x["timeframe-holiday-array"] ?? null].map((a) => (Array.isArray(a) ? a.length : 0)));
+      const pick = (a: unknown, keys: RegExp) => (Array.isArray(a) ? (a as Raw[]) : []).map((e) => Object.entries(e).filter(([k]) => keys.test(k)).map(([k, v]) => `${k}=${s(v)}`).sort().join("|")).sort();
+      const dates = (x: Raw) => canon([pick(x["timeframe-specific-dates-array"], /^timeframe-specific-dates-(begin|end)-(date|time)$/), pick(x["timeframe-holiday-array"], /^timeframe-holiday-(name|begin-date)$/)]);
       return canon(days(now)) === canon(days(before)) && dates(now) === dates(before);
     }
     case "menugreeting": {
@@ -192,7 +194,7 @@ export async function revertJob(job: Raw): Promise<RevertResult> {
     detail: failure ? `${failure} Check Phone system → Change log for ${ctx.accountName}.` : `The phone system is back as it was before, checked ${ROUNDS} times.`,
     email: jobEmail({
       phase: failure ? "revert_failed" : "reverted", account: ctx.accountName, title: s(job.title), job: id, failure,
-      request: s(job.request), flowBefore: s(job.flow_before), flowDuring: s(job.flow_after),
+      request: askedText(s(job.request)), flowBefore: s(job.flow_before), flowDuring: s(job.flow_after),
       steps: Array.isArray(job.plan) ? (job.plan as unknown[]).map((p) => s(obj(p)?.what ?? obj(p)?.summary ?? (typeof p === "string" ? p : ""))).filter(Boolean) : [],
       lines: done, rounds,
     }),

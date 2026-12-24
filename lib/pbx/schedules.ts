@@ -108,6 +108,12 @@ function weeklyEntry(weekly: Record<Day, Range[]>, template: Raw | undefined): R
   return entry;
 }
 
+/** Two lists of specific dates are the same, in any order. */
+export function sameDates(a: Schedule["dates"], b: Schedule["dates"]): boolean {
+  const key = (l: Schedule["dates"]) => JSON.stringify((l ?? []).map((d) => `${d.fromDate} ${d.fromTime}-${d.toDate} ${d.toTime}`).sort());
+  return key(a) === key(b);
+}
+
 function datesArray(dates: NonNullable<Schedule["dates"]>): Raw[] {
   if (!dates.length) throw new PbxError("Add at least one date.");
   return dates.map((d, i) => {
@@ -175,6 +181,7 @@ export async function updateSchedule(ctx: SystemCtx, id: string, input: { weekly
     want = toSchedule({ ...current, "timeframe-days-of-week-array": [entry] }, []);
   } else if (type === "specific-dates") {
     body["timeframe-specific-dates-array"] = input.dates ? datesArray(input.dates) : current["timeframe-specific-dates-array"];
+    if (input.dates) want = toSchedule({ ...current, "timeframe-specific-dates-array": body["timeframe-specific-dates-array"] }, []);
   } else if (input.weekly || input.dates) {
     throw new PbxError("Holiday timeframes are changed in the phone system for now.");
   }
@@ -185,7 +192,7 @@ export async function updateSchedule(ctx: SystemCtx, id: string, input: { weekly
     summary: `Changed the timeframe ${name}`,
     read: async () => (await readOne("timeframe", path)) ?? {},
     write: () => core("PUT", path, body),
-    check: (x) => s(x["timeframe-name"]) === name && (!want || sameWeek(toSchedule(x, []).weekly, want.weekly)),
+    check: (x) => s(x["timeframe-name"]) === name && (!want || (sameWeek(toSchedule(x, []).weekly, want.weekly) && sameDates(toSchedule(x, []).dates, want.dates))),
   });
   return toSchedule(after, []);
 }

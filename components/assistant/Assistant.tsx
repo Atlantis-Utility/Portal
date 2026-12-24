@@ -2,15 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, Check, Loader2, Mic, RotateCcw, Sparkles, Square, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Check, ChevronDown, History, Loader2, MessageSquarePlus, Mic, PencilLine, Sparkles, Square, Trash2, X } from "lucide-react";
 
 /**
  * The assistant: one chat, typed or spoken, from the top bar of every page
  * (and the ERP's, through its own proxy at `endpoint`). It looks things up
  * by itself; anything that changes something comes back as a card with
- * "Do it" (lib/ai/assistant.ts, lib/ai/act.ts). Voice is the browser's own
- * speech recognition, so there's nothing to set up; browsers without it
- * just don't show the microphone.
+ * "Do it" (lib/ai/assistant.ts, lib/ai/act.ts). Conversations are saved per
+ * person (lib/ai/chats.ts), so earlier ones can be opened from History in
+ * either app. Voice is the browser's own speech recognition, so there's
+ * nothing to set up; browsers without it just don't show the microphone.
  */
 
 interface Proposal { id: string; kind: string; title: string; lines: string[]; input: Record<string, unknown> }
@@ -20,11 +21,13 @@ interface Job {
   ai?: { understood?: string; cannot_do?: string[]; questions?: string[]; problems?: string[] };
   start_at?: string | null; revert_by?: string | null;
 }
-interface Outcome { state: "working" | "done" | "failed" | "cancelled"; message?: string; job?: Job; jobState?: "working" | "approved" | "discarded" | "failed"; jobMessage?: string }
-interface Msg { id: string; role: "user" | "assistant"; text: string; proposals?: Proposal[]; error?: boolean }
+interface Outcome { state: "working" | "done" | "failed" | "cancelled"; message?: string; job?: Job; jobState?: "working" | "revising" | "approved" | "discarded" | "failed"; jobMessage?: string }
+interface Msg { id: string; role: "user" | "assistant"; text: string; proposals?: Proposal[]; error?: boolean; context?: string }
+interface ChatSummary { id: string; title: string; updated_at: string }
 
 const STORE = "assistant.chat";
 const uid = () => Math.random().toString(36).slice(2, 10);
+const newChatId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "00000000-0000-4000-8000-" + Date.now().toString(16).padStart(12, "0").slice(-12));
 
 type Recognition = {
   lang: string; interimResults: boolean; continuous: boolean;
@@ -44,14 +47,46 @@ function when(iso?: string | null): string {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
+function ago(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
+  if (days < 1 && new Date().toDateString() === d.toDateString()) return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (days < 7) return d.toLocaleDateString(undefined, { weekday: "short" });
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** A saved conversation reopened: anything that was mid-flight when it was saved shows as not done. */
+function settled(outcomes: Record<string, Outcome>): Record<string, Outcome> {
+  const out: Record<string, Outcome> = {};
+  for (const [k, o] of Object.entries(outcomes ?? {})) {
+    if (o.state === "working") continue;
+    out[k] = o.jobState === "working" || o.jobState === "revising" ? { ...o, jobState: undefined } : o;
+  }
+  return out;
+}
+
+interface Saved { chatId: string; msgs: Msg[]; outcomes: Record<string, Outcome> }
+function restore(): Saved {
+  const blank = { chatId: newChatId(), msgs: [], outcomes: {} };
+  if (typeof window === "undefined") return blank;
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(STORE) ?? "null") as Partial<Saved> | Msg[] | null;
+    if (!raw || Array.isArray(raw)) return blank;
+    return { chatId: raw.chatId || blank.chatId, msgs: raw.msgs ?? [], outcomes: settled(raw.outcomes ?? {}) };
+  } catch { return blank; }
+}
+
 export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string }) {
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState<{ enabled: boolean; staff: boolean; name: string; reason?: string } | null>(null);
-  const [msgs, setMsgs] = useState<Msg[]>(() => {
-    if (typeof window === "undefined") return [];
-    try { return JSON.parse(sessionStorage.getItem(STORE) ?? "[]") as Msg[]; } catch { return []; }
-  });
-  const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
+  const [initial] = useState(restore);
+  const [chatId, setChatId] = useState(initial.chatId);
+  const [msgs, setMsgs] = useState<Msg[]>(initial.msgs);
+  const [outcomes, setOutcomes] = useState<Record<string, Outcome>>(initial.outcomes);
+  const [view, setView] = useState<"chat" | "history">("chat");
+  const [chats, setChats] = useState<ChatSummary[] | null>(null);
+  const [historyNote, setHistoryNote] = useState("");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
@@ -61,8 +96,22 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
   const box = useRef<HTMLTextAreaElement>(null);
   const [voice] = useState(() => Boolean(speechApi()));
 
-  useEffect(() => { try { sessionStorage.setItem(STORE, JSON.stringify(msgs.slice(-40))); } catch { /* full */ } }, [msgs]);
-  useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }); }, [msgs, outcomes, busy]);
+  // Keep this tab's conversation, and save it for History (quietly: a failed
+  // save never gets in the way of the chat).
+  useEffect(() => {
+    try { sessionStorage.setItem(STORE, JSON.stringify({ chatId, msgs: msgs.slice(-60), outcomes })); } catch { /* full */ }
+    if (!msgs.length) return;
+    const title = msgs.find((m) => m.role === "user")?.text ?? "Conversation";
+    const t = setTimeout(() => {
+      fetch(`${endpoint}/chats/${chatId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, messages: msgs.slice(-80), outcomes }),
+      }).catch(() => {});
+    }, 800);
+    return () => clearTimeout(t);
+  }, [chatId, msgs, outcomes, endpoint]);
+  useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }); }, [msgs, outcomes, busy, view]);
 
   // Whether it's turned on for this account (Settings -> Workspace): the
   // button doesn't show at all until it is.
@@ -95,14 +144,21 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
     setTimeout(() => box.current?.focus(), 50);
   }
 
-  /** What the model sees of the conversation: words, plus what happened to each card. */
+  /**
+   * What the model sees of the conversation: the words, what happened to each
+   * card, and (for the last few answers) what it looked up, so a follow-up
+   * like "text him" or "and the day after?" carries on from the same thread.
+   */
   function history(list: Msg[]) {
+    const recent = new Set(list.filter((m) => m.role === "assistant" && m.context).slice(-4).map((m) => m.id));
     return list.map((m) => {
       let content = m.text;
       for (const p of m.proposals ?? []) {
         const o = outcomes[p.id];
-        content += `\n[Proposed: ${p.title}${o ? ` (${o.state}${o.message ? `: ${o.message}` : ""}${o.jobMessage ? `; ${o.jobMessage}` : ""})` : " (not yet confirmed)"}]`;
+        const job = o?.job ? ` (plan #${o.job.id} for ${o.job.account_name ?? "the customer"}, customer_id ${o.job.account_id})` : "";
+        content += `\n[Proposed: ${p.title}; ${p.lines.join("; ")}${job}${o ? ` (${o.state}${o.message ? `: ${o.message}` : ""}${o.jobMessage ? `; ${o.jobMessage}` : ""})` : " (not yet confirmed)"}]`;
       }
+      if (recent.has(m.id)) content += `\n<looked_up>\n${m.context}\n</looked_up>`;
       return { role: m.role, content };
     });
   }
@@ -114,12 +170,13 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
     const next = [...msgs, mine];
     setMsgs(next);
     setDraft("");
+    setView("chat");
     setBusy(true);
     try {
-      const res = await fetch(endpoint + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ turns: history(next) }) });
+      const res = await fetch(endpoint + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ turns: history(next).slice(-30) }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
-      setMsgs((m) => [...m, { id: uid(), role: "assistant", text: data.reply || "", proposals: data.proposals ?? [] }]);
+      setMsgs((m) => [...m, { id: uid(), role: "assistant", text: data.reply || "", proposals: data.proposals ?? [], context: typeof data.context === "string" ? data.context : undefined }]);
     } catch (e) {
       setMsgs((m) => [...m, { id: uid(), role: "assistant", text: e instanceof Error ? e.message : "Something went wrong.", error: true }]);
     } finally {
@@ -129,8 +186,8 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
 
   async function act(p: Proposal, kind = p.kind, input = p.input) {
     if (kind === "cancel") { setOutcomes((o) => ({ ...o, [p.id]: { state: "cancelled" } })); return; }
-    const phoneStep = kind === "phone_approve" || kind === "phone_discard";
-    setOutcomes((o) => ({ ...o, [p.id]: phoneStep ? { ...o[p.id], jobState: "working" } : { state: "working" } }));
+    const phoneStep = kind === "phone_approve" || kind === "phone_discard" || kind === "phone_revise";
+    setOutcomes((o) => ({ ...o, [p.id]: phoneStep ? { ...o[p.id], jobState: kind === "phone_revise" ? "revising" : "working", jobMessage: undefined } : { state: "working" } }));
     try {
       const res = await fetch(endpoint + "/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, input }) });
       const data = await res.json().catch(() => ({}));
@@ -138,11 +195,15 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
       setOutcomes((o) => {
         if (kind === "phone_discard") return { ...o, [p.id]: { ...o[p.id], jobState: "discarded", jobMessage: data.message } };
         if (kind === "phone_approve") return { ...o, [p.id]: { ...o[p.id], job: data.job ?? o[p.id]?.job, jobState: data.ok ? "approved" : "failed", jobMessage: data.message } };
+        if (kind === "phone_revise") return { ...o, [p.id]: { ...o[p.id], job: data.job ?? o[p.id]?.job, jobState: undefined, jobMessage: undefined } };
         return { ...o, [p.id]: { state: data.ok ? "done" : "failed", message: data.message, job: data.job } };
       });
+      return true;
     } catch (e) {
       const message = e instanceof Error ? e.message : "That didn't work.";
-      setOutcomes((o) => ({ ...o, [p.id]: phoneStep ? { ...o[p.id], jobState: "failed", jobMessage: message } : { state: "failed", message } }));
+      // A plan that couldn't be updated is still there to approve or change.
+      setOutcomes((o) => ({ ...o, [p.id]: phoneStep ? { ...o[p.id], jobState: kind === "phone_revise" ? undefined : "failed", jobMessage: message } : { state: "failed", message } }));
+      return false;
     }
   }
 
@@ -178,10 +239,49 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
     r.start();
   }
 
-  function clear() {
+  function newChat() {
+    setChatId(newChatId());
     setMsgs([]);
     setOutcomes({});
-    try { sessionStorage.removeItem(STORE); } catch { /* ignore */ }
+    setDraft("");
+    setView("chat");
+    setTimeout(() => box.current?.focus(), 50);
+  }
+
+  async function showHistory() {
+    setView("history");
+    setHistoryNote("");
+    try {
+      const res = await fetch(endpoint + "/chats");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Couldn't load earlier conversations.");
+      setChats(data.chats ?? []);
+      if (data.missing) setHistoryNote("Saved conversations aren't set up yet. An administrator needs to finish the setup.");
+    } catch (e) {
+      setChats([]);
+      setHistoryNote(e instanceof Error ? e.message : "Couldn't load earlier conversations.");
+    }
+  }
+
+  async function openChat(id: string) {
+    if (busy) return;
+    try {
+      const res = await fetch(`${endpoint}/chats/${id}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Couldn't open that conversation.");
+      setChatId(id);
+      setMsgs(Array.isArray(data.messages) ? data.messages : []);
+      setOutcomes(settled(data.outcomes ?? {}));
+      setView("chat");
+    } catch (e) {
+      setHistoryNote(e instanceof Error ? e.message : "Couldn't open that conversation.");
+    }
+  }
+
+  async function removeChat(id: string) {
+    setChats((c) => (c ?? []).filter((x) => x.id !== id));
+    fetch(`${endpoint}/chats/${id}`, { method: "DELETE" }).catch(() => {});
+    if (id === chatId) { setChatId(newChatId()); setMsgs([]); setOutcomes({}); }
   }
 
   const examples = [
@@ -192,87 +292,117 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
     ...(info?.staff ? ["Close Hammerhead's phones on Christmas Day"] : []),
   ];
 
+  const historyList = (
+    <div className="space-y-3">
+      {historyNote && <p className="rounded-xl border border-line bg-surface-2 p-3 text-[13px] text-fg-muted">{historyNote}</p>}
+      {chats === null && <div className="flex items-center gap-2 text-[13px] text-fg-muted"><Loader2 className="w-4 h-4 animate-spin" /> Loading…</div>}
+      {chats && chats.length === 0 && !historyNote && <p className="pt-4 text-center text-[13px] text-fg-muted">No earlier conversations yet.</p>}
+      {chats && chats.length > 0 && (
+        <ul className="divide-y divide-line-soft rounded-xl border border-line overflow-hidden">
+          {chats.map((c) => (
+            <li key={c.id} className={`group flex items-center gap-2 px-3 py-2.5 hover:bg-surface-2 transition-colors ${c.id === chatId ? "bg-surface-2" : ""}`}>
+              <button className="min-w-0 flex-1 text-left" onClick={() => openChat(c.id)}>
+                <span className="block truncate text-[13.5px] font-medium text-fg">{c.title || "Conversation"}</span>
+                <span className="block text-[11.5px] text-fg-subtle">{ago(c.updated_at)}{c.id === chatId ? " · open now" : ""}</span>
+              </button>
+              <button className="btn btn-ghost btn-icon btn-sm opacity-60 group-hover:opacity-100" onClick={() => removeChat(c.id)} data-tip="Delete conversation" aria-label="Delete conversation"><Trash2 className="w-3.5 h-3.5" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
   const panel = (
     <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-label="Assistant">
       <div className="absolute inset-0 bg-black/20 backdrop-blur-[1px]" onClick={() => setOpen(false)} />
       <section className="relative flex h-full w-full sm:w-[440px] flex-col border-l border-line bg-surface shadow-2xl">
-        <header className="flex items-center gap-2 border-b border-line px-4 h-14 shrink-0">
-          <span className="grid place-items-center w-8 h-8 rounded-full bg-brand-tint text-brand-strong"><Sparkles className="w-4 h-4" /></span>
-          <div className="min-w-0 flex-1">
-            <h2 className="font-display text-[15px] font-bold text-fg leading-tight">Assistant</h2>
-            <p className="text-[11.5px] text-fg-muted leading-tight">Type or speak. Nothing changes until you press Do it.</p>
-          </div>
-          {msgs.length > 0 && (
-            <button className="btn btn-ghost btn-icon" onClick={clear} data-tip="New conversation" aria-label="New conversation"><RotateCcw className="w-4 h-4" /></button>
+        <header className="flex items-center gap-1.5 border-b border-line px-4 h-14 shrink-0">
+          {view === "history" ? (
+            <button className="btn btn-ghost btn-icon -ml-1.5" onClick={() => setView("chat")} data-tip="Back to the conversation" aria-label="Back"><ArrowLeft className="w-4 h-4" /></button>
+          ) : (
+            <span className="grid place-items-center w-8 h-8 rounded-full bg-brand-tint text-brand-strong mr-0.5"><Sparkles className="w-4 h-4" /></span>
           )}
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-[15px] font-bold text-fg leading-tight">{view === "history" ? "Earlier conversations" : "Assistant"}</h2>
+            <p className="text-[11.5px] text-fg-muted leading-tight truncate">{view === "history" ? "Saved for you in the portal and the ERP." : "Type or speak. Nothing changes until you confirm."}</p>
+          </div>
+          {view === "chat" && <button className="btn btn-ghost btn-icon" onClick={showHistory} data-tip="Earlier conversations" aria-label="Earlier conversations"><History className="w-4 h-4" /></button>}
+          <button className="btn btn-ghost btn-icon" onClick={newChat} disabled={busy} data-tip="New conversation" aria-label="New conversation"><MessageSquarePlus className="w-4 h-4" /></button>
           <button className="btn btn-ghost btn-icon" onClick={() => setOpen(false)} data-tip="Close (Esc)" aria-label="Close"><X className="w-4 h-4" /></button>
         </header>
 
         <div ref={scroller} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-          {info && !info.enabled && (
-            <div className="rounded-xl border border-line bg-surface-2 p-3 text-[13px] text-fg-muted">{info.reason || "AI features aren't switched on yet. An administrator needs to turn them on before the assistant can answer."}</div>
-          )}
-          {msgs.length === 0 && (
-            <div className="pt-6">
-              <p className="font-display text-[20px] font-bold text-fg">Hi{info?.name ? ` ${info.name.split(" ")[0]}` : ""}, what can I do?</p>
-              <p className="mt-1 text-[13px] text-fg-muted">Ask about your calls, texts, tasks and calendar, or tell me what to do: add a task, text someone, save a contact{info?.staff ? ", change a customer's phone system" : ""}.</p>
-              <div className="mt-4 flex flex-col items-start gap-2">
-                {examples.map((x) => (
-                  <button key={x} className="rounded-full border border-line bg-surface px-3 py-1.5 text-left text-[13px] text-fg hover:bg-surface-2 hover:border-line-strong transition-colors" onClick={() => send(x)} disabled={busy || info?.enabled === false}>{x}</button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {msgs.map((m) => (
-            <div key={m.id} className={m.role === "user" ? "flex justify-end" : ""}>
-              {m.role === "user" ? (
-                <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-brand px-3.5 py-2 text-[14px] text-white">{m.text}</p>
-              ) : (
-                <div className="space-y-2.5">
-                  {m.text && (m.error ? <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-ink-rose">{m.text}</p> : <Rich text={m.text} />)}
-                  {(m.proposals ?? []).map((p) => <ProposalCard key={p.id} p={p} outcome={outcomes[p.id]} onAct={act} />)}
+          {view === "history" ? historyList : (
+            <>
+              {info && !info.enabled && (
+                <div className="rounded-xl border border-line bg-surface-2 p-3 text-[13px] text-fg-muted">{info.reason || "AI features aren't switched on yet. An administrator needs to turn them on before the assistant can answer."}</div>
+              )}
+              {msgs.length === 0 && (
+                <div className="pt-6">
+                  <p className="font-display text-[20px] font-bold text-fg">Hi{info?.name ? ` ${info.name.split(" ")[0]}` : ""}, how can I help?</p>
+                  <p className="mt-1 text-[13px] text-fg-muted">Ask about your calls, texts, tasks and calendar, or tell me what to do: add a task, text someone, save a contact{info?.staff ? ", change a customer's phone system" : ""}.</p>
+                  <div className="mt-4 flex flex-col items-start gap-2">
+                    {examples.map((x) => (
+                      <button key={x} className="rounded-full border border-line bg-surface px-3 py-1.5 text-left text-[13px] text-fg hover:bg-surface-2 hover:border-line-strong transition-colors" onClick={() => send(x)} disabled={busy || info?.enabled === false}>{x}</button>
+                    ))}
+                  </div>
                 </div>
               )}
-            </div>
-          ))}
-          {busy && (
-            <div className="flex items-center gap-2 text-[13px] text-fg-muted"><Loader2 className="w-4 h-4 animate-spin" /> Working on it…</div>
+
+              {msgs.map((m) => (
+                <div key={m.id} className={m.role === "user" ? "flex justify-end" : ""}>
+                  {m.role === "user" ? (
+                    <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-brand px-3.5 py-2 text-[14px] text-white">{m.text}</p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {m.text && (m.error ? <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-ink-rose">{m.text}</p> : <Reply text={m.text} />)}
+                      {(m.proposals ?? []).map((p) => <ProposalCard key={p.id} p={p} outcome={outcomes[p.id]} onAct={act} />)}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {busy && (
+                <div className="flex items-center gap-2 text-[13px] text-fg-muted"><Loader2 className="w-4 h-4 animate-spin" /> Working on it…</div>
+              )}
+            </>
           )}
         </div>
 
-        <form
-          className="border-t border-line p-3 shrink-0"
-          onSubmit={(e) => { e.preventDefault(); send(draft); }}
-        >
-          <div className={`flex items-end gap-2 rounded-2xl border bg-surface px-2 py-1.5 transition-colors ${listening ? "border-brand" : "border-line focus-within:border-line-strong"}`}>
-            <textarea
-              ref={box}
-              rows={1}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(draft); } }}
-              placeholder={listening ? "Listening…" : "Ask or tell me what to do"}
-              className="max-h-40 min-h-[36px] flex-1 resize-none bg-transparent px-1.5 py-2 text-[14px] text-fg outline-none placeholder:text-fg-faint field-sizing-content"
-              disabled={info?.enabled === false}
-            />
-            {voice && (
-              <button
-                type="button"
-                onClick={listen}
-                className={`btn btn-icon shrink-0 ${listening ? "btn-primary animate-pulse" : "btn-ghost"}`}
-                data-tip={listening ? "Stop listening" : "Speak"}
-                aria-label={listening ? "Stop listening" : "Speak"}
-                disabled={busy || info?.enabled === false}
-              >
-                {listening ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+        {view === "chat" && (
+          <form
+            className="border-t border-line p-3 shrink-0"
+            onSubmit={(e) => { e.preventDefault(); send(draft); }}
+          >
+            <div className={`flex items-end gap-2 rounded-2xl border bg-surface px-2 py-1.5 transition-colors ${listening ? "border-brand" : "border-line focus-within:border-line-strong"}`}>
+              <textarea
+                ref={box}
+                rows={1}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(draft); } }}
+                placeholder={listening ? "Listening…" : "Ask or tell me what to do"}
+                className="max-h-40 min-h-[36px] flex-1 resize-none bg-transparent px-1.5 py-2 text-[14px] text-fg outline-none placeholder:text-fg-faint field-sizing-content"
+                disabled={info?.enabled === false}
+              />
+              {voice && (
+                <button
+                  type="button"
+                  onClick={listen}
+                  className={`btn btn-icon shrink-0 ${listening ? "btn-primary animate-pulse" : "btn-ghost"}`}
+                  data-tip={listening ? "Stop listening" : "Speak"}
+                  aria-label={listening ? "Stop listening" : "Speak"}
+                  disabled={busy || info?.enabled === false}
+                >
+                  {listening ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                </button>
+              )}
+              <button type="submit" className="btn btn-primary btn-icon shrink-0" disabled={busy || !draft.trim()} data-tip="Send (Enter)" aria-label="Send">
+                <ArrowUp className="w-4 h-4" />
               </button>
-            )}
-            <button type="submit" className="btn btn-primary btn-icon shrink-0" disabled={busy || !draft.trim()} data-tip="Send (Enter)" aria-label="Send">
-              <ArrowUp className="w-4 h-4" />
-            </button>
-          </div>
-        </form>
+            </div>
+          </form>
+        )}
       </section>
     </div>
   );
@@ -296,7 +426,9 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
   );
 }
 
-function ProposalCard({ p, outcome, onAct }: { p: Proposal; outcome?: Outcome; onAct: (p: Proposal, kind?: string, input?: Record<string, unknown>) => void }) {
+type OnAct = (p: Proposal, kind?: string, input?: Record<string, unknown>) => Promise<boolean | undefined> | void;
+
+function ProposalCard({ p, outcome, onAct }: { p: Proposal; outcome?: Outcome; onAct: OnAct }) {
   const state = outcome?.state;
   const job = outcome?.job;
   return (
@@ -326,38 +458,103 @@ function ProposalCard({ p, outcome, onAct }: { p: Proposal; outcome?: Outcome; o
   );
 }
 
-function PlanView({ p, job, outcome, onAct }: { p: Proposal; job: Job; outcome: Outcome; onAct: (p: Proposal, kind?: string, input?: Record<string, unknown>) => void }) {
+/** Why Approve can't be pressed yet, in a sentence; "" when it can. */
+function approveBlocker(steps: number, questions: number, problems: number): string {
+  if (problems) return "Not ready to approve: the plan didn't pass the portal's checks. Say what to change below.";
+  if (!steps && questions) return "Nothing to approve yet: answer the questions above and update the plan.";
+  if (!steps) return "Nothing to approve yet: no steps were planned. Say what to change below.";
+  return "";
+}
+
+function PlanView({ p, job, outcome, onAct }: { p: Proposal; job: Job; outcome: Outcome; onAct: OnAct }) {
+  const [reply, setReply] = useState("");
+  const [more, setMore] = useState(false);
   const problems = job.ai?.problems ?? [];
+  const questions = job.ai?.questions ?? [];
+  const cannot = job.ai?.cannot_do ?? [];
   const steps = job.plan ?? [];
   const ref = { customer_id: job.account_id, job_id: job.id };
-  const blocked = problems.length > 0 || steps.length === 0;
+  const blocker = approveBlocker(steps.length, questions.length, problems.length);
+  const pending = !outcome.jobState || outcome.jobState === "revising";
+  const revising = outcome.jobState === "revising";
   return (
     <div className="border-t border-line px-3.5 py-3 space-y-2.5 text-[12.5px]">
-      {job.ai?.understood && <p className="text-fg">{job.ai.understood}</p>}
-      {(job.flow_before || job.flow_after) && (
-        <div className="grid gap-2">
-          {job.flow_before && <div><p className="field-label">Calls go now</p><p className="text-fg-muted whitespace-pre-wrap">{job.flow_before}</p></div>}
-          {job.flow_after && <div><p className="field-label">During the change</p><p className="text-fg-muted whitespace-pre-wrap">{job.flow_after}</p></div>}
-        </div>
-      )}
+      {job.ai?.understood && <p className="text-[13px] text-fg">{job.ai.understood}</p>}
       {steps.length > 0 && (
         <div>
-          <p className="field-label">Steps</p>
+          <p className="field-label">What will change</p>
           <ol className="list-decimal pl-4 space-y-0.5 text-fg">{steps.map((x, i) => <li key={i}>{x.what}</li>)}</ol>
         </div>
       )}
-      {(job.start_at || job.revert_by) && (
+      {(job.start_at || job.revert_by || steps.length > 0) && (
         <p className="text-fg-muted">{job.start_at ? `Starts ${when(job.start_at)}. ` : "Starts when approved. "}{job.revert_by ? `Put back automatically ${when(job.revert_by)}.` : "Not put back automatically."}</p>
       )}
-      {[...(job.ai?.questions ?? []), ...(job.ai?.cannot_do ?? [])].length > 0 && (
-        <ul className="rounded-lg bg-tint-amber text-ink-amber px-3 py-2 space-y-0.5">{[...(job.ai?.questions ?? []), ...(job.ai?.cannot_do ?? [])].map((x, i) => <li key={i}>{x}</li>)}</ul>
+      {questions.length > 0 && (
+        <div className="rounded-lg bg-tint-blue text-ink-blue px-3 py-2">
+          <p className="font-semibold mb-0.5">Needs your answer</p>
+          <ul className="list-disc pl-4 space-y-0.5">{questions.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        </div>
       )}
-      {problems.length > 0 && <ul className="rounded-lg bg-tint-rose text-ink-rose px-3 py-2 space-y-0.5">{problems.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+      {cannot.length > 0 && (
+        <div className="rounded-lg bg-tint-amber text-ink-amber px-3 py-2">
+          <p className="font-semibold mb-0.5">Not done by the assistant</p>
+          <ul className="list-disc pl-4 space-y-0.5">{cannot.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        </div>
+      )}
+      {problems.length > 0 && (
+        <div className="rounded-lg bg-tint-rose text-ink-rose px-3 py-2">
+          <p className="font-semibold mb-0.5">Didn&apos;t pass the checks</p>
+          <ul className="list-disc pl-4 space-y-0.5">{problems.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        </div>
+      )}
+      {(job.flow_before || job.flow_after) && (
+        <div>
+          <button type="button" className="flex items-center gap-1 text-[12px] font-medium text-fg-muted hover:text-fg" onClick={() => setMore((m) => !m)} aria-expanded={more}>
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${more ? "rotate-180" : ""}`} />{more ? "Hide how calls flow" : "Show how calls flow, before and during"}
+          </button>
+          {more && (
+            <div className="mt-2 grid gap-2">
+              {job.flow_before && <div><p className="field-label">Calls go now</p><p className="text-fg-muted whitespace-pre-wrap">{job.flow_before}</p></div>}
+              {job.flow_after && <div><p className="field-label">During the change</p><p className="text-fg-muted whitespace-pre-wrap">{job.flow_after}</p></div>}
+            </div>
+          )}
+        </div>
+      )}
+
+      {pending && (
+        <div className="rounded-lg border border-line p-2.5 space-y-2">
+          <label className="block">
+            <span className="field-label">{questions.length ? "Answer or change the plan" : "Change the plan"}</span>
+            <textarea
+              value={reply}
+              onChange={(e) => setReply(e.target.value)}
+              rows={2}
+              maxLength={3000}
+              disabled={revising}
+              placeholder={questions.length ? "e.g. Yes, closed all day Dec 25. Keep the current voice." : "e.g. Start at 5 PM instead."}
+              className="input min-h-[56px] py-1.5 text-[13px] resize-y"
+            />
+          </label>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] text-fg-subtle">{revising ? "Re-planning with your answer: about a minute." : "It plans again. Nothing changes until you approve."}</span>
+            <button
+              className="btn btn-secondary btn-sm shrink-0"
+              disabled={revising || !reply.trim()}
+              onClick={async () => { if (await onAct(p, "phone_revise", { ...ref, answer: reply })) setReply(""); }}
+            >
+              {revising ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PencilLine className="w-3.5 h-3.5" />} {revising ? "Updating" : "Update plan"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {pending && blocker && <p className="text-fg-muted">{blocker}</p>}
+      {outcome.jobMessage && pending && <p className="text-ink-rose">{outcome.jobMessage}</p>}
       <div className="flex items-center gap-2 pt-0.5">
-        {!outcome.jobState && (
+        {pending && (
           <>
-            <button className="btn btn-primary btn-sm" disabled={blocked} onClick={() => onAct(p, "phone_approve", ref)}>{job.start_at ? "Approve" : "Approve and make it"}</button>
-            <button className="btn btn-ghost btn-sm" onClick={() => onAct(p, "phone_discard", ref)}>Discard</button>
+            <button className="btn btn-primary btn-sm" disabled={Boolean(blocker) || revising} onClick={() => onAct(p, "phone_approve", ref)}>{job.start_at ? "Approve" : "Approve and make it"}</button>
+            <button className="btn btn-ghost btn-sm" disabled={revising} onClick={() => onAct(p, "phone_discard", ref)}>Discard</button>
           </>
         )}
         {outcome.jobState === "working" && <span className="flex items-center gap-2 text-fg-muted"><Loader2 className="w-3.5 h-3.5 animate-spin" />Making the change and checking it 3 times…</span>}
@@ -369,8 +566,28 @@ function PlanView({ p, job, outcome, onAct }: { p: Proposal; job: Job; outcome: 
   );
 }
 
-/** The assistant's replies: paragraphs, "- " lists and **bold**, nothing else. */
-function Rich({ text }: { text: string }) {
+/** A reply: the short answer, with anything after a "---" line folded behind "Show details". */
+function Reply({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const [summary, ...rest] = text.split(/\n\s*---+\s*\n/);
+  const details = rest.join("\n\n").trim();
+  return (
+    <div>
+      <Rich text={summary.trim()} />
+      {details && (
+        <>
+          <button type="button" className="mt-1.5 flex items-center gap-1 text-[12.5px] font-medium text-brand-strong hover:underline" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-180" : ""}`} />{open ? "Hide details" : "Show details"}
+          </button>
+          {open && <div className="mt-2 border-l-2 border-line pl-3"><Rich text={details} small /></div>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The assistant's words: paragraphs, "- " lists and **bold**, nothing else. */
+function Rich({ text, small = false }: { text: string; small?: boolean }) {
   const inline = (line: string) => line.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith("**") && part.endsWith("**") ? <strong key={i} className="font-semibold">{part.slice(2, -2)}</strong> : part,
   );
@@ -384,7 +601,7 @@ function Rich({ text }: { text: string }) {
     else blocks.push({ list: item, lines: [item ? line.replace(/^\s*[-*•]\s+/, "") : line] });
   }
   return (
-    <div className="space-y-2 text-[14px] leading-relaxed text-fg">
+    <div className={`space-y-2 leading-relaxed ${small ? "text-[13px] text-fg-muted" : "text-[14px] text-fg"}`}>
       {blocks.filter((b) => b.lines.length).map((b, i) => b.list ? (
         <ul key={i} className="list-disc pl-5 space-y-1 marker:text-fg-faint">{b.lines.map((l, j) => <li key={j}>{inline(l)}</li>)}</ul>
       ) : (

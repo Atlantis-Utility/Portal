@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles, RefreshCw, ChevronDown, CheckCircle2, XCircle, Clock, Undo2, Send, AlertTriangle, ArrowRight } from "lucide-react";
+import { Sparkles, RefreshCw, ChevronDown, CheckCircle2, XCircle, Clock, Undo2, Send, AlertTriangle, ArrowRight, PencilLine } from "lucide-react";
 import { pbxSend, usePbx, usePbxData } from "@/components/pbx/PbxProvider";
 import { SectionTitle, ListSkeleton, EmptyState } from "@/components/pbx/ui";
 import { useConfirm } from "@/lib/confirm";
@@ -19,6 +19,7 @@ interface Job {
   id: number;
   title: string;
   request: string;
+  replies?: string[];
   requested_by: string;
   approved_by: string;
   status: "planned" | "tested" | "approved" | "running" | "done" | "reverted" | "failed" | "discarded";
@@ -63,12 +64,47 @@ function Flow({ label, text, tone }: { label: string; text: string; tone: "befor
   );
 }
 
-function JobCard({ job, onAction, busy, open, onToggle }: { job: Job; onAction: (job: Job, action: "approve" | "discard" | "revert") => void; busy: string; open: boolean; onToggle: () => void }) {
+/** Why Approve can't be pressed yet, in a sentence; "" when it can. */
+function approveBlocker(plan: unknown[], questions: string[], problems: string[]): string {
+  if (problems.length) return "Fix what didn't pass the checks below first: tell the assistant what to change.";
+  if (!plan.length && questions.length) return "Nothing to approve yet: answer the questions above and update the plan.";
+  if (!plan.length) return "Nothing to approve yet: the assistant couldn't plan any steps. Tell it what to change below.";
+  return "";
+}
+
+function ReviseBox({ busy, onRevise, hasQuestions }: { busy: boolean; onRevise: (text: string) => Promise<boolean>; hasQuestions: boolean }) {
+  const [text, setText] = useState("");
+  return (
+    <div className="rounded-[12px] border border-line p-3 space-y-2">
+      <label className="block">
+        <span className="field-label">{hasQuestions ? "Answer the questions or change the plan" : "Change the plan"}</span>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={2}
+          maxLength={3000}
+          placeholder={hasQuestions ? "e.g. Yes, closed Dec 25 all day. Use the same voice as now." : "e.g. Start at 5 PM instead, and say we're back on the 5th."}
+          className="input min-h-[64px] py-2 resize-y"
+          disabled={busy}
+        />
+      </label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-fg-subtle">{busy ? "Studying the phone system again and re-planning: about a minute." : "The assistant plans again with your answer. Nothing changes until you approve."}</p>
+        <button type="button" className="btn btn-secondary btn-sm" disabled={busy || !text.trim()} onClick={async () => { if (await onRevise(text)) setText(""); }}>
+          {busy ? <RefreshCw className="animate-spin" /> : <PencilLine />} {busy ? "Updating" : "Update plan"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function JobCard({ job, onAction, onRevise, busy, open, onToggle }: { job: Job; onAction: (job: Job, action: "approve" | "discard" | "revert") => void; onRevise: (job: Job, text: string) => Promise<boolean>; busy: string; open: boolean; onToggle: () => void }) {
   const st = STATUS[job.status];
   const problems = job.ai.problems ?? [];
   const questions = job.ai.questions ?? [];
   const cannot = job.ai.cannot_do ?? [];
-  const canApprove = job.status === "planned" && job.plan.length > 0 && problems.length === 0;
+  const blocker = approveBlocker(job.plan, questions, problems);
+  const canApprove = job.status === "planned" && !blocker;
   const last = job.verification.at(-1);
   return (
     <li className="card overflow-hidden">
@@ -96,6 +132,7 @@ function JobCard({ job, onAction, busy, open, onToggle }: { job: Job; onAction: 
           <div>
             <p className="field-label">Request</p>
             <p className="text-[13px] text-fg whitespace-pre-line">{job.request}</p>
+            {(job.replies ?? []).map((x, i) => <p key={i} className="text-[13px] text-fg whitespace-pre-line mt-1"><span className="text-fg-subtle">Then: </span>{x}</p>)}
             {job.ai.understood && <p className="text-[13px] text-fg-muted mt-1.5">Understood as: {job.ai.understood}</p>}
           </div>
 
@@ -129,7 +166,6 @@ function JobCard({ job, onAction, busy, open, onToggle }: { job: Job; onAction: 
                 <div className="rounded-[12px] px-4 py-3 bg-tint-blue text-ink-blue text-[13px]">
                   <p className="font-semibold mb-1">Needs an answer first</p>
                   <ul className="list-disc pl-4 space-y-0.5">{questions.map((q) => <li key={q}>{q}</li>)}</ul>
-                  <p className="mt-1.5 opacity-80">Ask again below with the answer included.</p>
                 </div>
               )}
               {cannot.length > 0 && (
@@ -168,6 +204,9 @@ function JobCard({ job, onAction, busy, open, onToggle }: { job: Job; onAction: 
             </div>
           )}
 
+          {job.status === "planned" && <ReviseBox busy={busy === `revise:${job.id}`} hasQuestions={questions.length > 0} onRevise={(t) => onRevise(job, t)} />}
+
+          {job.status === "planned" && blocker && <p className="text-[13px] text-fg-muted">{blocker}</p>}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {job.status === "planned" && (
               <>
@@ -231,6 +270,20 @@ export default function PbxAssistantPage() {
     setBusy("");
   }
 
+  async function revise(job: Job, text: string): Promise<boolean> {
+    setBusy(`revise:${job.id}`);
+    try {
+      const r = await pbxSend<{ id: number }>(query, `/api/pbx/assistant/${job.id}`, "POST", { action: "revise", answer: text });
+      toast.success("Plan updated. Nothing has changed yet.");
+      setOpen(r.id);
+      reload();
+      setBusy("");
+      return true;
+    } catch (e) { toast.error((e as Error).message); }
+    setBusy("");
+    return false;
+  }
+
   const jobs = data?.jobs ?? [];
 
   return (
@@ -283,7 +336,7 @@ export default function PbxAssistantPage() {
       {data && jobs.length === 0 && !data.missing && <EmptyState icon={Sparkles}>No changes planned for this phone system yet.</EmptyState>}
       <ul className="space-y-3">
         {jobs.map((j) => (
-          <JobCard key={j.id} job={j} busy={busy} open={open === j.id} onToggle={() => setOpen(open === j.id ? null : j.id)} onAction={act} />
+          <JobCard key={j.id} job={j} busy={busy} open={open === j.id} onToggle={() => setOpen(open === j.id ? null : j.id)} onAction={act} onRevise={revise} />
         ))}
       </ul>
     </div>

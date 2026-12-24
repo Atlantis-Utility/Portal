@@ -457,6 +457,14 @@ for which migrations to run.
   requests through (`ERP/lib/portal-assistant.ts`) with `PORTAL_URL` +
   `PBX_SERVICE_TOKEN` and `x-acting-as`; `currentCaller` (lib/tenancy.ts)
   accepts that as the named Atlantis administrator, and only them.
+  Conversations are saved per person by email (`ai_chats`, migration-ai-chats.sql,
+  `/api/ai/chats`), so History is the same in both apps. Each reply carries a
+  hidden `context` (what it looked up) that the panel sends back with the next
+  few turns, which is how follow-ups ("call him back") keep the thread. A
+  phone-system plan can be answered or changed (`revisePlan`, "Update plan"):
+  the old plan is discarded and a new one made from a fresh study. Changing a
+  specific-dates schedule's dates (`set_dates`) and undoing it was verified on
+  a throwaway AT Demo schedule 2026-12-24.
   Off per account until an administrator turns it on in Settings → Workspace
   (`accounts.ai_assistant`, migration-ai-assistant.sql); while off the Ask
   button doesn't show and `/api/ai/*` refuse. Needs `ANTHROPIC_API_KEY` in the

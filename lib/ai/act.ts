@@ -1,7 +1,7 @@
 import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import type { Caller } from "@/lib/tenancy";
-import { approveJob, discardJob, listJobs, planJob } from "@/lib/pbx/assistant";
+import { approveJob, discardJob, listJobs, planJob, revisePlan } from "@/lib/pbx/assistant";
 import { PbxError, requireSystem } from "@/lib/pbx/guard";
 import type { KanbanCard, MeetingPlatform } from "@/components/tasks/AddTaskDrawer";
 import { visibleTask, type ProposalKind, type Reach } from "./assistant";
@@ -14,7 +14,7 @@ import { visibleTask, type ProposalKind, type Reach } from "./assistant";
  * plan, then a separate approve.
  */
 
-export type ActKind = ProposalKind | "phone_approve" | "phone_discard";
+export type ActKind = ProposalKind | "phone_approve" | "phone_discard" | "phone_revise";
 
 export interface ActResult { ok: boolean; message: string; job?: Record<string, unknown> }
 
@@ -124,6 +124,14 @@ export async function act(me: Caller, reach: Reach, kind: ActKind, input: Raw): 
       const r = await approveJob(ctx, Number(input.job_id));
       const job = await jobView(ctx.accountId, Number(input.job_id));
       return { ok: r.ok, message: r.message, job: job ? { ...job, account_id: ctx.accountId, account_name: ctx.accountName } : undefined };
+    }
+    case "phone_revise": {
+      const ctx = await requireSystem(s(input.customer_id));
+      const answer = s(input.answer).trim();
+      if (!answer) throw new PbxError("Say what to change, or answer the questions.");
+      const id = await revisePlan(ctx, Number(input.job_id), answer.slice(0, 4000));
+      const job = await jobView(ctx.accountId, id);
+      return { ok: true, message: "Here's the updated plan. Nothing has changed yet.", job: { ...job, account_id: ctx.accountId, account_name: ctx.accountName } };
     }
     case "phone_discard": {
       const ctx = await requireSystem(s(input.customer_id));

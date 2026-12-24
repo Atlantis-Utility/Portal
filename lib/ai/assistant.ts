@@ -126,11 +126,15 @@ Now: ${nowText()} (${TZ}). Today is ${todayIso()}.
 
 How to work:
 - Use the lookup tools to find facts before answering; never guess names, numbers, ids or dates.
+- This is one continuing conversation. Earlier replies may end with <looked_up> notes: what you found then (people, numbers, ids, dates). Use them to follow on ("him", "that call", "the day after", "do the same for…") without asking again, and keep the same customer, person or subject unless they change it. Look again only when something may have changed since, or the notes don't cover it.
 - You can't change anything yourself. To do something, call a propose_* tool: the person sees exactly what will happen and presses "Do it". After proposing, say briefly what you've set up for them to confirm; never say it's done.
 - Propose only what they asked for. If something essential is missing (who, when, what to say), ask one short question instead of guessing.
 - Texts: write the message exactly as it should arrive, in the person's voice, no signature unless asked.
 - Relative dates ("tomorrow", "next Friday") are in ${TZ}.
-- Reply in short plain sentences, no headings. Use "- " lists only when listing several things, and **bold** sparingly.
+- Write like a capable professional colleague: courteous, direct, no filler, no exclamation marks, no emoji, no headings.
+- Lead with the answer at a high level: one to three sentences the person can act on (the outcome, the key number or date, what needs their attention). Don't walk through how you found it.
+- If there's more worth knowing (the full list, the breakdown, times, caveats), put it after a line containing only "---". The panel shows everything above that line and folds the rest behind "Show details". Leave the divider out when the short answer is the whole answer.
+- Use "- " lists only when listing several things (usually in the details), and **bold** sparingly.
 - To text a colleague, use their extension from list_team.
 - Never mention the companies behind the portal (the phone system's vendor, the AI provider, the fax service): say "the phone system", "AI features", "the fax service".
 ${staff ? "- Phone-system changes for customers go through propose_phone_change; use list_customers to get the customer's id and phone_system_overview to answer questions about their setup." : "- Phone-system changes for customers are for Atlantis administrators only; say so if asked."}`;
@@ -312,18 +316,27 @@ async function runTool(name: string, input: Raw, me: Caller, reach: Reach, propo
   return `Unknown tool ${name}.`;
 }
 
-export async function chat(me: Caller, reach: Reach, turns: Turn[], where: "portal" | "erp"): Promise<{ reply: string; proposals: Proposal[] }> {
+/** What a turn looked up, kept short, so the next question can follow on from it. */
+function noteOf(name: string, input: Raw, out: unknown): string {
+  const args = Object.entries(input).filter(([, v]) => v !== "" && v !== null && v !== undefined).map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`).join(", ");
+  const found = typeof out === "string" ? out : JSON.stringify(out);
+  return `${name}(${args}) -> ${found.length > 1800 ? found.slice(0, 1800) + "…" : found}`;
+}
+
+export async function chat(me: Caller, reach: Reach, turns: Turn[], where: "portal" | "erp"): Promise<{ reply: string; proposals: Proposal[]; context: string }> {
   const staff = isStaff(me);
   const tools = TOOLS.filter((t) => staff || !t.staff).map(({ name, description, input_schema }) => ({ name, description, input_schema }));
   const messages: Anthropic.MessageParam[] = turns
     .filter((t) => t.content.trim())
     .slice(-20)
-    .map((t) => ({ role: t.role, content: t.content.slice(0, 8000) }));
+    .map((t) => ({ role: t.role, content: t.content.slice(0, 14000) }));
   while (messages.length && messages[0].role !== "user") messages.shift();
-  if (!messages.length) return { reply: "What would you like me to do?", proposals: [] };
+  if (!messages.length) return { reply: "What would you like me to do?", proposals: [], context: "" };
 
   const client = new Anthropic();
   const proposals: Proposal[] = [];
+  const notes: string[] = [];
+  const context = () => notes.join("\n").slice(0, 8000);
   const system = systemPrompt(me, staff, where);
   for (let round = 0; round < 10; round++) {
     const msg = await client.messages.stream({
@@ -334,19 +347,23 @@ export async function chat(me: Caller, reach: Reach, turns: Turn[], where: "port
       tools,
       messages,
     } as Parameters<typeof client.messages.stream>[0]).finalMessage();
-    if (msg.stop_reason === "refusal") return { reply: "I can't help with that one.", proposals };
+    if (msg.stop_reason === "refusal") return { reply: "I can't help with that one.", proposals, context: context() };
     const uses = msg.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
-    const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
-    if (msg.stop_reason !== "tool_use" || !uses.length) return { reply: text || (proposals.length ? "Here's what I've set up. Check it and press Do it." : "Done looking."), proposals };
+    // Notes it writes for itself in the <looked_up> form stay out of sight and travel with the thread.
+    const raw = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    for (const m of raw.matchAll(/<looked_up>\s*([\s\S]*?)\s*<\/looked_up>/g)) notes.push(m[1]);
+    const text = raw.replace(/<looked_up>[\s\S]*?(<\/looked_up>|$)/g, "").trim();
+    if (msg.stop_reason !== "tool_use" || !uses.length) return { reply: text || (proposals.length ? "Here's what I've set up. Check it and press Do it." : "Done looking."), proposals, context: context() };
     messages.push({ role: "assistant", content: msg.content as Anthropic.ContentBlockParam[] });
     const results: Anthropic.ToolResultBlockParam[] = [];
     for (const u of uses) {
       let out: unknown;
       let isError = false;
       try { out = await runTool(u.name, (u.input ?? {}) as Raw, me, reach, proposals); } catch (e) { out = e instanceof Error ? e.message : "That didn't work."; isError = true; }
+      if (!u.name.startsWith("propose_")) notes.push(noteOf(u.name, (u.input ?? {}) as Raw, isError ? `error: ${out}` : out));
       results.push({ type: "tool_result", tool_use_id: u.id, content: typeof out === "string" ? out : JSON.stringify(out).slice(0, 60000), is_error: isError });
     }
     messages.push({ role: "user", content: results });
   }
-  return { reply: "That took more steps than I can take in one go. Could you narrow it down?", proposals };
+  return { reply: "That took more steps than I can take in one go. Could you narrow it down?", proposals, context: context() };
 }

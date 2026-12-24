@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // A phone-system plan reads the whole system and thinks it through.
 export const maxDuration = 300;
 
-const KINDS: ActKind[] = ["task", "task_update", "meeting", "text", "contact", "phone_change", "phone_approve", "phone_discard"];
+const KINDS: ActKind[] = ["task", "task_update", "meeting", "text", "contact", "phone_change", "phone_approve", "phone_discard", "phone_revise"];
 
 /** "Do it" on one of the assistant's proposals, as the person pressing it. */
 export async function POST(req: Request) {

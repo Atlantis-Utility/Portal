@@ -7,10 +7,11 @@ import { getChange } from "./changes";
 import { PbxError, type SystemCtx } from "./guard";
 import { jobEmail, notifyJob } from "./jobs";
 import { updateNumber } from "./numbers";
-import { listSchedules, updateSchedule, type Day, type Range } from "./schedules";
+import { listSchedules, sameDates, updateSchedule, type Day, type Range } from "./schedules";
 import { getSettings } from "./settings";
 import { differences, study, type Study } from "./study";
 import { undoChange } from "./undo";
+import { askedText, baseRequest, staffReplies } from "./request-text";
 
 /**
  * The phone-system assistant. Staff describe a change in words; the AI plans
@@ -39,7 +40,10 @@ const ROUND_GAP_MS = 20000;
 export type Step =
   | { action: "set_hours"; summary: string; why: string; schedule: string; weekly: Record<Day, Range[]> }
   | { action: "set_menu_greeting"; summary: string; why: string; menu: string; script: string; voice: string }
-  | { action: "route_number"; summary: string; why: string; number: string; to: string };
+  | { action: "route_number"; summary: string; why: string; number: string; to: string }
+  | { action: "set_dates"; summary: string; why: string; schedule: string; dates: DateRange[] };
+
+type DateRange = { fromDate: string; fromTime: string; toDate: string; toTime: string };
 
 export const aiEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
@@ -57,15 +61,19 @@ const SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["action", "summary", "why", "schedule", "weekly", "menu", "script", "voice", "number", "to"],
+        required: ["action", "summary", "why", "schedule", "weekly", "dates", "menu", "script", "voice", "number", "to"],
         properties: {
-          action: { type: "string", enum: ["set_hours", "set_menu_greeting", "route_number"] },
+          action: { type: "string", enum: ["set_hours", "set_dates", "set_menu_greeting", "route_number"] },
           summary: { type: "string" },
           why: { type: "string" },
           schedule: { type: "string" },
           weekly: {
             type: "array",
             items: { type: "object", additionalProperties: false, required: ["day", "from", "to"], properties: { day: { type: "string", enum: DAYS }, from: { type: "string" }, to: { type: "string" } } },
+          },
+          dates: {
+            type: "array",
+            items: { type: "object", additionalProperties: false, required: ["from_date", "from_time", "to_date", "to_time"], properties: { from_date: { type: "string" }, from_time: { type: "string" }, to_date: { type: "string" }, to_time: { type: "string" } } },
           },
           menu: { type: "string" },
           script: { type: "string" },
@@ -84,7 +92,7 @@ const SCHEMA = {
 
 interface AiPlan {
   title: string; understood: string; flow_before: string; flow_during: string;
-  steps: Array<{ action: Step["action"]; summary: string; why: string; schedule: string; weekly: Array<{ day: Day; from: string; to: string }>; menu: string; script: string; voice: string; number: string; to: string }>;
+  steps: Array<{ action: Step["action"]; summary: string; why: string; schedule: string; weekly: Array<{ day: Day; from: string; to: string }>; dates: Array<{ from_date: string; from_time: string; to_date: string; to_time: string }>; menu: string; script: string; voice: string; number: string; to: string }>;
   cannot_do: string[]; questions: string[]; start_at: string; revert_by: string;
 }
 
@@ -94,6 +102,7 @@ First work out how calls flow today, in plain words a receptionist would underst
 
 You can only use these actions; the portal carries them out, logs them and can undo them:
 - set_hours: replace one existing schedule's weekly hours (schedule = its exact name; weekly = the open ranges, day + from/to as 24h HH:MM; an empty list closes it all week). Use it e.g. to close a business for a holiday: with no open hours every call takes the after-hours path.
+- set_dates: replace the dates of an existing specific-dates schedule (e.g. one named "holiday"); schedule = its exact name; dates = the COMPLETE list it should have afterwards, each from_date/to_date YYYY-MM-DD and from_time/to_time 24h HH:MM (a whole day is 00:00 to 23:59). Keep the dates it has unless asked to remove or replace them. Use it to add or move holiday closures on a schedule that already drives a holiday menu or rule.
 - set_menu_greeting: replace what an existing auto-attendant menu says (menu = its extension; script = the words; voice = keep the voice it uses now unless asked).
 - route_number: send one existing phone number straight to an existing extension or menu (number = 11 digits; to = the extension).
 
@@ -105,7 +114,7 @@ Rules learned on this phone system:
 
 Times: "now" and the customer's time zone are given. start_at and revert_by are ISO 8601 with the offset for that time zone ("" for start_at = as soon as staff approve; "" for revert_by = the change is permanent). A temporary change (a closure, a holiday) must have revert_by: the moment normal service should be back (e.g. the opening time on the day they reopen).
 
-If the request is unclear or needs a decision (which menu, exact dates, wording), ask in questions and leave steps empty rather than guessing. Put anything asked for that these actions can't do in cannot_do, with why. Greeting scripts must be ready to speak: polite, short, no placeholders. Unused step fields are "" (weekly: []). Write summaries in plain English.`;
+If the request is unclear or needs a decision (which menu, exact dates, wording), ask in questions and leave steps empty rather than guessing. Put anything asked for that these actions can't do in cannot_do, with why. Greeting scripts must be ready to speak: polite, short, no placeholders. Unused step fields are "" (weekly: [], dates: []). Write summaries in plain English.`;
 
 /** A compact copy of the study for the AI: no ids it doesn't need. */
 function forAi(st: Study) {
@@ -143,6 +152,16 @@ function validate(plan: AiPlan, st: Study): { steps: Step[]; problems: string[] 
       }
       if (bad) { problems.push(`${n}: the hours for "${x.schedule}" aren't valid times.`); continue; }
       steps.push({ action: "set_hours", summary: x.summary, why: x.why, schedule: x.schedule, weekly });
+    } else if (x.action === "set_dates") {
+      const sch = st.schedules.find((y) => y.name === x.schedule);
+      if (!sch) { problems.push(`${n}: there's no schedule called "${x.schedule}".`); continue; }
+      if (sch.type !== "specific-dates") { problems.push(`${n}: "${x.schedule}" isn't a dates schedule, so its dates can't be set this way.`); continue; }
+      const ymd = /^\d{4}-\d{2}-\d{2}$/;
+      const dates = (x.dates ?? []).map((d) => ({ fromDate: d.from_date, fromTime: d.from_time || "00:00", toDate: d.to_date || d.from_date, toTime: d.to_time || "23:59" }));
+      if (!dates.length || dates.some((d) => !ymd.test(d.fromDate) || !ymd.test(d.toDate) || !hhmm.test(d.fromTime) || !hhmm.test(d.toTime) || `${d.toDate} ${d.toTime}` <= `${d.fromDate} ${d.fromTime}`)) {
+        problems.push(`${n}: the dates for "${x.schedule}" aren't valid.`); continue;
+      }
+      steps.push({ action: "set_dates", summary: x.summary, why: x.why, schedule: x.schedule, dates });
     } else if (x.action === "set_menu_greeting") {
       const m = st.menus.find((y) => y.user === x.menu);
       if (!m) { problems.push(`${n}: there's no menu ${x.menu}.`); continue; }
@@ -163,7 +182,7 @@ function validate(plan: AiPlan, st: Study): { steps: Step[]; problems: string[] 
 /** Studies the customer's phone system and asks the AI for a plan; saves it as a 'planned' job. */
 export async function planJob(ctx: SystemCtx, request: string): Promise<number> {
   if (!aiEnabled()) throw new PbxError("AI features aren't switched on for the portal yet.", 409);
-  const text = request.trim().slice(0, 4000);
+  const text = request.trim().slice(0, 12000);
   if (!text) throw new PbxError("Describe what needs to change.");
   const [st, settings] = await Promise.all([study(ctx.domain), getSettings(ctx.domain).catch(() => null)]);
   const tz = settings?.settings.timeZone || "America/Los_Angeles";
@@ -223,6 +242,10 @@ async function apply(ctx: SystemCtx, step: Step): Promise<void> {
     const sch = (await listSchedules(ctx.domain)).find((x) => x.name === step.schedule);
     if (!sch) throw new PbxError(`The schedule ${step.schedule} isn't there any more.`, 404);
     await updateSchedule(ctx, sch.id, { weekly: step.weekly });
+  } else if (step.action === "set_dates") {
+    const sch = (await listSchedules(ctx.domain)).find((x) => x.name === step.schedule);
+    if (!sch) throw new PbxError(`The schedule ${step.schedule} isn't there any more.`, 404);
+    await updateSchedule(ctx, sch.id, { dates: step.dates });
   } else if (step.action === "set_menu_greeting") {
     await setMenuGreeting(ctx, step.menu, { script: step.script, voice: step.voice });
   } else {
@@ -234,10 +257,11 @@ async function apply(ctx: SystemCtx, step: Step): Promise<void> {
 function stepHolds(step: Step, st: Study): boolean {
   const canon = (w: unknown) => JSON.stringify(DAYS.map((d) => ((w as Record<string, Range[]> | null)?.[d] ?? []).map((r) => `${r.from}-${r.to}`)));
   if (step.action === "set_hours") return canon(st.schedules.find((x) => x.name === step.schedule)?.weekly ?? null) === canon(step.weekly);
+  if (step.action === "set_dates") return sameDates((st.schedules.find((x) => x.name === step.schedule)?.dates ?? null) as DateRange[] | null, step.dates);
   if (step.action === "set_menu_greeting") return st.menus.find((x) => x.user === step.menu)?.greeting?.script === step.script;
   return st.numbers.find((x) => x.number === step.number)?.to === step.to;
 }
-const stepKeys = (step: Step) => (step.action === "set_hours" ? [`schedule ${step.schedule}`] : step.action === "set_menu_greeting" ? [`menu ${step.menu} greeting`] : [`number ${step.number}`]);
+const stepKeys = (step: Step) => (step.action === "set_hours" || step.action === "set_dates" ? [`schedule ${step.schedule}`] : step.action === "set_menu_greeting" ? [`menu ${step.menu} greeting`] : [`number ${step.number}`]);
 
 /** Carries out an approved job: the steps, three checks ~20 s apart, the record, the emails. Undoes everything on any failure. */
 export async function executeJob(jobId: number): Promise<{ ok: boolean; message: string }> {
@@ -301,12 +325,38 @@ export async function executeJob(jobId: number): Promise<{ ok: boolean; message:
     detail: failure ? `${failure} Everything it changed was put back.` : revertBy ? `Checked ${ROUNDS} times. Put back automatically ${new Date(revertBy).toLocaleString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short" })} Pacific.` : `Checked ${ROUNDS} times.`,
     email: jobEmail({
       phase: failure ? "change_failed" : "changed", account: ctx.accountName, title: s(job.title), job: jobId,
-      failure, request: s(job.request), flowBefore: s(job.flow_before), flowDuring: s(job.flow_after),
+      failure, request: askedText(s(job.request)), flowBefore: s(job.flow_before), flowDuring: s(job.flow_after),
       steps: steps.map((x) => x.summary), lines: failure ? putBack : done, rounds, revertBy,
     }),
     meta: { job: jobId, changes: ids },
   });
   return failure ? { ok: false, message: `${failure} Everything it changed was put back.` } : { ok: true, message: `Done and checked ${ROUNDS} times.` };
+}
+
+/**
+ * A plan answered or changed by staff: the original request, what the last
+ * plan said, and their reply, planned again from a fresh study. The old plan
+ * is discarded; nothing on the phone system has changed either way.
+ */
+export async function revisePlan(ctx: SystemCtx, jobId: number, reply: string): Promise<number> {
+  const text = reply.trim().slice(0, 3000);
+  if (!text) throw new PbxError("Say what to change, or answer the questions.");
+  const { data: job } = await db().from("pbx_jobs").select("id, request, status, plan, ai").eq("id", jobId).eq("account_id", ctx.accountId).maybeSingle();
+  if (!job) throw new PbxError("That plan isn't there any more.", 404);
+  if (job.status !== "planned") throw new PbxError("Only a plan that hasn't been approved can be changed.");
+  const ai = (job.ai ?? {}) as { understood?: string; questions?: string[]; cannot_do?: string[] };
+  const previous = [
+    ai.understood && `Understood as: ${ai.understood}`,
+    ((job.plan as Array<{ what?: string }>) ?? []).length ? `Steps planned: ${((job.plan as Array<{ what?: string }>) ?? []).map((x) => x.what).join("; ")}` : "No steps were planned.",
+    ai.questions?.length ? `Questions asked: ${ai.questions.join(" | ")}` : "",
+    ai.cannot_do?.length ? `Said it couldn't do: ${ai.cannot_do.join(" | ")}` : "",
+  ].filter(Boolean).join("\n");
+  const original = String(job.request ?? "");
+  const earlier = staffReplies(original);
+  const replies = [...earlier, text].map((r) => `<staff_reply>\n${r}\n</staff_reply>`).join("\n");
+  const id = await planJob(ctx, `${baseRequest(original)}\n\n<previous_plan>\n${previous}\n</previous_plan>\n\n${replies}\nPlan again with these replies taken into account; the latest one wins where they differ.`);
+  await db().from("pbx_jobs").update({ status: "discarded", notes: `Replaced by plan #${id} after: ${text.slice(0, 500)}`, updated_at: new Date().toISOString() }).eq("id", jobId).eq("status", "planned");
+  return id;
 }
 
 /** Staff approval: now, or at start_at by the timer. */
@@ -351,5 +401,6 @@ export async function listJobs(accountId: string) {
     if (/pbx_jobs|column/.test(error.message)) return { jobs: [], missing: true };
     throw error;
   }
-  return { jobs: data ?? [], missing: false };
+  const jobs = (data ?? []).map((j) => ({ ...j, request: baseRequest(String(j.request ?? "")), replies: staffReplies(String(j.request ?? "")) }));
+  return { jobs, missing: false };
 }

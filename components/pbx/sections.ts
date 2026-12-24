@@ -1,6 +1,6 @@
 import {
   LayoutGrid, Users, Phone, ScrollText, Hash, CalendarClock, Network, ListOrdered, ParkingSquare,
-  Music, MessageSquareText, Settings2, History,
+  Music, MessageSquareText, Settings2, History, Sparkles,
 } from "lucide-react";
 
 /** The Phone system's sections, grouped as the rail shows them. */
@@ -12,6 +12,7 @@ export const PBX_GROUPS: Array<{ label: string; items: PbxSection[] }> = [
     items: [
       { href: "/phone-system", label: "Overview", icon: LayoutGrid },
       { href: "/phone-system/calls", label: "Call history", icon: History },
+      { href: "/phone-system/assistant", label: "Assistant", icon: Sparkles },
     ],
   },
   {

@@ -267,6 +267,47 @@ with **Reseller** scope, plus a separate API application. Hard-won facts:
   can't be managed through the API here**: `POST /addresses/validate`
   answers `valid: false, reason: "Vendor not configured"`, so 911
   addresses are listed only.
+- **Phone-system change requests (holiday closures, routing, menus) follow
+  this process** (agreed 2026-12-23, first run: Hammerhead holiday closure,
+  `pbx_jobs` / migration-pbx-jobs.sql):
+  1. **Study, read-only.** Snapshot everything that touches a call: numbers
+     and their treatment, every user's answer rules (raw, with
+     `time_range_data`), timeframes, menus (keys, no-key / wrong-key,
+     greetings), queues and agents, the domain dial plan, and the last ~40
+     calls (`/cdrs`) to see the real path. Write the current flow in plain
+     words. Missing nothing matters more than speed.
+  2. **Plan and get approval.** Tell the user the current flow, the exact
+     changes, what can't be done, and how it's put back. No live write
+     before they say go.
+  3. **Try it on AT Demo (284184) first** when it uses anything not yet
+     proven, set up like the customer's (a number with treatment *User*
+     skips time rules, unlike Time of Day numbers), and have the user call.
+     Restore AT Demo afterwards and check it.
+  4. **Make the change through `lib/pbx`** (pbxWrite: read, write, read
+     back, logged in `pbx_changes`, undoable). Prefer changing existing,
+     working pieces over adding new ones.
+  5. **Verify 3 times**, ~20 s apart, against the snapshot: the intended
+     differences are there and nothing else changed.
+  6. **Record it** in `pbx_jobs`: request, flow before/after, snapshot, plan,
+     trial, `change_ids`, the verification rounds, `revert_by` and the
+     revert plan. A temporary change also gets a dated task on the Atlantis
+     Tasks board. **The every-minute timer puts it back by itself**
+     (`lib/pbx/jobs.ts` `runDueReverts`): once `revert_by` passes on a `done`
+     job it undoes `change_ids` newest first through the change-log Undo,
+     reads back 3 times against each change's `before`, marks the job
+     `reverted` (or `failed`, never retried) and posts a `phone.reverted` /
+     `phone.revert_failed` notification. Tried on AT Demo 2026-12-23 (number
+     + greeting, and a v1 "Open" schedule cleared and restored).
+  Learned on that first run (verified 2026-12-23): a rule for a new
+  timeframe is added *after* existing ones and can't be reordered (v1/v2
+  writes accepted, ignored); answer-rule paths can't address a timeframe
+  name with a space (use v1 `answerrule` delete/update with `time_frame`,
+  or name it without spaces); `user_<ext>` / `aa_<name>` forward targets are
+  domain dial rules and may not exist (a bare extension works); a menu's
+  `no-key-press` only takes `repeat`/`hangup` through the API; menus made
+  with `POST /autoattendants` got prompt `Prompt_100` and didn't take
+  forwarded calls; TTS voices without a language prefix ("Matthew") need
+  `voice_language: en-US`.
 - Which extension a person calls as lives in `phone_extensions`, admin-set
   in Edit Profile. Never on `employees.data`: any signed-in user can write
   that row, and the value decides whose SIP password the browser gets.

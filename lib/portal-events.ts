@@ -28,7 +28,11 @@ export type EventKind =
   | "tags.changed"
   | "integration.added"
   | "integration.changed"
-  | "integration.removed";
+  | "integration.removed"
+  | "phone.changed"
+  | "phone.change_failed"
+  | "phone.reverted"
+  | "phone.revert_failed";
 
 const CATEGORY: Record<EventKind, EventCategory> = {
   "user.added": "users",
@@ -46,6 +50,10 @@ const CATEGORY: Record<EventKind, EventCategory> = {
   "integration.added": "settings",
   "integration.changed": "settings",
   "integration.removed": "settings",
+  "phone.changed": "settings",
+  "phone.change_failed": "settings",
+  "phone.reverted": "settings",
+  "phone.revert_failed": "settings",
 };
 
 export const EVENT_CATEGORIES: EventCategory[] = ["users", "access", "accounts", "settings"];

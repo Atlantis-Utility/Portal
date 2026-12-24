@@ -5,11 +5,14 @@ import { runDueWorkflows } from "@/lib/workflows/runner";
 import { runDueSyncs } from "@/lib/integrations/engine";
 import { runDueGoogleSyncs } from "@/lib/google-contacts";
 import { runDueCallTasks } from "@/lib/call-tasks";
+import { runDueReverts } from "@/lib/pbx/jobs";
+import { runDueStarts } from "@/lib/pbx/assistant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-// Room for the Google Contacts writes, which stop themselves at 45s.
-export const maxDuration = 60;
+// Room for the Google Contacts writes (which stop themselves at 45s) and a
+// scheduled phone-system change, which is checked three times ~20s apart.
+export const maxDuration = 300;
 
 /**
  * The timer's door. Called every minute by Supabase (pg_cron + pg_net, see
@@ -52,6 +55,23 @@ async function handle(req: NextRequest) {
         report.results.map((r) => `${r.name || r.id}=${r.outcome}`).join(", "),
       );
     }
+    // Temporary phone-system changes whose revert time has come (a holiday
+    // closure ending): undone, checked three times, the result notified.
+    // Approved phone-system changes whose start time has come.
+    let starts: Awaited<ReturnType<typeof runDueStarts>> = [];
+    try {
+      starts = await runDueStarts();
+      for (const r of starts) console.log(`[pbx-jobs] start job ${r.job}: ${r.ok ? "done" : "failed"} (${r.message})`);
+    } catch (err) {
+      console.error("[pbx-jobs] start run failed:", getErrorMessage(err, "unknown"));
+    }
+    let reverts: Awaited<ReturnType<typeof runDueReverts>> = [];
+    try {
+      reverts = await runDueReverts();
+      for (const r of reverts) console.log(`[pbx-jobs] ${r.account} job ${r.job}: ${r.outcome}${r.detail ? ` (${r.detail})` : ""}`);
+    } catch (err) {
+      console.error("[pbx-jobs] revert run failed:", getErrorMessage(err, "unknown"));
+    }
     // Same minute, same timer: integrations whose sync interval has come
     // round. A failing sync is recorded against that integration and never
     // stops the scheduled texts above from having run.
@@ -77,7 +97,7 @@ async function handle(req: NextRequest) {
     } catch (err) {
       console.error("[call-tasks] run failed:", getErrorMessage(err, "unknown"));
     }
-    return NextResponse.json({ ...report, syncs, google, callTasks });
+    return NextResponse.json({ ...report, starts, reverts, syncs, google, callTasks });
   } catch (err) {
     const message = getErrorMessage(err, "Run failed");
     console.error("[workflows] run failed:", message);

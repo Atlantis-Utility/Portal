@@ -89,7 +89,10 @@ export function audioBody(input: AudioInput, index?: number): Raw {
   } else {
     const voice = s(input.voice || "en-US-Wavenet-C");
     if (!/^[\w-]{3,60}$/.test(voice)) throw new PbxError("Pick a voice.");
-    Object.assign(b, { voice_id: voice, voice_language: voice.slice(0, 5).replace("_", "-") });
+    // "en-US-Wavenet-C" / "en-US_AllisonVoice" carry their language; "Matthew",
+    // "Joanna"… don't, and a made-up language ("Matth") is refused with a 400.
+    const lang = /^[a-z]{2}[-_][A-Z]{2}/.test(voice) ? voice.slice(0, 5).replace("_", "-") : "en-US";
+    Object.assign(b, { voice_id: voice, voice_language: lang });
   }
   return b;
 }

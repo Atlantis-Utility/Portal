@@ -55,6 +55,10 @@ export function lookOf(kind: string): { icon: LucideIcon; tint: string } {
     case "integration.added":
     case "integration.changed":
     case "integration.removed": return { icon: Plug, tint: "bg-tint-orange text-ink-orange" };
+    case "phone.changed":
+    case "phone.reverted": return { icon: Phone, tint: "bg-tint-green text-ink-green" };
+    case "phone.change_failed":
+    case "phone.revert_failed": return { icon: Phone, tint: "bg-tint-rose text-ink-rose" };
     default: return { icon: Settings2, tint: "bg-surface-3 text-fg-muted" };
   }
 }

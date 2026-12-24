@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/auth-context";
 
 import { useUnreadMessages, useUnreadPoller } from "@/lib/unread-messages";
 import { PhoneProvider } from "@/components/phone/PhoneProvider";
+import MeetingReminders from "@/components/calendar/MeetingReminders";
 import PhoneWidget from "@/components/phone/PhoneWidget";
 import PersonAvatar from "@/components/ui/PersonAvatar";
 import NotificationBell from "@/components/layout/NotificationBell";
@@ -202,6 +203,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
       </main>
     </div>
     <PhoneWidget />
+    {signedIn && <MeetingReminders />}
     </PhoneProvider>
   );
 }

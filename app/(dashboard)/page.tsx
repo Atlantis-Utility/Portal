@@ -22,6 +22,7 @@ import { hasPageOption } from "@/lib/page-options";
 import { addTask, subscribeTasks, updateTask } from "@/lib/db/tasks";
 import { subscribeNotes, type Note } from "@/lib/db/notes";
 import { useUnreadMessages } from "@/lib/unread-messages";
+import { meetingWhen, useUpcomingMeetings } from "@/lib/use-upcoming-meetings";
 import { useToast } from "@/lib/toast";
 import { formatPhone } from "@/lib/utils";
 import type { SmsConversation } from "@/lib/ringlogix-messages";
@@ -405,6 +406,7 @@ export default function DashboardPage() {
   }
 
   const first = authUser?.displayName?.split(" ")[0] ?? "";
+  const outlook = useUpcomingMeetings();
   const nextMeeting = useMemo(() => {
     const t = new Date(now);
     const hhmm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
@@ -469,7 +471,20 @@ export default function DashboardPage() {
       action: <button type="button" onClick={() => complete(task)} disabled={completing === task.id} className="btn btn-primary"><Check /> Mark done</button>,
     });
   }
-  if (nextMeeting) {
+  // The next Outlook meeting, unless a portal meeting comes first.
+  const nextOutlook = outlook.meetings.find((m) => m.start.getTime() > now - 5 * 60 * 1000);
+  const portalFirst = nextMeeting && nextOutlook ? new Date(`${today}T${nextMeeting.meetingTime}`).getTime() <= nextOutlook.start.getTime() : Boolean(nextMeeting);
+  if (nextOutlook && !portalFirst) {
+    slides.push({
+      key: `outlook-${nextOutlook.id}`, kind: "meeting", eyebrow: "Next meeting", title: nextOutlook.title,
+      sub: nextOutlook.joinUrl ? "Online meeting" : nextOutlook.location || "On your Outlook calendar",
+      time: meetingWhen(nextOutlook, now),
+      Icon: CalendarDays,
+      action: nextOutlook.joinUrl
+        ? <a href={nextOutlook.joinUrl} target="_blank" rel="noreferrer" className="btn btn-primary">Join <ArrowRight /></a>
+        : nextOutlook.link ? <a href={nextOutlook.link} target="_blank" rel="noreferrer" className="btn btn-primary">Open <ArrowRight /></a> : null,
+    });
+  } else if (nextMeeting) {
     slides.push({
       key: `meet-${nextMeeting.id}`, kind: "meeting", eyebrow: "Next meeting", title: nextMeeting.title,
       sub: nextMeeting.meetingUrl ? "Online meeting" : "On your calendar",

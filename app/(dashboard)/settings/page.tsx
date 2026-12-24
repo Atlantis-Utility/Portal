@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight, Bell, BellRing, Building2, Check, ChevronRight, KeyRound, LogOut, MessageSquare,
   Monitor, Moon, Palette, Phone, Plug, Receipt, Shield, Sun, User, Users, CalendarDays, Unplug,
+  Sparkles,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
+import { Switch } from "@/components/pbx/ui";
 import PersonAvatar from "@/components/ui/PersonAvatar";
 import ChangePasswordForm from "@/components/auth/ChangePasswordForm";
 import { ManageTagsButton } from "@/components/messages/ManageTags";
@@ -409,8 +411,48 @@ function WorkspaceSection() {
           {authUser.account?.status === "suspended" ? "Suspended" : "Active"}
         </span>
       </Row>
+      <AssistantRow />
       {links.map((l) => <LinkRow key={l.href} {...l} />)}
     </Card>
+  );
+}
+
+/** The assistant's on/off for this account: off until an administrator turns it on. */
+function AssistantRow() {
+  const toast = useToast();
+  const [state, setState] = useState<{ on: boolean; available: boolean; missing: boolean } | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/settings/ai").then((r) => (r.ok ? r.json() : null)).then((d) => { if (live && d) setState(d); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  async function change(on: boolean) {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/settings/ai", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Couldn't save that.");
+      setState((x) => (x ? { ...x, on } : x));
+      window.dispatchEvent(new Event("assistant-setting"));
+      toast.success(on ? "The assistant is on. Look for Ask in the top bar." : "The assistant is off.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't save that.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  const description = !state
+    ? "Ask questions and get things done by typing or speaking."
+    : !state.available
+      ? "AI features aren't set up for the portal yet, so the assistant can't be turned on."
+      : state.missing
+        ? "Run supabase/migration-ai-assistant.sql first."
+        : "Ask about calls, texts, tasks and the calendar, or have it add tasks, send texts and save contacts after you confirm. Shows an Ask button in the top bar for everyone on this account.";
+  return (
+    <Row icon={Sparkles} title="AI assistant" description={description}>
+      <Switch on={Boolean(state?.on)} onChange={change} label="AI assistant" disabled={!state || !state.available || state.missing || saving} />
+    </Row>
   );
 }
 

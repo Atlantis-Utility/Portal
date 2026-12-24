@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useUnreadMessages, useUnreadPoller } from "@/lib/unread-messages";
 import { PhoneProvider } from "@/components/phone/PhoneProvider";
 import MeetingReminders from "@/components/calendar/MeetingReminders";
+import Assistant from "@/components/assistant/Assistant";
 import PhoneWidget from "@/components/phone/PhoneWidget";
 import PersonAvatar from "@/components/ui/PersonAvatar";
 import NotificationBell from "@/components/layout/NotificationBell";
@@ -147,6 +148,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
           {/* Right: notifications and you, pinned to the edge. */}
           <div className="ml-auto md:ml-2 flex items-center gap-1 shrink-0">
+            {signedIn && <Assistant />}
             <AccountSwitcher />
             {bell}
             <span className="hidden sm:block w-px h-5 bg-line mx-1.5" aria-hidden />

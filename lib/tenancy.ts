@@ -1,5 +1,7 @@
 import "server-only";
 import { cache } from "react";
+import { headers } from "next/headers";
+import { serviceTokenOk } from "@/lib/service-token";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { ApiAuthError } from "@/lib/api-error";
 
@@ -58,11 +60,35 @@ function toAccount(row: { id: string; name: string; domain: string; is_home: boo
 const ACCOUNT_COLUMNS = "id, name, domain, is_home, status";
 
 /**
+ * The ERP calling server to server (lib/service-token.ts): the Atlantis
+ * administrator it names in x-acting-as, on their own account. Anyone else,
+ * or a wrong token, is refused outright rather than falling through to a
+ * cookie check. Null when the request isn't a service call.
+ */
+async function serviceCaller(): Promise<Caller | null> {
+  let h: Headers;
+  try { h = await headers(); } catch { return null; }
+  const actingAs = (h.get("x-acting-as") ?? "").trim().toLowerCase();
+  if (!actingAs) return null;
+  if (!serviceTokenOk(h.get("authorization"))) throw new ApiAuthError("Not allowed", 401);
+  const db = createServiceRoleClient();
+  const { data: emp } = await db.from("employees").select("id, name, data, account_id").ilike("email", exactEmail(actingAs)).maybeSingle();
+  const record = ((emp?.data ?? {}) as Caller["record"]);
+  if (!emp?.account_id || record.accessRole !== "Administrator") throw new ApiAuthError("Only Atlantis administrators can be acted for.", 403);
+  const { data: row } = await db.from("accounts").select(ACCOUNT_COLUMNS).eq("id", String(emp.account_id)).maybeSingle();
+  if (!row?.is_home) throw new ApiAuthError("Only Atlantis administrators can be acted for.", 403);
+  const home = toAccount(row);
+  return { uid: `service:${actingAs}`, email: actingAs, employeeId: String(emp.id), name: String(emp.name ?? actingAs), record, isAdmin: true, home, account: home, viewingAs: false };
+}
+
+/**
  * The signed-in person and the account the request acts on. Once per
  * request (React cache), read with the service key so the answer never
  * depends on what the caller is allowed to see.
  */
 export const currentCaller = cache(async (): Promise<Caller> => {
+  const service = await serviceCaller();
+  if (service) return service;
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) throw new ApiAuthError("Missing or invalid session", 401);

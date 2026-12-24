@@ -445,6 +445,23 @@ grant that writes that cookie must request the same scopes
 **Supabase** is this app's own project — *not* the ERP's. See the README
 for which migrations to run.
 
+- **The assistant** (`lib/ai/assistant.ts`, `lib/ai/act.ts`, `/api/ai/chat|act`,
+  `components/assistant/Assistant.tsx`, the "Ask" button in the top bar, Ctrl+J):
+  one chat, typed or spoken (the browser's own speech recognition). The model
+  only reads, and every lookup goes through the portal's own API routes with
+  the asker's own sign-in, so it sees exactly what they can. Anything that
+  changes something comes back as a card with "Do it" (tasks, meetings on the
+  portal calendar, texts, contacts); phone-system changes go to the
+  phone-system assistant's plan, then a separate Approve. Atlantis staff only
+  for customers' phone systems. The ERP shows the same panel and passes
+  requests through (`ERP/lib/portal-assistant.ts`) with `PORTAL_URL` +
+  `PBX_SERVICE_TOKEN` and `x-acting-as`; `currentCaller` (lib/tenancy.ts)
+  accepts that as the named Atlantis administrator, and only them.
+  Off per account until an administrator turns it on in Settings → Workspace
+  (`accounts.ai_assistant`, migration-ai-assistant.sql); while off the Ask
+  button doesn't show and `/api/ai/*` refuse. Needs `ANTHROPIC_API_KEY` in the
+  portal's own settings (the ERP's copy isn't used).
+
 ## House rules worth knowing
 
 - **Every request acts on one account** (docs/PORTAL-PLAN.md). The account

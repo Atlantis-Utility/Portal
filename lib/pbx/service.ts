@@ -1,5 +1,5 @@
 import "server-only";
-import { timingSafeEqual } from "node:crypto";
+import { serviceToken, serviceTokenOk } from "@/lib/service-token";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { ApiAuthError } from "@/lib/api-auth";
 import { PbxError, type SystemCtx } from "./guard";
@@ -14,15 +14,8 @@ import { PbxError, type SystemCtx } from "./guard";
  * portal wouldn't let in itself, and every change is logged under their name.
  * Without a token configured the door is shut.
  */
-const token = () => (process.env.PBX_SERVICE_TOKEN ?? "").trim();
-
-function tokenOk(req: Request): boolean {
-  const want = token();
-  if (want.length < 32) return false;
-  const given = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-  const a = Buffer.from(given), b = Buffer.from(want);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
+const token = serviceToken;
+const tokenOk = (req: Request) => serviceTokenOk(req.headers.get("authorization"));
 
 /** The staff member the ERP acts for, checked as an Atlantis administrator. */
 export async function requireServiceStaff(req: Request): Promise<{ email: string; name: string }> {

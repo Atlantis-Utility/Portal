@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowUp, Check, ChevronDown, History, Loader2, MessageSquarePlus, Mic, PencilLine, Sparkles, Square, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, CalendarClock, Check, CheckCircle2, ChevronDown, Clock, History, Loader2, MessageSquarePlus, Mic, PencilLine, PhoneCall, PhoneForwarded, Sparkles, Square, Trash2, Volume2, X } from "lucide-react";
+import CallFlow from "@/components/pbx/CallFlow";
+import { flowPaths } from "@/lib/pbx/flow";
 
 /**
  * The assistant: one chat, typed or spoken, from the top bar of every page
@@ -17,8 +19,8 @@ import { ArrowLeft, ArrowUp, Check, ChevronDown, History, Loader2, MessageSquare
 interface Proposal { id: string; kind: string; title: string; lines: string[]; input: Record<string, unknown> }
 interface Job {
   id: number; status: string; title?: string; account_id: string; account_name?: string;
-  flow_before?: string; flow_after?: string; plan?: Array<{ what?: string }>; steps?: unknown[];
-  ai?: { understood?: string; cannot_do?: string[]; questions?: string[]; problems?: string[] };
+  flow_before?: string; flow_after?: string; plan?: Array<{ what?: string; why?: string }>; steps?: unknown[];
+  ai?: { understood?: string; cannot_do?: string[]; questions?: string[]; problems?: string[]; diagram_before?: unknown[]; diagram_during?: unknown[] };
   start_at?: string | null; revert_by?: string | null;
 }
 interface Outcome { state: "working" | "done" | "failed" | "cancelled"; message?: string; job?: Job; jobState?: "working" | "revising" | "approved" | "discarded" | "failed"; jobMessage?: string }
@@ -431,6 +433,7 @@ type OnAct = (p: Proposal, kind?: string, input?: Record<string, unknown>) => Pr
 function ProposalCard({ p, outcome, onAct }: { p: Proposal; outcome?: Outcome; onAct: OnAct }) {
   const state = outcome?.state;
   const job = outcome?.job;
+  if (p.kind === "phone_change") return <PhoneChangeCard p={p} outcome={outcome} onAct={onAct} />;
   return (
     <div className="rounded-xl border border-line bg-surface shadow-xs overflow-hidden">
       <div className="px-3.5 pt-3 pb-2.5">
@@ -442,13 +445,11 @@ function ProposalCard({ p, outcome, onAct }: { p: Proposal; outcome?: Outcome; o
       <div className="flex items-center gap-2 border-t border-line-soft bg-surface-2 px-3.5 py-2">
         {!state && (
           <>
-            <button className="btn btn-primary btn-sm" onClick={() => onAct(p)}>{p.kind === "phone_change" ? "Make a plan" : "Do it"}</button>
+            <button className="btn btn-primary btn-sm" onClick={() => onAct(p)}>Do it</button>
             <button className="btn btn-ghost btn-sm" onClick={() => onAct({ ...p }, "cancel")}>Cancel</button>
           </>
         )}
-        {state === "working" && (
-          <span className="flex items-center gap-2 text-[12.5px] text-fg-muted"><Loader2 className="w-3.5 h-3.5 animate-spin" />{p.kind === "phone_change" ? "Studying their phone system and planning. This takes a minute or two." : "Doing it…"}</span>
-        )}
+        {state === "working" && <span className="flex items-center gap-2 text-[12.5px] text-fg-muted"><Loader2 className="w-3.5 h-3.5 animate-spin" />Doing it…</span>}
         {state === "done" && <span className="flex items-center gap-1.5 text-[12.5px] text-ink-green"><Check className="w-3.5 h-3.5" />{outcome?.message}</span>}
         {state === "failed" && <span className="text-[12.5px] text-ink-rose">{outcome?.message}</span>}
         {state === "cancelled" && <span className="text-[12.5px] text-fg-subtle">Cancelled.</span>}
@@ -458,73 +459,168 @@ function ProposalCard({ p, outcome, onAct }: { p: Proposal; outcome?: Outcome; o
   );
 }
 
+/** A phone-system request: the customer and what was asked, then (once planned) the plan itself. */
+function PhoneChangeCard({ p, outcome, onAct }: { p: Proposal; outcome?: Outcome; onAct: OnAct }) {
+  const [full, setFull] = useState(false);
+  const state = outcome?.state;
+  const job = outcome?.job;
+  const customer = job?.account_name || p.title.replace(/^Phone system:\s*/, "");
+  const request = String(p.input.request ?? "").trim();
+  return (
+    <div className="rounded-xl border border-line bg-surface shadow-xs overflow-hidden">
+      <div className="flex items-center gap-2.5 border-b border-line-soft px-3.5 py-2.5">
+        <span className="grid place-items-center w-7 h-7 rounded-lg bg-brand-tint text-brand-strong shrink-0"><PhoneCall className="w-3.5 h-3.5" /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-subtle leading-tight">Phone-system change</p>
+          <p className="truncate text-[13.5px] font-semibold text-fg leading-tight">{customer}</p>
+        </div>
+        {job && <JobBadge job={job} outcome={outcome!} />}
+      </div>
+
+      {request && (!job || full) && (
+        <div className="px-3.5 pt-3">
+          <p className="field-label">Request</p>
+          <p className={`border-l-2 border-line pl-2.5 text-[12.5px] leading-relaxed text-fg-muted whitespace-pre-wrap ${full ? "" : "line-clamp-4"}`}>{request}</p>
+        </div>
+      )}
+      {request && (job || request.length > 220) && (
+        <div className="px-3.5 pt-1.5">
+          <button type="button" className="flex items-center gap-1 text-[12px] font-medium text-fg-muted hover:text-fg" onClick={() => setFull((f) => !f)} aria-expanded={full}>
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${full ? "rotate-180" : ""}`} />{full ? "Hide request" : job ? "Show request" : "Show full request"}
+          </button>
+        </div>
+      )}
+
+      {!job && (
+        <div className="px-3.5 py-3">
+          {!state && (
+            <>
+              <div className="flex items-center gap-2">
+                <button className="btn btn-primary btn-sm" onClick={() => onAct(p)}>Make a plan</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => onAct({ ...p }, "cancel")}>Cancel</button>
+              </div>
+              <p className="mt-2 text-[11.5px] text-fg-subtle">The assistant studies their setup first. Nothing changes until you approve the plan.</p>
+            </>
+          )}
+          {state === "working" && <span className="flex items-center gap-2 text-[12.5px] text-fg-muted"><Loader2 className="w-3.5 h-3.5 animate-spin" />Studying their phone system and planning. This takes a minute or two.</span>}
+          {state === "failed" && <span className="text-[12.5px] text-ink-rose">{outcome?.message}</span>}
+          {state === "cancelled" && <span className="text-[12.5px] text-fg-subtle">Cancelled.</span>}
+        </div>
+      )}
+      {job && <PlanView p={p} job={job} outcome={outcome!} onAct={onAct} />}
+    </div>
+  );
+}
+
+function JobBadge({ job, outcome }: { job: Job; outcome: Outcome }) {
+  const questions = job.ai?.questions?.length ?? 0;
+  const steps = job.plan?.length ?? 0;
+  const [label, tone] =
+    outcome.jobState === "working" ? ["Making it", "badge-blue"]
+    : outcome.jobState === "revising" ? ["Re-planning", "badge-blue"]
+    : outcome.jobState === "approved" ? [job.status === "approved" ? "Scheduled" : "Done", "badge-green"]
+    : outcome.jobState === "discarded" ? ["Discarded", "badge-neutral"]
+    : outcome.jobState === "failed" ? ["Not made", "badge-rose"]
+    : (job.ai?.problems?.length ?? 0) > 0 ? ["Not ready", "badge-rose"]
+    : !steps && questions ? ["Needs your answer", "badge-amber"]
+    : !steps ? ["Nothing to do", "badge-neutral"]
+    : ["Ready to approve", "badge-brand"];
+  return <span className={`badge ${tone} shrink-0`}>{label}</span>;
+}
+
+const STEP_ICON: Record<string, typeof CalendarClock> = { set_hours: Clock, set_dates: CalendarClock, set_menu_greeting: Volume2, route_number: PhoneForwarded };
+
 /** Why Approve can't be pressed yet, in a sentence; "" when it can. */
 function approveBlocker(steps: number, questions: number, problems: number): string {
-  if (problems) return "Not ready to approve: the plan didn't pass the portal's checks. Say what to change below.";
+  if (problems) return "Not ready to approve: the plan didn't pass the portal's checks. Say what to change above.";
   if (!steps && questions) return "Nothing to approve yet: answer the questions above and update the plan.";
-  if (!steps) return "Nothing to approve yet: no steps were planned. Say what to change below.";
+  if (!steps) return "Nothing to approve yet: no steps were planned. Say what to change above.";
   return "";
 }
 
 function PlanView({ p, job, outcome, onAct }: { p: Proposal; job: Job; outcome: Outcome; onAct: OnAct }) {
   const [reply, setReply] = useState("");
-  const [more, setMore] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [openWhy, setOpenWhy] = useState<number | null>(null);
   const problems = job.ai?.problems ?? [];
   const questions = job.ai?.questions ?? [];
   const cannot = job.ai?.cannot_do ?? [];
   const steps = job.plan ?? [];
+  const actions = (job.steps ?? []) as Array<{ action?: string }>;
   const ref = { customer_id: job.account_id, job_id: job.id };
   const blocker = approveBlocker(steps.length, questions.length, problems.length);
   const pending = !outcome.jobState || outcome.jobState === "revising";
   const revising = outcome.jobState === "revising";
+  const showEditor = pending && (editing || questions.length > 0 || steps.length === 0);
   return (
-    <div className="border-t border-line px-3.5 py-3 space-y-2.5 text-[12.5px]">
-      {job.ai?.understood && <p className="text-[13px] text-fg">{job.ai.understood}</p>}
+    <div className="divide-y divide-line-soft text-[12.5px]">
+      <div className="px-3.5 py-3 space-y-1.5">
+        {job.title && <p className="text-[14px] font-semibold text-fg leading-snug">{job.title}</p>}
+        {job.ai?.understood && <p className="text-[12.5px] leading-relaxed text-fg-muted">{job.ai.understood}</p>}
+      </div>
+
       {steps.length > 0 && (
-        <div>
-          <p className="field-label">What will change</p>
-          <ol className="list-decimal pl-4 space-y-0.5 text-fg">{steps.map((x, i) => <li key={i}>{x.what}</li>)}</ol>
-        </div>
-      )}
-      {(job.start_at || job.revert_by || steps.length > 0) && (
-        <p className="text-fg-muted">{job.start_at ? `Starts ${when(job.start_at)}. ` : "Starts when approved. "}{job.revert_by ? `Put back automatically ${when(job.revert_by)}.` : "Not put back automatically."}</p>
-      )}
-      {questions.length > 0 && (
-        <div className="rounded-lg bg-tint-blue text-ink-blue px-3 py-2">
-          <p className="font-semibold mb-0.5">Needs your answer</p>
-          <ul className="list-disc pl-4 space-y-0.5">{questions.map((x, i) => <li key={i}>{x}</li>)}</ul>
-        </div>
-      )}
-      {cannot.length > 0 && (
-        <div className="rounded-lg bg-tint-amber text-ink-amber px-3 py-2">
-          <p className="font-semibold mb-0.5">Not done by the assistant</p>
-          <ul className="list-disc pl-4 space-y-0.5">{cannot.map((x, i) => <li key={i}>{x}</li>)}</ul>
-        </div>
-      )}
-      {problems.length > 0 && (
-        <div className="rounded-lg bg-tint-rose text-ink-rose px-3 py-2">
-          <p className="font-semibold mb-0.5">Didn&apos;t pass the checks</p>
-          <ul className="list-disc pl-4 space-y-0.5">{problems.map((x, i) => <li key={i}>{x}</li>)}</ul>
-        </div>
-      )}
-      {(job.flow_before || job.flow_after) && (
-        <div>
-          <button type="button" className="flex items-center gap-1 text-[12px] font-medium text-fg-muted hover:text-fg" onClick={() => setMore((m) => !m)} aria-expanded={more}>
-            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${more ? "rotate-180" : ""}`} />{more ? "Hide how calls flow" : "Show how calls flow, before and during"}
-          </button>
-          {more && (
-            <div className="mt-2 grid gap-2">
-              {job.flow_before && <div><p className="field-label">Calls go now</p><p className="text-fg-muted whitespace-pre-wrap">{job.flow_before}</p></div>}
-              {job.flow_after && <div><p className="field-label">During the change</p><p className="text-fg-muted whitespace-pre-wrap">{job.flow_after}</p></div>}
-            </div>
-          )}
+        <div className="grid grid-cols-2">
+          <div className="px-3.5 py-2.5 border-r border-line-soft">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">Starts</p>
+            <p className="mt-0.5 text-[12.5px] font-medium text-fg">{job.start_at ? when(job.start_at) : "When approved"}</p>
+          </div>
+          <div className="px-3.5 py-2.5">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">Put back</p>
+            <p className="mt-0.5 text-[12.5px] font-medium text-fg">{job.revert_by ? when(job.revert_by) : "Permanent change"}</p>
+          </div>
         </div>
       )}
 
-      {pending && (
-        <div className="rounded-lg border border-line p-2.5 space-y-2">
+      {steps.length > 0 && (
+        <div className="px-3.5 py-3">
+          <p className="field-label">What will change</p>
+          <ol className="space-y-1.5">
+            {steps.map((x, i) => {
+              const Icon = STEP_ICON[actions[i]?.action ?? ""] ?? PencilLine;
+              const why = (x as { why?: string }).why;
+              return (
+                <li key={i} className="flex gap-2.5 rounded-lg border border-line px-2.5 py-2">
+                  <span className="grid place-items-center w-6 h-6 rounded-md bg-surface-3 text-fg-muted shrink-0"><Icon className="w-3.5 h-3.5" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[12.5px] leading-snug text-fg">{x.what}</p>
+                    {why && (
+                      openWhy === i
+                        ? <p className="mt-1 text-[11.5px] leading-snug text-fg-subtle">{why}</p>
+                        : <button type="button" className="mt-0.5 text-[11.5px] text-fg-subtle hover:text-fg" onClick={() => setOpenWhy(i)}>Why?</button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
+
+      {(job.ai?.diagram_before?.length || job.ai?.diagram_during?.length || job.flow_before || job.flow_after) ? (
+        <div className="px-3.5 py-3">
+          <CallFlow
+            before={flowPaths(job.ai?.diagram_before)}
+            during={flowPaths(job.ai?.diagram_during)}
+            beforeText={job.flow_before}
+            duringText={job.flow_after}
+            permanent={!job.revert_by}
+          />
+        </div>
+      ) : null}
+
+      {(questions.length > 0 || cannot.length > 0 || problems.length > 0) && (
+        <div className="px-3.5 py-3 space-y-2">
+          {questions.length > 0 && <Notice tone="blue" title="Needs your answer" items={questions} />}
+          {cannot.length > 0 && <Notice tone="amber" title="Not done by the assistant" items={cannot} />}
+          {problems.length > 0 && <Notice tone="rose" title="Didn't pass the checks" items={problems} />}
+        </div>
+      )}
+
+      {showEditor && (
+        <div className="px-3.5 py-3 space-y-2">
           <label className="block">
-            <span className="field-label">{questions.length ? "Answer or change the plan" : "Change the plan"}</span>
+            <span className="field-label">{questions.length ? "Your answer" : "What should change?"}</span>
             <textarea
               value={reply}
               onChange={(e) => setReply(e.target.value)}
@@ -536,11 +632,11 @@ function PlanView({ p, job, outcome, onAct }: { p: Proposal; job: Job; outcome: 
             />
           </label>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11.5px] text-fg-subtle">{revising ? "Re-planning with your answer: about a minute." : "It plans again. Nothing changes until you approve."}</span>
+            <span className="text-[11.5px] text-fg-subtle">{revising ? "Re-planning with your answer: about a minute." : "The assistant plans again. Nothing changes until you approve."}</span>
             <button
               className="btn btn-secondary btn-sm shrink-0"
               disabled={revising || !reply.trim()}
-              onClick={async () => { if (await onAct(p, "phone_revise", { ...ref, answer: reply })) setReply(""); }}
+              onClick={async () => { if (await onAct(p, "phone_revise", { ...ref, answer: reply })) { setReply(""); setEditing(false); } }}
             >
               {revising ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PencilLine className="w-3.5 h-3.5" />} {revising ? "Updating" : "Update plan"}
             </button>
@@ -548,20 +644,33 @@ function PlanView({ p, job, outcome, onAct }: { p: Proposal; job: Job; outcome: 
         </div>
       )}
 
-      {pending && blocker && <p className="text-fg-muted">{blocker}</p>}
-      {outcome.jobMessage && pending && <p className="text-ink-rose">{outcome.jobMessage}</p>}
-      <div className="flex items-center gap-2 pt-0.5">
-        {pending && (
-          <>
-            <button className="btn btn-primary btn-sm" disabled={Boolean(blocker) || revising} onClick={() => onAct(p, "phone_approve", ref)}>{job.start_at ? "Approve" : "Approve and make it"}</button>
-            <button className="btn btn-ghost btn-sm" disabled={revising} onClick={() => onAct(p, "phone_discard", ref)}>Discard</button>
-          </>
-        )}
-        {outcome.jobState === "working" && <span className="flex items-center gap-2 text-fg-muted"><Loader2 className="w-3.5 h-3.5 animate-spin" />Making the change and checking it 3 times…</span>}
-        {outcome.jobState === "approved" && <span className="flex items-center gap-1.5 text-ink-green"><Check className="w-3.5 h-3.5" />{outcome.jobMessage}</span>}
-        {outcome.jobState === "discarded" && <span className="text-fg-subtle">{outcome.jobMessage}</span>}
-        {outcome.jobState === "failed" && <span className="text-ink-rose">{outcome.jobMessage}</span>}
+      <div className="bg-surface-2 px-3.5 py-2.5 space-y-1.5">
+        {pending && blocker && <p className="text-[12px] text-fg-muted">{blocker}</p>}
+        {outcome.jobMessage && pending && <p className="text-[12px] text-ink-rose">{outcome.jobMessage}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          {pending && (
+            <>
+              <button className="btn btn-primary btn-sm" disabled={Boolean(blocker) || revising} onClick={() => onAct(p, "phone_approve", ref)}><Check className="w-3.5 h-3.5" />{job.start_at ? "Approve" : "Approve and make it"}</button>
+              {!showEditor && <button className="btn btn-secondary btn-sm" disabled={revising} onClick={() => setEditing(true)}><PencilLine className="w-3.5 h-3.5" />Edit plan</button>}
+              <button className="btn btn-ghost btn-sm" disabled={revising} onClick={() => onAct(p, "phone_discard", ref)}>Discard</button>
+            </>
+          )}
+          {outcome.jobState === "working" && <span className="flex items-center gap-2 text-[12.5px] text-fg-muted"><Loader2 className="w-3.5 h-3.5 animate-spin" />Making the change, then checking it 3 times. About a minute.</span>}
+          {outcome.jobState === "approved" && <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink-green"><CheckCircle2 className="w-4 h-4" />{outcome.jobMessage}</span>}
+          {outcome.jobState === "discarded" && <span className="text-[12.5px] text-fg-subtle">{outcome.jobMessage}</span>}
+          {outcome.jobState === "failed" && <span className="text-[12.5px] text-ink-rose">{outcome.jobMessage}</span>}
+        </div>
       </div>
+    </div>
+  );
+}
+
+function Notice({ tone, title, items }: { tone: "blue" | "amber" | "rose"; title: string; items: string[] }) {
+  const cls = { blue: "bg-tint-blue text-ink-blue", amber: "bg-tint-amber text-ink-amber", rose: "bg-tint-rose text-ink-rose" }[tone];
+  return (
+    <div className={`rounded-lg px-3 py-2 ${cls}`}>
+      <p className="font-semibold mb-0.5">{title}</p>
+      <ul className="list-disc pl-4 space-y-0.5">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
     </div>
   );
 }

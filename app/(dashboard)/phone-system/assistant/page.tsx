@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles, RefreshCw, ChevronDown, CheckCircle2, XCircle, Clock, Undo2, Send, AlertTriangle, ArrowRight, PencilLine } from "lucide-react";
+import { Sparkles, RefreshCw, ChevronDown, CheckCircle2, XCircle, Clock, Undo2, Send, AlertTriangle, PencilLine } from "lucide-react";
+import CallFlow from "@/components/pbx/CallFlow";
+import { flowPaths } from "@/lib/pbx/flow";
 import { pbxSend, usePbx, usePbxData } from "@/components/pbx/PbxProvider";
 import { SectionTitle, ListSkeleton, EmptyState } from "@/components/pbx/ui";
 import { useConfirm } from "@/lib/confirm";
@@ -26,7 +28,7 @@ interface Job {
   flow_before: string;
   flow_after: string;
   plan: Array<{ step: number; what: string; why?: string }>;
-  ai: { understood?: string; cannot_do?: string[]; questions?: string[]; problems?: string[] };
+  ai: { understood?: string; cannot_do?: string[]; questions?: string[]; problems?: string[]; diagram_before?: unknown[]; diagram_during?: unknown[] };
   verification: Verification[];
   start_at: string | null;
   revert_by: string | null;
@@ -53,16 +55,6 @@ const EXAMPLES = [
   "Close early this Friday at 2 PM for the staff party, normal hours from Monday.",
   "Send the main number straight to the closed menu until further notice.",
 ];
-
-function Flow({ label, text, tone }: { label: string; text: string; tone: "before" | "during" }) {
-  if (!text) return null;
-  return (
-    <div className={`rounded-[12px] border px-4 py-3 ${tone === "during" ? "border-brand/30 bg-brand-tint/40" : "border-line bg-surface-2"}`}>
-      <p className={`text-[11px] font-semibold uppercase tracking-wide mb-1 ${tone === "during" ? "text-brand-strong" : "text-fg-subtle"}`}>{label}</p>
-      <p className="text-[13px] text-fg leading-relaxed whitespace-pre-line">{text}</p>
-    </div>
-  );
-}
 
 /** Why Approve can't be pressed yet, in a sentence; "" when it can. */
 function approveBlocker(plan: unknown[], questions: string[], problems: string[]): string {
@@ -131,20 +123,35 @@ function JobCard({ job, onAction, onRevise, busy, open, onToggle }: { job: Job; 
         <div className="px-4 pb-4 space-y-4 border-t border-line pt-4">
           <div>
             <p className="field-label">Request</p>
-            <p className="text-[13px] text-fg whitespace-pre-line">{job.request}</p>
+            <p className="border-l-2 border-line pl-3 text-[13px] text-fg-muted whitespace-pre-line">{job.request}</p>
             {(job.replies ?? []).map((x, i) => <p key={i} className="text-[13px] text-fg whitespace-pre-line mt-1"><span className="text-fg-subtle">Then: </span>{x}</p>)}
             {job.ai.understood && <p className="text-[13px] text-fg-muted mt-1.5">Understood as: {job.ai.understood}</p>}
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-[1fr_auto_1fr] items-stretch">
-            <Flow label="How calls go now" text={job.flow_before} tone="before" />
-            <span className="hidden lg:grid place-items-center text-fg-subtle"><ArrowRight className="w-4 h-4" /></span>
-            <Flow label={job.revert_by ? "While the change is in place" : "After the change"} text={job.flow_after} tone="during" />
-          </div>
+          {job.status === "planned" || job.plan.length > 0 ? (
+            <div className="grid grid-cols-2 sm:max-w-md rounded-xl border border-line overflow-hidden">
+              <div className="px-3.5 py-2.5 border-r border-line">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">Starts</p>
+                <p className="mt-0.5 text-[13px] font-medium text-fg">{job.start_at ? when(job.start_at) : "When approved"}</p>
+              </div>
+              <div className="px-3.5 py-2.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">Put back</p>
+                <p className="mt-0.5 text-[13px] font-medium text-fg">{job.revert_by ? when(job.revert_by) : "Permanent change"}</p>
+              </div>
+            </div>
+          ) : null}
+
+          <CallFlow
+            before={flowPaths(job.ai.diagram_before)}
+            during={flowPaths(job.ai.diagram_during)}
+            beforeText={job.flow_before}
+            duringText={job.flow_after}
+            permanent={!job.revert_by}
+          />
 
           {job.plan.length > 0 && (
             <div>
-              <p className="field-label">The plan</p>
+              <p className="field-label">What will change</p>
               <ol className="space-y-2">
                 {job.plan.map((p) => (
                   <li key={p.step} className="flex gap-3">
@@ -156,7 +163,7 @@ function JobCard({ job, onAction, onRevise, busy, open, onToggle }: { job: Job; 
                   </li>
                 ))}
               </ol>
-              {job.revert_by && <p className="text-[13px] text-fg-muted mt-2">Put back automatically {when(job.revert_by)}, then checked 3 times. You and Baljinder get an email either way.</p>}
+              {job.revert_by && <p className="text-[12.5px] text-fg-subtle mt-2">Put back automatically, then checked 3 times. You and Baljinder get an email either way.</p>}
             </div>
           )}
 

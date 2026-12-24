@@ -10,6 +10,7 @@ import type { SystemCtx } from "./guard";
 import { undoChange } from "./undo";
 import { core, readOne } from "./write";
 import { askedText } from "./request-text";
+import { changedLabels, flowPaths, type FlowPath } from "./flow";
 
 /**
  * Temporary phone-system changes put back on time (pbx_jobs.revert_by).
@@ -39,52 +40,97 @@ const esc = (v: string) => v.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&
 
 export type JobPhase = "changed" | "change_failed" | "reverted" | "revert_failed";
 
-/** The email for every phase of a job: what was asked, what was done, how calls flow, the checks. */
+/** The email for every phase of a job: status, the facts at a glance, what changed, the call flow drawn out, the checks. */
 export function jobEmail(o: {
   phase: JobPhase; account: string; title: string; job: number; failure?: string;
   request?: string; flowBefore?: string; flowDuring?: string; steps?: string[];
   /** Done, undone or put back, one line each. */
   lines?: string[]; rounds?: Raw[]; revertBy?: string;
+  diagramBefore?: unknown; diagramDuring?: unknown; requestedBy?: string; approvedBy?: string; at?: string;
 }): { subject: string; html: string } {
   const site = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   const ok = o.phase === "changed" || o.phase === "reverted";
-  const pac = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short" });
+  const pac = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
   const head = {
     changed: `${o.account}: phone system change made`,
     change_failed: `${o.account}: phone system change NOT made`,
     reverted: `${o.account}: phone system put back as planned`,
     revert_failed: `ACTION NEEDED: ${o.account} phone system was NOT put back`,
   }[o.phase];
+  const status = { changed: "Change made", change_failed: "Not made", reverted: "Put back", revert_failed: "Action needed" }[o.phase];
   const intro = {
-    changed: `The change was made and read back ${o.rounds?.length ?? 0} times; nothing else on the phone system moved.${o.revertBy ? ` It will be put back automatically on ${pac(o.revertBy)} Pacific, and you'll get another email then.` : ""}`,
-    change_failed: `The change didn't go through cleanly, so everything it had changed was put back straight away. Callers get the normal setup.`,
-    reverted: `The temporary changes were undone and the settings were read back ${o.rounds?.length ?? 0} times against what was there before.`,
-    revert_failed: `Nothing was retried. Open Phone system → Change log for ${o.account} and undo the changes by hand, then call the main number to check.`,
+    changed: `The change is in place and was checked ${o.rounds?.length ?? 0} times; nothing else on the phone system moved.${o.revertBy ? " It will be put back automatically, and you'll get another email then." : ""}`,
+    change_failed: "The change didn't go through cleanly, so everything it had changed was put back straight away. Callers get the normal setup.",
+    reverted: `The temporary change was undone and checked ${o.rounds?.length ?? 0} times against how things were before.`,
+    revert_failed: `Nothing was retried. Open Phone system → Change log for ${o.account}, undo the changes by hand, then call the main number to check.`,
   }[o.phase];
-  const colour = ok ? "#15803d" : "#be123c";
-  const para = (t: string) => esc(t).replace(/\n+/g, "<br>");
-  const list = (xs: string[], ordered = false) => `<${ordered ? "ol" : "ul"} style="padding-left:18px;margin:0">${xs.map((x) => `<li style="margin:2px 0">${esc(x)}</li>`).join("")}</${ordered ? "ol" : "ul"}>`;
-  const section = (label: string, body: string) => (body ? `<p style="font-size:13px;color:#7a716a;margin:16px 0 4px">${label}</p><div style="font-size:14px;color:#3a332e;line-height:1.5">${body}</div>` : "");
-  const during = o.phase === "reverted" || o.phase === "revert_failed";
-  const checks = (o.rounds ?? []).map((r) => `Check ${s(r.round)} at ${new Date(s(r.at)).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles" })}: ${r.ok ? "as expected" : "NOT as expected"}`);
-  const html = `<div style="font-family:Manrope,Segoe UI,Arial,sans-serif;background:#faf8f5;padding:24px">
-<div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #ece7e1;border-radius:14px;overflow:hidden">
-<div style="height:4px;background:#df3700"></div>
-<div style="padding:22px 24px">
-<div style="font-size:12px;color:#7a716a;text-transform:uppercase;letter-spacing:.06em">Atlantis Portal · Phone system</div>
-<h1 style="font-size:19px;margin:8px 0 4px;color:${colour}">${esc(head)}</h1>
-<p style="margin:0 0 14px;color:#3a332e;font-size:14px">${esc(o.title)}</p>
-${o.failure ? `<p style="font-size:14px;color:#3a332e"><b>What went wrong:</b> ${esc(o.failure)}</p>` : ""}
-<p style="font-size:14px;color:#3a332e">${esc(intro)}</p>
-${section("What was asked", o.request ? para(o.request) : "")}
-${section("The plan", o.steps?.length ? list(o.steps, true) : "")}
-${section(during ? "How calls went during the change" : "How calls went before", during ? (o.flowDuring ? para(o.flowDuring) : "") : o.flowBefore ? para(o.flowBefore) : "")}
-${section(during ? (ok ? "How calls go again now" : "How calls should go once it's put back") : ok ? "How calls go now" : "How calls would have gone", during ? (o.flowBefore ? para(o.flowBefore) : "") : o.flowDuring ? para(o.flowDuring) : "")}
-${section(o.phase === "change_failed" ? "Put back" : during ? "Undone" : "Done", o.lines?.length ? list(o.lines) : "")}
-${section("Checks", checks.length ? list(checks) : "")}
-${site ? `<p style="margin:18px 0 0"><a href="${esc(site)}/phone-system/assistant" style="display:inline-block;background:#df3700;color:#fff;text-decoration:none;padding:9px 16px;border-radius:9px;font-size:14px">Open the assistant</a></p>` : ""}
-<p style="font-size:12px;color:#9a918a;margin:18px 0 0">Job #${o.job}</p>
-</div></div></div>`;
+
+  const F = "font-family:Manrope,'Segoe UI',Arial,sans-serif";
+  const ink = "#2b2420", muted = "#6f665f", faint = "#9a918a", line = "#ece7e1", soft = "#f6f3ef", brand = "#df3700";
+  const good = ok ? { fg: "#166534", bg: "#e8f6ec" } : { fg: "#9f1239", bg: "#fdecef" };
+  const label = (t: string) => `<p style="${F};font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${faint};margin:0 0 8px">${esc(t)}</p>`;
+  const block = (t: string, body: string) => (body ? `<tr><td style="padding:18px 28px 0">${label(t)}${body}</td></tr>` : "");
+  const para = (t: string) => `<p style="${F};font-size:13px;line-height:1.6;color:${muted};margin:0">${esc(t).replace(/\n+/g, "<br>")}</p>`;
+
+  const glance: Array<[string, string]> = [
+    ["Customer", o.account],
+    ...(o.requestedBy ? [["Requested by", o.requestedBy] as [string, string]] : []),
+    ...(o.approvedBy ? [["Approved by", o.approvedBy] as [string, string]] : []),
+    ...(o.at ? [[o.phase === "reverted" || o.phase === "revert_failed" ? "Put back at" : "Made at", `${pac(o.at)} PT`] as [string, string]] : []),
+    ...(o.phase === "changed" ? [["Put back", o.revertBy ? `${pac(o.revertBy)} PT (automatic)` : "Permanent change"] as [string, string]] : []),
+    ["Job", `#${o.job}`],
+  ];
+  const glanceHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid ${line};border-radius:10px;border-collapse:separate;overflow:hidden">${glance.map(([k, v], i) => `<tr><td style="${F};font-size:12px;color:${faint};padding:8px 12px;width:120px;${i ? `border-top:1px solid ${line};` : ""}background:${soft}">${esc(k)}</td><td style="${F};font-size:13px;color:${ink};padding:8px 12px;${i ? `border-top:1px solid ${line};` : ""}">${esc(v)}</td></tr>`).join("")}</table>`;
+
+  const numbered = (xs: string[]) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${xs.map((x, i) => `<tr><td valign="top" style="padding:0 10px 8px 0;width:24px"><div style="${F};width:22px;height:22px;line-height:22px;border-radius:11px;background:${soft};border:1px solid ${line};color:${muted};font-size:11px;font-weight:700;text-align:center">${i + 1}</div></td><td style="${F};font-size:13px;line-height:1.5;color:${ink};padding:2px 0 8px">${esc(x)}</td></tr>`).join("")}</table>`;
+  const bullets = (xs: string[]) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${xs.map((x) => `<tr><td valign="top" style="${F};color:${faint};font-size:13px;padding:0 8px 4px 0;width:10px">•</td><td style="${F};font-size:13px;line-height:1.5;color:${ink};padding:0 0 4px">${esc(x)}</td></tr>`).join("")}</table>`;
+
+  // The call flow as paths of boxes; whatever the change adds is picked out in brand colour.
+  const before = flowPaths(o.diagramBefore), during = flowPaths(o.diagramDuring);
+  const added = changedLabels(before, during);
+  const drawPaths = (paths: FlowPath[], mark: boolean) => paths.map((p) => `<div style="border:1px solid ${line};border-radius:10px;padding:10px 12px;margin:0 0 8px">${p.when ? `<p style="${F};font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${faint};margin:0 0 8px">${esc(p.when)}</p>` : ""}<div style="line-height:30px">${p.nodes.map((n, i) => {
+    const isNew = mark && added.has(n.label.toLowerCase());
+    const box = `<span style="${F};display:inline-block;vertical-align:middle;border:1px solid ${isNew ? "#f3b9a3" : line};background:${isNew ? "#fdeee8" : soft};border-radius:7px;padding:4px 9px;font-size:12px;line-height:1.3;color:${isNew ? "#b42d00" : ink};font-weight:600">${esc(n.label)}${n.detail ? `<span style="display:block;font-weight:400;font-size:10.5px;color:${isNew ? "#c2410c" : faint}">${esc(n.detail)}</span>` : ""}</span>`;
+    return (i ? `<span style="${F};display:inline-block;vertical-align:middle;color:${faint};font-size:13px;padding:0 5px">&rarr;</span>` : "") + box;
+  }).join("")}</div></div>`).join("");
+  const reverting = o.phase === "reverted" || o.phase === "revert_failed";
+  const flowA = reverting ? { t: "During the change", d: during, x: o.flowDuring, mark: true } : { t: "Before", d: before, x: o.flowBefore, mark: false };
+  const flowB = reverting
+    ? { t: ok ? "Now, back to normal" : "Once it's put back", d: before, x: o.flowBefore, mark: false }
+    : { t: ok ? (o.revertBy ? "Now, during the change" : "Now") : "What it would have been", d: during, x: o.flowDuring, mark: true };
+  const flowPart = (f: typeof flowA) => (f.d.length || f.x ? `<p style="${F};font-size:12px;font-weight:700;color:${ink};margin:0 0 6px">${esc(f.t)}</p>${f.d.length ? drawPaths(f.d, f.mark) : `<div style="margin:0 0 8px">${para(f.x ?? "")}</div>`}` : "");
+  const flowHtml = flowPart(flowA) + flowPart(flowB) + (added.size && (flowA.mark || flowB.mark) ? `<p style="${F};font-size:11px;color:${faint};margin:2px 0 0"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#fdeee8;border:1px solid #f3b9a3;vertical-align:-1px"></span>&nbsp; New in this change</p>` : "");
+
+  const checks = (o.rounds ?? []).map((r) => {
+    const pass = Boolean(r.ok);
+    const t = r.at ? new Date(s(r.at)).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit", second: "2-digit" }) : "";
+    return `<span style="${F};display:inline-block;margin:0 6px 6px 0;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:600;background:${pass ? "#e8f6ec" : "#fdecef"};color:${pass ? "#166534" : "#9f1239"}">${pass ? "&#10003;" : "&#10007;"} Check ${esc(s(r.round))}${t ? ` <span style="font-weight:400;opacity:.8">· ${esc(t)}</span>` : ""}</span>`;
+  }).join("");
+
+  const html = `<!doctype html><html><body style="margin:0;padding:0;background:#faf8f5">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#faf8f5"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid ${line};border-radius:16px;overflow:hidden">
+<tr><td style="height:4px;background:${brand};font-size:0;line-height:0">&nbsp;</td></tr>
+<tr><td style="padding:24px 28px 0">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+    <td style="${F};font-size:12px;color:${faint};letter-spacing:.04em">Atlantis Portal &nbsp;·&nbsp; Phone system</td>
+    <td align="right"><span style="${F};display:inline-block;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:700;background:${good.bg};color:${good.fg}">${esc(status)}</span></td>
+  </tr></table>
+  <h1 style="${F};font-size:21px;line-height:1.3;font-weight:800;color:${ink};margin:12px 0 6px">${esc(o.title)}</h1>
+  <p style="${F};font-size:14px;line-height:1.6;color:${muted};margin:0">${esc(intro)}</p>
+  ${o.failure ? `<div style="${F};margin:14px 0 0;padding:12px 14px;border-radius:10px;background:#fdecef;color:#9f1239;font-size:13px;line-height:1.5"><b>What went wrong:</b> ${esc(o.failure)}</div>` : ""}
+</td></tr>
+${block("At a glance", glanceHtml)}
+${block(o.phase === "change_failed" ? "What was planned" : "What changed", o.steps?.length ? numbered(o.steps) : "")}
+${block("Call flow", flowHtml)}
+${block(o.phase === "change_failed" ? "Put back" : reverting ? "Undone" : "Done on the phone system", o.lines?.length ? bullets(o.lines) : "")}
+${block("Checks", checks)}
+${block("The request", o.request ? `<div style="border-left:3px solid ${line};padding:2px 0 2px 12px">${para(o.request)}</div>` : "")}
+<tr><td style="padding:22px 28px 26px">
+  ${site ? `<a href="${esc(site)}/phone-system/assistant" style="${F};display:inline-block;background:${brand};color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600">Open in the portal</a>` : ""}
+  <p style="${F};font-size:11.5px;color:${faint};margin:16px 0 0">Sent by the Atlantis Portal's phone-system assistant to the people who look after phone-system changes.</p>
+</td></tr>
+</table></td></tr></table></body></html>`;
   return { subject: head, html };
 }
 
@@ -195,6 +241,8 @@ export async function revertJob(job: Raw): Promise<RevertResult> {
     email: jobEmail({
       phase: failure ? "revert_failed" : "reverted", account: ctx.accountName, title: s(job.title), job: id, failure,
       request: askedText(s(job.request)), flowBefore: s(job.flow_before), flowDuring: s(job.flow_after),
+      diagramBefore: obj(job.ai)?.diagram_before, diagramDuring: obj(job.ai)?.diagram_during,
+      requestedBy: s(job.requested_by), approvedBy: s(job.approved_by), at: new Date().toISOString(),
       steps: Array.isArray(job.plan) ? (job.plan as unknown[]).map((p) => s(obj(p)?.what ?? obj(p)?.summary ?? (typeof p === "string" ? p : ""))).filter(Boolean) : [],
       lines: done, rounds,
     }),
@@ -207,7 +255,7 @@ export async function revertJob(job: Raw): Promise<RevertResult> {
 export async function runDueReverts(): Promise<RevertResult[]> {
   const { data, error } = await createServiceRoleClient()
     .from("pbx_jobs")
-    .select("id, account_id, title, request, plan, flow_before, flow_after, change_ids, verification, notes, updated_at")
+    .select("id, account_id, title, request, plan, flow_before, flow_after, change_ids, verification, notes, updated_at, ai, requested_by, approved_by")
     .eq("status", "done")
     .is("reverted_at", null)
     .not("revert_by", "is", null)

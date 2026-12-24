@@ -12,6 +12,7 @@ import { getSettings } from "./settings";
 import { differences, study, type Study } from "./study";
 import { undoChange } from "./undo";
 import { askedText, baseRequest, staffReplies } from "./request-text";
+import { FLOW_SCHEMA, flowPaths } from "./flow";
 
 /**
  * The phone-system assistant. Staff describe a change in words; the AI plans
@@ -50,12 +51,14 @@ export const aiEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["title", "understood", "flow_before", "flow_during", "steps", "cannot_do", "questions", "start_at", "revert_by"],
+  required: ["title", "understood", "flow_before", "flow_during", "diagram_before", "diagram_during", "steps", "cannot_do", "questions", "start_at", "revert_by"],
   properties: {
     title: { type: "string" },
     understood: { type: "string" },
     flow_before: { type: "string" },
     flow_during: { type: "string" },
+    diagram_before: FLOW_SCHEMA,
+    diagram_during: FLOW_SCHEMA,
     steps: {
       type: "array",
       items: {
@@ -91,7 +94,7 @@ const SCHEMA = {
 } as const;
 
 interface AiPlan {
-  title: string; understood: string; flow_before: string; flow_during: string;
+  title: string; understood: string; flow_before: string; flow_during: string; diagram_before: unknown; diagram_during: unknown;
   steps: Array<{ action: Step["action"]; summary: string; why: string; schedule: string; weekly: Array<{ day: Day; from: string; to: string }>; dates: Array<{ from_date: string; from_time: string; to_date: string; to_time: string }>; menu: string; script: string; voice: string; number: string; to: string }>;
   cannot_do: string[]; questions: string[]; start_at: string; revert_by: string;
 }
@@ -111,6 +114,13 @@ Rules learned on this phone system:
 - A menu's "no key pressed" / "wrong key" behaviour can't be changed here. When the greeting tells callers to press a key, check what that key does in the study.
 - Numbers whose route is "to-user-residential" skip time rules entirely; time-of-day numbers ("to-user") follow the extension's answer rules.
 - Never invent extensions, numbers, schedules or menus that aren't in the study.
+
+How to write it (staff read this on a phone, in a side panel and in an email, so keep it tidy):
+- title: 4 to 9 words, e.g. "Add 2026–27 holiday dates for The Wharf".
+- understood: one or two sentences, at most 40 words, saying what will happen and when. No lists, no repetition of the request.
+- each step's summary: one line, at most 20 words, starting with a verb ("Replace the 2025 holiday dates with…"). why: one short sentence.
+- flow_before / flow_during: short plain paragraphs, one per situation, a receptionist could follow.
+- diagram_before / diagram_during: the same flows drawn as paths. One path per situation that behaves differently (1 to 4 paths), "when" naming it ("Open hours · Mon–Fri 9:30–7", "Christmas Day", "Any other time"). nodes run left to right from the caller to where the call ends, 2 to 6 of them. kind is one of caller, number, schedule, menu, key, queue, ring, extension, voicemail, message, outside, hangup. label is 1 to 4 words ("805-648-5035", "5 main numbers", "Holiday menu 804", "Press 0", "Voicemail 101", "Store team"); detail is optional and short ("rings 20 s", "holiday greeting"). Put numbers that behave the same in one node. diagram_during is how calls go while the change is in place (or after it, for a permanent change); draw every path, not only the changed one, so the two can be compared.
 
 Times: "now" and the customer's time zone are given. start_at and revert_by are ISO 8601 with the offset for that time zone ("" for start_at = as soon as staff approve; "" for revert_by = the change is permanent). A temporary change (a closure, a holiday) must have revert_by: the moment normal service should be back (e.g. the opening time on the day they reopen).
 
@@ -224,7 +234,7 @@ export async function planJob(ctx: SystemCtx, request: string): Promise<number> 
     snapshot_before: st,
     plan: steps.map((x, i) => ({ step: i + 1, what: x.summary, why: x.why })),
     steps,
-    ai: { understood: plan.understood, cannot_do: plan.cannot_do, questions: plan.questions, problems, raw_steps: plan.steps },
+    ai: { understood: plan.understood, cannot_do: plan.cannot_do, questions: plan.questions, problems, raw_steps: plan.steps, diagram_before: flowPaths(plan.diagram_before), diagram_during: flowPaths(plan.diagram_during) },
     trial: { note: "Uses only actions already proven on the AT Demo account (2026-12-23), so no separate trial." },
     start_at: startAt,
     revert_by: revertBy,
@@ -326,6 +336,8 @@ export async function executeJob(jobId: number): Promise<{ ok: boolean; message:
     email: jobEmail({
       phase: failure ? "change_failed" : "changed", account: ctx.accountName, title: s(job.title), job: jobId,
       failure, request: askedText(s(job.request)), flowBefore: s(job.flow_before), flowDuring: s(job.flow_after),
+      diagramBefore: (job.ai as Raw | null)?.diagram_before, diagramDuring: (job.ai as Raw | null)?.diagram_during,
+      requestedBy: s(job.requested_by), approvedBy: s(job.approved_by), at: new Date().toISOString(),
       steps: steps.map((x) => x.summary), lines: failure ? putBack : done, rounds, revertBy,
     }),
     meta: { job: jobId, changes: ids },

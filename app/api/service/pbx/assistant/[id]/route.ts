@@ -30,7 +30,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (action === "discard") { await discardJob(ctx, id); return NextResponse.json({ ok: true }); }
     if (action === "revert") {
       const { data: job } = await createServiceRoleClient().from("pbx_jobs")
-        .select("id, account_id, title, request, plan, flow_before, flow_after, change_ids, verification, notes, updated_at, status, reverted_at")
+        .select("id, account_id, title, request, plan, flow_before, flow_after, change_ids, verification, notes, updated_at, status, reverted_at, ai, requested_by, approved_by")
         .eq("id", id).eq("account_id", ctx.accountId).maybeSingle();
       if (!job) throw new PbxError("That job isn't there any more.", 404);
       if (job.status !== "done" || job.reverted_at) throw new PbxError("Only a change that's in place can be put back.", 409);

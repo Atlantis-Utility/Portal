@@ -465,6 +465,13 @@ for which migrations to run.
   the old plan is discarded and a new one made from a fresh study. Changing a
   specific-dates schedule's dates (`set_dates`) and undoing it was verified on
   a throwaway AT Demo schedule 2026-12-24.
+  Speed (measured 2026-12-24): the model takes 1-8 s a turn; the waits were
+  phone-system reads. Every mailbox takes ~9 s (calls ~1 s), a customer's
+  study ~16 s read one extension at a time (now 3 at a time, ~5 s). Slow reads
+  are saved in `snapshots` (migration-snapshots.sql, `lib/snapshots.ts`):
+  served from the copy and refreshed after the response; the overview copy is
+  dropped by every `pbxWrite`, voicemails are refreshed by the every-minute
+  timer for accounts with the assistant on.
   Off per account until an administrator turns it on in Settings → Workspace
   (`accounts.ai_assistant`, migration-ai-assistant.sql); while off the Ask
   button doesn't show and `/api/ai/*` refuse. Needs `ANTHROPIC_API_KEY` in the

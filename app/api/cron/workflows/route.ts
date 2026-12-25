@@ -7,6 +7,7 @@ import { runDueGoogleSyncs } from "@/lib/google-contacts";
 import { runDueCallTasks } from "@/lib/call-tasks";
 import { runDueReverts } from "@/lib/pbx/jobs";
 import { runDueStarts } from "@/lib/pbx/assistant";
+import { refreshDueSnapshots } from "@/lib/snapshots";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -97,7 +98,14 @@ async function handle(req: NextRequest) {
     } catch (err) {
       console.error("[call-tasks] run failed:", getErrorMessage(err, "unknown"));
     }
-    return NextResponse.json({ ...report, starts, reverts, syncs, google, callTasks });
+    // Saved voicemail copies for the assistant, so it answers without reading every mailbox.
+    let snapshots: Awaited<ReturnType<typeof refreshDueSnapshots>> = [];
+    try {
+      snapshots = await refreshDueSnapshots();
+    } catch (err) {
+      console.error("[snapshots] refresh failed:", getErrorMessage(err, "unknown"));
+    }
+    return NextResponse.json({ ...report, starts, reverts, syncs, google, callTasks, snapshots });
   } catch (err) {
     const message = getErrorMessage(err, "Run failed");
     console.error("[workflows] run failed:", message);

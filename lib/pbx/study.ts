@@ -26,13 +26,28 @@ export interface Study {
   calls: Array<{ at: string; direction: string; from: string; to: string; answered: boolean; voicemail: boolean; talkSec: number; transfer: string }>;
 }
 
-/** One at a time with a short pause: the phone system answers 429 to bursts. */
-async function each<T, R>(items: T[], fn: (x: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = [];
-  for (const x of items) {
-    out.push(await fn(x));
-    await new Promise((r) => setTimeout(r, 120));
-  }
+/**
+ * Three at a time, retrying a 429 after a pause: the phone system refuses
+ * bursts, but reading one extension after another took 15+ seconds on a
+ * mid-sized customer. Results keep the order of `items`.
+ */
+async function each<T, R>(items: T[], fn: (x: T) => Promise<R>, onFail?: (x: T) => R): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const once = async (x: T): Promise<R> => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await fn(x);
+      } catch (e) {
+        const limited = (e as { status?: number })?.status === 429;
+        if (!limited || attempt >= 3) { if (onFail) return onFail(x); throw e; }
+        await new Promise((r) => setTimeout(r, 1100 * (attempt + 1)));
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, items.length) }, async () => {
+    for (let i = next++; i < items.length; i = next++) out[i] = await once(items[i]);
+  }));
   return out;
 }
 
@@ -41,13 +56,12 @@ export async function study(domain: string, opts: { calls?: boolean } = {}): Pro
     listNumbers(domain), listSchedules(domain), listUsers(domain), listAttendants(domain), listQueues(domain),
   ]);
   const t = (x: Parameters<typeof formatTarget>[0] | null) => (x ? formatTarget(x) : "");
-  const forwarding: Study["forwarding"] = {};
-  for (const u of users.filter((x) => x.kind !== "attendant")) {
-    forwarding[u.user] = await getForwarding(domain, u.user)
-      .then((rules) => rules.map((f) => ({ timeframe: f.timeframe, dnd: f.dnd, ringOwn: f.ringOwn, ringAlso: f.ringAlso.map((r) => `${t(r.target)}${r.delay ? ` after ${r.delay}s` : ""}`), always: t(f.always), busy: t(f.busy), noAnswer: t(f.noAnswer), offline: t(f.offline) })))
-      .catch(() => null);
-    await new Promise((r) => setTimeout(r, 120));
-  }
+  const people = users.filter((x) => x.kind !== "attendant");
+  const rules = await each(people, (u) => getForwarding(domain, u.user)
+    .then((rs) => rs.map((f) => ({ timeframe: f.timeframe, dnd: f.dnd, ringOwn: f.ringOwn, ringAlso: f.ringAlso.map((r) => `${t(r.target)}${r.delay ? ` after ${r.delay}s` : ""}`), always: t(f.always), busy: t(f.busy), noAnswer: t(f.noAnswer), offline: t(f.offline) })))
+    // Refused (the "No Portal" 401) = null; a 429 is retried, then null too.
+    .catch((e) => { if ((e as { status?: number })?.status === 429) throw e; return null; }), () => null);
+  const forwarding: Study["forwarding"] = Object.fromEntries(people.map((u, i) => [u.user, rules[i]]));
   const menus = await each(attendants, async (a) => {
     const d = await getAttendant(domain, a.user);
     return {

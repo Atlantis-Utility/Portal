@@ -1,3 +1,4 @@
+import { snapshot } from "@/lib/snapshots";
 import { NextResponse } from "next/server";
 import { tenantDomain } from "@/lib/tenancy";
 import { ApiAuthError, requirePageAccess } from "@/lib/api-auth";
@@ -27,7 +28,12 @@ export async function GET() {
     // nobody else's ever reaches the browser.
     const all = await callerSeesAllCalls();
     const mine = all ? null : await extensionFor(actor.accountId, actor.email);
-    const [voicemails, calls] = await Promise.allSettled([loadVoicemails(domain), loadCalls(domain)]);
+    // Every mailbox takes ~10 s to read, so the saved copy answers and a fresh
+    // one loads behind it; calls are one quick read and stay live.
+    const [voicemails, calls] = await Promise.allSettled([
+      snapshot(actor.accountId, "voicemails", { freshMs: 60_000, staleMs: 30 * 60_000 }, () => loadVoicemails(domain)).then((x) => x.data),
+      loadCalls(domain),
+    ]);
     if (voicemails.status === "rejected" && calls.status === "rejected") return ringlogixFailure(voicemails.reason);
     const vms = voicemails.status === "fulfilled" ? voicemails.value : [];
     const cs = calls.status === "fulfilled" ? calls.value : [];

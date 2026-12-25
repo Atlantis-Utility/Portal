@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import type { Caller } from "@/lib/tenancy";
 import { facts, study } from "@/lib/pbx/study";
+import { snapshot } from "@/lib/snapshots";
 import type { KanbanCard } from "@/components/tasks/AddTaskDrawer";
 
 /**
@@ -109,7 +110,7 @@ const TOOLS: Tool[] = [
   { name: "read_conversation", description: "Read the latest messages of one text conversation found with search_messages.", input_schema: { type: "object", properties: { session_id: str("The conversation's session_id."), mailbox: str("The conversation's mailbox, from search_messages.") }, required: ["session_id", "mailbox"] } },
   { name: "recent_calls", description: "Calls and voicemails from the last 7 days that the person can see, optionally filtered by a name or number.", input_schema: { type: "object", properties: { query: str("Name or number, optional."), missed_only: { type: "boolean" } } } },
   { name: "list_customers", staff: true, description: "Atlantis's customers (accounts) with their ids, for phone-system work.", input_schema: { type: "object", properties: { query: str("Part of the name, optional.") } } },
-  { name: "phone_system_overview", staff: true, description: "Read-only summary of one customer's phone system: numbers and where they go, schedules (hours), menus and their keys and greetings, queues, people, plus changes recorded through the portal and when each is put back automatically (with the setup from before the change).", input_schema: { type: "object", properties: { customer_id: str("Account id from list_customers.") }, required: ["customer_id"] } },
+  { name: "phone_system_overview", staff: true, description: "Read-only summary of one customer's phone system: numbers and where they go, schedules (hours), menus and their keys and greetings, queues, people, plus changes recorded through the portal and when each is put back automatically (with the setup from before the change). read_at says when it was read; if that is more than 10 minutes ago, say so in the answer.", input_schema: { type: "object", properties: { customer_id: str("Account id from list_customers.") }, required: ["customer_id"] } },
 
   { name: "propose_task", description: "Propose a new task. The person confirms before it's created.", input_schema: { type: "object", properties: { title: str("Short title."), description: str("Details, optional."), due_date: str("YYYY-MM-DD, optional."), priority: { type: "string", enum: ["high", "medium", "low"] }, assignees: { type: "array", items: { type: "string" }, description: "Exact names from list_team. Default: the person asking." }, visibility: { type: "string", enum: ["personal", "company"] } }, required: ["title"] } },
   { name: "propose_task_update", description: "Propose changing an existing task (found with search_tasks): move it, rename it, change due date, priority or who it's assigned to. column 'done' closes it.", input_schema: { type: "object", properties: { task_id: str("The task's id."), title: str("New title, optional."), column: { type: "string", enum: ["backlog", "in-progress", "review", "done"] }, due_date: str("YYYY-MM-DD, optional."), priority: { type: "string", enum: ["high", "medium", "low"] }, assignees: { type: "array", items: { type: "string" } } }, required: ["task_id"] } },
@@ -224,12 +225,15 @@ async function runTool(name: string, input: Raw, me: Caller, reach: Reach, propo
       if (!staff) return "Only Atlantis administrators can read customers' phone systems.";
       const { data: acct } = await db().from("accounts").select("name, domain").eq("id", s(input.customer_id)).maybeSingle();
       if (!acct?.domain) return "No customer with that id.";
-      const [st, { data: jobs }] = await Promise.all([
-        study(String(acct.domain), { calls: false }),
+      // A saved overview answers at once (it's dropped whenever the portal
+      // changes this customer's phone system); a fresh one loads behind it.
+      const [{ data: st, at: asOf }, { data: jobs }] = await Promise.all([
+        snapshot(s(input.customer_id), "overview", { freshMs: 5 * 60_000, staleMs: 6 * 60 * 60_000 }, () => study(String(acct.domain), { calls: false })),
         db().from("pbx_jobs").select("id, title, status, request, flow_before, flow_after, start_at, revert_by, reverted_at, created_at").eq("account_id", s(input.customer_id)).in("status", ["planned", "approved", "running", "done", "failed"]).order("created_at", { ascending: false }).limit(10),
       ]);
       return {
         customer: acct.name,
+        read_at: new Date(asOf).toLocaleString("en-US", { timeZone: TZ }),
         facts: Object.fromEntries([...facts(st)].slice(0, 400)),
         // Changes made through the portal, with when each is put back by itself.
         recorded_changes: (jobs ?? []).map((j) => ({ title: j.title, status: j.status, request: j.request, calls_before: j.flow_before, calls_during: j.flow_after, starts: j.start_at, put_back_automatically_at: j.revert_by && !j.reverted_at ? j.revert_by : null, put_back_at: j.reverted_at })),
@@ -325,7 +329,9 @@ function noteOf(name: string, input: Raw, out: unknown): string {
 
 export async function chat(me: Caller, reach: Reach, turns: Turn[], where: "portal" | "erp"): Promise<{ reply: string; proposals: Proposal[]; context: string }> {
   const staff = isStaff(me);
-  const tools = TOOLS.filter((t) => staff || !t.staff).map(({ name, description, input_schema }) => ({ name, description, input_schema }));
+  const tools: Anthropic.Tool[] = TOOLS.filter((t) => staff || !t.staff).map(({ name, description, input_schema }) => ({ name, description, input_schema }) as Anthropic.Tool);
+  // The tools and instructions are the same on every round of a turn: cache them.
+  tools[tools.length - 1] = { ...tools[tools.length - 1], cache_control: { type: "ephemeral" } };
   const messages: Anthropic.MessageParam[] = turns
     .filter((t) => t.content.trim())
     .slice(-20)
@@ -339,31 +345,35 @@ export async function chat(me: Caller, reach: Reach, turns: Turn[], where: "port
   const context = () => notes.join("\n").slice(0, 8000);
   const system = systemPrompt(me, staff, where);
   for (let round = 0; round < 10; round++) {
+    const t0 = Date.now();
     const msg = await client.messages.stream({
       model: "claude-opus-5-5",
       max_tokens: 16000,
       thinking: { type: "adaptive" },
-      system,
+      system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
       tools,
       messages,
     } as Parameters<typeof client.messages.stream>[0]).finalMessage();
+    const t1 = Date.now();
     if (msg.stop_reason === "refusal") return { reply: "I can't help with that one.", proposals, context: context() };
     const uses = msg.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
     // Notes it writes for itself in the <looked_up> form stay out of sight and travel with the thread.
     const raw = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
     for (const m of raw.matchAll(/<looked_up>\s*([\s\S]*?)\s*<\/looked_up>/g)) notes.push(m[1]);
     const text = raw.replace(/<looked_up>[\s\S]*?(<\/looked_up>|$)/g, "").trim();
+    if (msg.stop_reason !== "tool_use" || !uses.length) console.info(`[ai] final round ${round + 1}: model ${t1 - t0}ms, in ${msg.usage.input_tokens} cached ${msg.usage.cache_read_input_tokens ?? 0} out ${msg.usage.output_tokens}`);
     if (msg.stop_reason !== "tool_use" || !uses.length) return { reply: text || (proposals.length ? "Here's what I've set up. Check it and press Do it." : "Done looking."), proposals, context: context() };
     messages.push({ role: "assistant", content: msg.content as Anthropic.ContentBlockParam[] });
-    const results: Anthropic.ToolResultBlockParam[] = [];
-    for (const u of uses) {
+    // Lookups asked for together run side by side.
+    const results: Anthropic.ToolResultBlockParam[] = await Promise.all(uses.map(async (u) => {
       let out: unknown;
       let isError = false;
       try { out = await runTool(u.name, (u.input ?? {}) as Raw, me, reach, proposals); } catch (e) { out = e instanceof Error ? e.message : "That didn't work."; isError = true; }
       if (!u.name.startsWith("propose_")) notes.push(noteOf(u.name, (u.input ?? {}) as Raw, isError ? `error: ${out}` : out));
-      results.push({ type: "tool_result", tool_use_id: u.id, content: typeof out === "string" ? out : JSON.stringify(out).slice(0, 60000), is_error: isError });
-    }
+      return { type: "tool_result" as const, tool_use_id: u.id, content: typeof out === "string" ? out : JSON.stringify(out).slice(0, 60000), is_error: isError };
+    }));
     messages.push({ role: "user", content: results });
+    console.info(`[ai] round ${round + 1}: model ${t1 - t0}ms, tools ${Date.now() - t1}ms (${uses.map((u) => u.name).join(", ")}), in ${msg.usage.input_tokens} cached ${msg.usage.cache_read_input_tokens ?? 0} out ${msg.usage.output_tokens}`);
   }
   return { reply: "That took more steps than I can take in one go. Could you narrow it down?", proposals, context: context() };
 }

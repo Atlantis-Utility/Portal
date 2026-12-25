@@ -1,5 +1,6 @@
 import "server-only";
 import { coreApi, RingLogixError } from "@/lib/ringlogix";
+import { dropSnapshot } from "@/lib/snapshots";
 import { logChange } from "./changes";
 import type { SystemCtx } from "./guard";
 
@@ -71,6 +72,8 @@ export async function pbxWrite<T>(ctx: SystemCtx, w: {
     let after: T = before;
     try {
       const res = await w.write();
+      // The assistant's saved overview of this customer no longer holds.
+      await dropSnapshot(ctx.accountId, "overview");
       if (!ok(res.status)) refused(w.resource, w.action, res);
       after = await w.read();
       // RingLogix sometimes shows a change a moment late (an agent logged

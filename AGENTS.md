@@ -472,6 +472,13 @@ for which migrations to run.
   served from the copy and refreshed after the response; the overview copy is
   dropped by every `pbxWrite`, voicemails are refreshed by the every-minute
   timer for accounts with the assistant on.
+  **AI features are switched per account** in Settings → AI features
+  (`lib/ai/features.ts`, `/api/settings/ai` with `{ feature, on }`): the
+  assistant (`ai_assistant`), call summaries (`ai_call_summaries`,
+  migration-ai-features.sql; off = no new summaries and our saved ones
+  hidden) and follow-up tasks from calls (`ai_call_tasks`; turning it on
+  resets `ai_call_tasks_since`). All start off. Atlantis has only the
+  assistant on (2026-12-24).
   Off per account until an administrator turns it on in Settings → Workspace
   (`accounts.ai_assistant`, migration-ai-assistant.sql); while off the Ask
   button doesn't show and `/api/ai/*` refuse. Needs `ANTHROPIC_API_KEY` in the

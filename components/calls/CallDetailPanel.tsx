@@ -123,7 +123,7 @@ function EnableAi() {
         ))}
       </ul>
       <p className="relative mt-3 pt-3 border-t border-line-soft text-xs text-fg-subtle leading-relaxed">
-        AI features aren&apos;t turned on for your account yet. Contact Atlantis Utility to enable them.
+        Call summaries aren&apos;t turned on for your account. An administrator can turn them on in Settings, under AI features.
       </p>
     </div>
   );

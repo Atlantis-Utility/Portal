@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight, Bell, BellRing, Building2, Check, ChevronRight, KeyRound, LogOut, MessageSquare,
   Monitor, Moon, Palette, Phone, Plug, Receipt, Shield, Sun, User, Users, CalendarDays, Unplug,
-  Sparkles,
+  Sparkles, FileText, ListTodo,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { Switch } from "@/components/pbx/ui";
@@ -30,7 +30,7 @@ import { supabase } from "@/lib/supabase/client";
  * it, so there's one place to change anything.
  */
 
-type SectionKey = "profile" | "appearance" | "notifications" | "security" | "calendars" | "messages" | "workspace" | "team";
+type SectionKey = "profile" | "appearance" | "notifications" | "security" | "calendars" | "messages" | "workspace" | "ai" | "team";
 
 interface SectionDef {
   key: SectionKey;
@@ -48,6 +48,7 @@ const SECTIONS: SectionDef[] = [
   { key: "calendars", label: "Calendars", hint: "Connected calendars", icon: CalendarDays, group: "You" },
   { key: "messages", label: "Messages", hint: "Conversation tags", icon: MessageSquare, group: "Workspace" },
   { key: "workspace", label: "Workspace", hint: "Your account and its tools", icon: Building2, group: "Workspace" },
+  { key: "ai", label: "AI features", hint: "What AI does for your team", icon: Sparkles, group: "Workspace" },
   { key: "team", label: "Team & access", hint: "Who runs the portal", icon: Users, group: "Workspace" },
 ];
 
@@ -411,48 +412,58 @@ function WorkspaceSection() {
           {authUser.account?.status === "suspended" ? "Suspended" : "Active"}
         </span>
       </Row>
-      <AssistantRow />
       {links.map((l) => <LinkRow key={l.href} {...l} />)}
     </Card>
   );
 }
 
-/** The assistant's on/off for this account: off until an administrator turns it on. */
-function AssistantRow() {
+type AiFeature = "assistant" | "summaries" | "call_tasks";
+const AI_ROWS: Array<{ key: AiFeature; icon: typeof User; title: string; description: string; on: string }> = [
+  { key: "assistant", icon: Sparkles, title: "AI assistant", description: "Ask about calls, texts, tasks and the calendar by typing or speaking, or have it add tasks, send texts and save contacts after you confirm. Adds an Ask button to the top bar for everyone on this account.", on: "The assistant is on. Look for Ask in the top bar." },
+  { key: "summaries", icon: FileText, title: "Call summaries", description: "A short written summary and next steps for a call, from its transcript, in the call's details.", on: "Call summaries are on." },
+  { key: "call_tasks", icon: ListTodo, title: "Follow-up tasks from calls", description: "After an answered outside call, files a Follow-up task for whoever took it when the call left something to do. Only calls from the moment it's turned on.", on: "Follow-up tasks from calls are on." },
+];
+
+/** Each AI feature's on/off for this account: all off until an administrator turns them on. */
+function AiSection() {
   const toast = useToast();
-  const [state, setState] = useState<{ on: boolean; available: boolean; missing: boolean } | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [state, setState] = useState<{ features: Record<AiFeature, boolean>; missingFeatures: AiFeature[]; available: boolean } | null>(null);
+  const [saving, setSaving] = useState<AiFeature | null>(null);
   useEffect(() => {
     let live = true;
-    fetch("/api/settings/ai").then((r) => (r.ok ? r.json() : null)).then((d) => { if (live && d) setState(d); }).catch(() => {});
+    fetch("/api/settings/ai").then((r) => (r.ok ? r.json() : null)).then((d) => { if (live && d?.features) setState(d); }).catch(() => {});
     return () => { live = false; };
   }, []);
-  async function change(on: boolean) {
-    setSaving(true);
+  async function change(feature: AiFeature, on: boolean) {
+    setSaving(feature);
     try {
-      const res = await fetch("/api/settings/ai", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+      const res = await fetch("/api/settings/ai", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ feature, on }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Couldn't save that.");
-      setState((x) => (x ? { ...x, on } : x));
-      window.dispatchEvent(new Event("assistant-setting"));
-      toast.success(on ? "The assistant is on. Look for Ask in the top bar." : "The assistant is off.");
+      setState((x) => (x ? { ...x, features: { ...x.features, [feature]: on } } : x));
+      if (feature === "assistant") window.dispatchEvent(new Event("assistant-setting"));
+      const row = AI_ROWS.find((r) => r.key === feature)!;
+      toast.success(on ? row.on : `${row.title} turned off.`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save that.");
     } finally {
-      setSaving(false);
+      setSaving(null);
     }
   }
-  const description = !state
-    ? "Ask questions and get things done by typing or speaking."
-    : !state.available
-      ? "AI features aren't set up for the portal yet, so the assistant can't be turned on."
-      : state.missing
-        ? "Run supabase/migration-ai-assistant.sql first."
-        : "Ask about calls, texts, tasks and the calendar, or have it add tasks, send texts and save contacts after you confirm. Shows an Ask button in the top bar for everyone on this account.";
   return (
-    <Row icon={Sparkles} title="AI assistant" description={description}>
-      <Switch on={Boolean(state?.on)} onChange={change} label="AI assistant" disabled={!state || !state.available || state.missing || saving} />
-    </Row>
+    <Card title="AI features" description="Each one is off until you turn it on, and applies to everyone on this account.">
+      {state && !state.available && (
+        <p className="mx-5 mt-4 rounded-xl border border-line bg-surface-2 p-3 text-[13px] text-fg-muted">AI features aren&apos;t available for the portal yet, so they can&apos;t be turned on.</p>
+      )}
+      {AI_ROWS.map((r) => {
+        const missing = state?.missingFeatures.includes(r.key);
+        return (
+          <Row key={r.key} icon={r.icon} title={r.title} description={missing ? "Run supabase/migration-ai-features.sql first." : r.description}>
+            <Switch on={Boolean(state?.features[r.key])} onChange={(on) => change(r.key, on)} label={r.title} disabled={!state || !state.available || missing || saving !== null} />
+          </Row>
+        );
+      })}
+    </Card>
   );
 }
 
@@ -508,7 +519,7 @@ export default function SettingsPage() {
   const { authUser } = useAuth();
   const isAdmin = Boolean(authUser?.isAdmin);
   const sections = SECTIONS.filter((s) => {
-    if (s.key === "workspace" || s.key === "team") return isAdmin;
+    if (s.key === "workspace" || s.key === "ai" || s.key === "team") return isAdmin;
     if (s.key === "messages") return hasPageAccess("/messages", authUser?.access);
     return true;
   });
@@ -579,6 +590,7 @@ export default function SettingsPage() {
           {current === "calendars" && <CalendarsSection />}
           {current === "messages" && <MessagesSection />}
           {current === "workspace" && isAdmin && <WorkspaceSection />}
+          {current === "ai" && isAdmin && <AiSection />}
           {current === "team" && isAdmin && <TeamSection />}
         </div>
       </div>

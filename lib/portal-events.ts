@@ -28,6 +28,7 @@ export type EventKind =
   | "tags.changed"
   | "integration.added"
   | "integration.changed"
+  | "ai.changed"
   | "integration.removed"
   | "phone.changed"
   | "phone.change_failed"
@@ -49,6 +50,7 @@ const CATEGORY: Record<EventKind, EventCategory> = {
   "tags.changed": "settings",
   "integration.added": "settings",
   "integration.changed": "settings",
+  "ai.changed": "settings",
   "integration.removed": "settings",
   "phone.changed": "settings",
   "phone.change_failed": "settings",

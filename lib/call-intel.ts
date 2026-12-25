@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { coreApi, getSubscribers } from "@/lib/ringlogix";
 import { createServiceRoleClient } from "@/lib/supabase/server";
+import { featureOn } from "@/lib/ai/features";
 
 /**
  * A call's recording, transcript and summary.
@@ -145,11 +146,12 @@ export const summariesEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY?.tri
 export async function callDetail(domain: string, id: string, accountId: string): Promise<CallDetail | null> {
   const cdr = await cdrFor(domain, id);
   if (!cdr) return null;
-  const [rec, tx, cached, subs] = await Promise.all([
+  const [rec, tx, cached, subs, summariesOn] = await Promise.all([
     recordingRow(domain, cdr).catch(() => null),
     transcriptFor(domain, cdr).catch(() => null),
     cachedSummary(accountId, id).catch(() => null),
     (getSubscribers(domain) as Promise<Array<{ user?: string; first_name?: string; last_name?: string }>>).catch(() => []),
+    featureOn(accountId, "summaries").then((on) => on && summariesEnabled(), () => false),
   ]);
   const names = new Map((subs ?? []).map((s) => [String(s.user), `${s.first_name ?? ""} ${s.last_name ?? ""}`.trim()]));
 
@@ -186,8 +188,9 @@ export async function callDetail(domain: string, id: string, accountId: string):
             : null,
         }
       : null,
-    summary: ringlogixSummary ? { summary: ringlogixSummary, nextSteps: [], source: "ringlogix" } : cached,
-    canSummarize: summariesEnabled() && lines.length > 0,
+    // Summaries we write are an AI feature the account turns on in Settings.
+    summary: ringlogixSummary ? { summary: ringlogixSummary, nextSteps: [], source: "ringlogix" } : summariesOn ? cached : null,
+    canSummarize: summariesOn && lines.length > 0,
   };
 }
 

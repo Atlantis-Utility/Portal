@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { ApiAuthError, requireEmployee } from "@/lib/api-auth";
 import { callDetail, summarizeCall, summariesEnabled } from "@/lib/call-intel";
 import { requireCallAccess } from "@/lib/call-access";
+import { featureOn } from "@/lib/ai/features";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,8 +13,8 @@ export const maxDuration = 60;
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const actor = await requireEmployee();
-    if (!summariesEnabled()) {
-      return NextResponse.json({ error: "Call summaries aren't switched on (ANTHROPIC_API_KEY isn't set)." }, { status: 503 });
+    if (!summariesEnabled() || !(await featureOn(actor.accountId, "summaries"))) {
+      return NextResponse.json({ error: "Call summaries aren't turned on for your account. An administrator can turn them on in Settings, under AI features." }, { status: 403 });
     }
     const { id } = await params;
     if (!/^[0-9a-f]{20,64}$/i.test(id)) return NextResponse.json({ error: "Which call?" }, { status: 400 });

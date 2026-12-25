@@ -85,7 +85,7 @@ function TaskCard({
           <span className={`block text-[14.5px] font-bold leading-snug text-fg ${done ? "line-through decoration-fg-subtle" : ""}`}>
             {card.title}
           </span>
-          {from && <span className="block text-[12.5px] text-fg-subtle mt-1 line-clamp-2">{from}</span>}
+          {from && <span className="text-[12.5px] text-fg-subtle mt-1 line-clamp-2 break-words">{from}</span>}
           {(tags.length > 0 || !done) && (
             <span className="flex flex-wrap items-center gap-1.5 mt-2.5">
               {tags.slice(0, 3).map((t) => (

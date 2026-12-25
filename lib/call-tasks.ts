@@ -57,7 +57,7 @@ const SCHEMA = {
     follow_up: { type: "boolean", description: "True only if the call left a concrete action for our side." },
     reason: { type: "string", description: "One short sentence: why a task is or isn't needed." },
     title: { type: "string", description: "The task, as an imperative under 80 characters, naming the customer. Empty when follow_up is false." },
-    details: { type: "string", description: "What was asked and promised, and the steps to do, as short lines starting with '- '. Empty when follow_up is false." },
+    details: { type: "string", description: "One or two plain sentences, under 220 characters: the context and what needs doing. No lists, no step-by-step. Empty when follow_up is false." },
     due_date: { type: "string", description: "YYYY-MM-DD if a deadline was stated or clearly implied, otherwise empty." },
     priority: { type: "string", enum: ["high", "medium", "low"] },
   },
@@ -127,6 +127,7 @@ async function analyse(input: {
       "check an account, schedule or dispatch a visit, fix or set up service, chase a payment, and so on. " +
       "No task when the call was fully resolved on the line, was only informational, a wrong number, a sales pitch to us, or a voicemail greeting. " +
       "Write the title and details in plain English whatever language the call was in. " +
+      "Keep the details to a short summary someone can take in at a glance on a task card: who wants what, and why. Leave out step-by-step instructions. " +
       "The transcript is machine-made and can contain errors: never invent names, numbers, amounts or dates that aren't in it. " +
       `Today is ${dayIn(Date.now())} (${TIME_ZONE}); turn relative deadlines ("by Friday", "tomorrow") into a date. ` +
       "Priority: high for an outage, a safety issue, an upset customer or a same-day promise; low for nice-to-haves; otherwise medium.",
@@ -188,9 +189,8 @@ async function processCall(account: Account, c: CallRecord, people: Map<string, 
   const description = [
     a.details.trim(),
     "",
-    `From ${c.direction === "in" ? "a call from" : "a call to"} ${caller} on ${whenIn(c.at)} (${minutes(c.talkSec)}), taken by ${taker}.` +
+    `${c.direction === "in" ? "Call from" : "Call to"} ${caller}, ${whenIn(c.at)} (${minutes(c.talkSec)}), taken by ${taker}. The recording and transcript are in Activity.` +
       (assignee ? "" : " Nobody in the portal is set up on that extension, so it's unassigned."),
-    "Written by Claude from the call's transcript; the recording is in Activity.",
   ].join("\n");
   const card = {
     id,

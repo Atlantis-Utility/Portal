@@ -46,15 +46,21 @@ export async function getChat(me: Caller, id: string) {
   return data;
 }
 
+type Stored = { id?: unknown; pending?: unknown } & Record<string, unknown>;
+
 /** Create or replace a conversation the person owns. */
 export async function saveChat(me: Caller, id: string, body: { title?: unknown; messages?: unknown; outcomes?: unknown }) {
-  const messages = Array.isArray(body.messages) ? body.messages.slice(-80) : [];
+  let messages = (Array.isArray(body.messages) ? body.messages.slice(-80) : []) as Stored[];
   const outcomes = body.outcomes && typeof body.outcomes === "object" && !Array.isArray(body.outcomes) ? body.outcomes : {};
   const title = String(body.title ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
   if (JSON.stringify({ messages, outcomes }).length > MAX_BYTES) throw new ChatError("This conversation is too long to save. Start a new one.", 413);
   const o = owned(me);
-  const { data: existing } = await db().from("ai_chats").select("id, account_id, email").eq("id", id).maybeSingle();
+  const { data: existing } = await db().from("ai_chats").select("id, account_id, email, messages").eq("id", id).maybeSingle();
   if (existing && (existing.account_id !== o.account || existing.email.toLowerCase() !== me.email.toLowerCase())) throw new ChatError("That conversation isn't yours.", 404);
+  // An answer the server finished in the background wins over the browser's
+  // older copy that still shows it pending.
+  const done = new Map(((existing?.messages ?? []) as Stored[]).filter((m) => m && !m.pending && m.id).map((m) => [m.id, m]));
+  messages = messages.map((m) => (m && m.pending && done.has(m.id) ? done.get(m.id)! : m));
   const now = new Date().toISOString();
   const row = { id, account_id: o.account, email: me.email.toLowerCase(), title, messages, outcomes, updated_at: now };
   const { error } = existing
@@ -67,4 +73,17 @@ export async function deleteChat(me: Caller, id: string) {
   const o = owned(me);
   const { error } = await db().from("ai_chats").delete().eq("id", id).eq("account_id", o.account).ilike("email", o.email);
   if (error) throw error;
+}
+
+/**
+ * Put a finished answer in place of its pending placeholder (the reply is
+ * worked out after the request has been answered, so it lands here even if
+ * the person closed the tab). Only the messages column changes.
+ */
+export async function finishTurn(me: Caller, id: string, messageId: string, reply: Record<string, unknown>) {
+  const o = owned(me);
+  const { data } = await db().from("ai_chats").select("messages").eq("id", id).eq("account_id", o.account).ilike("email", o.email).maybeSingle();
+  if (!data) return;
+  const messages = ((data.messages ?? []) as Stored[]).map((m) => (m?.id === messageId ? { ...reply, id: messageId, role: "assistant" } : m));
+  await db().from("ai_chats").update({ messages, updated_at: new Date().toISOString() }).eq("id", id).eq("account_id", o.account);
 }

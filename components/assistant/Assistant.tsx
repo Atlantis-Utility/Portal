@@ -24,11 +24,24 @@ interface Job {
   start_at?: string | null; revert_by?: string | null;
 }
 interface Outcome { state: "working" | "done" | "failed" | "cancelled"; message?: string; job?: Job; jobState?: "working" | "revising" | "approved" | "discarded" | "failed"; jobMessage?: string }
-interface Msg { id: string; role: "user" | "assistant"; text: string; proposals?: Proposal[]; error?: boolean; context?: string }
+interface Msg { id: string; role: "user" | "assistant"; text: string; proposals?: Proposal[]; error?: boolean; context?: string; pending?: boolean; since?: number }
 interface ChatSummary { id: string; title: string; updated_at: string }
 
 const STORE = "assistant.chat";
+/** How long an answer may stay pending before the panel gives up on it. */
+const PENDING_LIMIT = 6 * 60_000;
+
+/** What it says while it works, a different one every few seconds. */
+const THINKING = [
+  "Dialing in", "Checking the switchboard", "Untangling phone cords", "Consulting the call logs",
+  "Rummaging through voicemail", "Putting it on hold, briefly", "Pressing 1 for answers", "Paging the right extension",
+  "Flipping through the Rolodex", "Waking up the phone system", "Reading the fine print", "Lining up the details",
+  "Asking around the office", "Connecting the dots", "Warming up the line", "Shuffling the schedule",
+  "Double-checking the numbers", "Following the call flow", "Tuning out the hold music", "Polishing the answer",
+];
 const uid = () => Math.random().toString(36).slice(2, 10);
+/** When something was sent; only ever called from event handlers. */
+const stamp = () => Date.now();
 const newChatId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "00000000-0000-4000-8000-" + Date.now().toString(16).padStart(12, "0").slice(-12));
 
 type Recognition = {
@@ -90,13 +103,37 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const [historyNote, setHistoryNote] = useState("");
   const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const recog = useRef<Recognition | null>(null);
   const heard = useRef("");
   const scroller = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const [voice] = useState(() => Boolean(speechApi()));
+  const pending = msgs.find((m) => m.pending);
+  const busy = Boolean(pending);
+  const [word, setWord] = useState(() => Math.floor(Math.random() * THINKING.length));
+
+  // While an answer is pending (sent from here, or found pending in a saved
+  // conversation), keep checking the saved conversation: the server works it
+  // out in the background and saves it there, tab open or not.
+  const pendingId = pending?.id;
+  const pendingSince = pending?.since;
+  useEffect(() => {
+    if (!pendingId) return;
+    let live = true;
+    const spin = setInterval(() => setWord((w) => (w + 1 + Math.floor(Math.random() * 3)) % THINKING.length), 2600);
+    const look = setInterval(async () => {
+      if (pendingSince && Date.now() - pendingSince > PENDING_LIMIT) {
+        setMsgs((m) => m.map((x) => (x.id === pendingId ? { id: x.id, role: "assistant", text: "That took too long. Try asking again.", error: true } : x)));
+        return;
+      }
+      const res = await fetch(`${endpoint}/chats/${chatId}`).catch(() => null);
+      const data = res?.ok ? await res.json().catch(() => null) : null;
+      const found = (Array.isArray(data?.messages) ? data.messages : []).find((x: Msg) => x?.id === pendingId) as Msg | undefined;
+      if (live && found && !found.pending) setMsgs((m) => m.map((x) => (x.id === pendingId ? found : x)));
+    }, 1500);
+    return () => { live = false; clearInterval(spin); clearInterval(look); };
+  }, [pendingId, pendingSince, chatId, endpoint]);
 
   // Keep this tab's conversation, and save it for History (quietly: a failed
   // save never gets in the way of the chat).
@@ -153,7 +190,7 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
    */
   function history(list: Msg[]) {
     const recent = new Set(list.filter((m) => m.role === "assistant" && m.context).slice(-4).map((m) => m.id));
-    return list.map((m) => {
+    return list.filter((m) => !m.pending).map((m) => {
       let content = m.text;
       for (const p of m.proposals ?? []) {
         const o = outcomes[p.id];
@@ -169,20 +206,28 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
     const t = text.trim();
     if (!t || busy) return;
     const mine: Msg = { id: uid(), role: "user", text: t };
-    const next = [...msgs, mine];
+    const waiting: Msg = { id: uid(), role: "assistant", text: "", pending: true, since: stamp() };
+    const asked = [...msgs, mine];
+    const next = [...asked, waiting];
     setMsgs(next);
     setDraft("");
     setView("chat");
-    setBusy(true);
+    const title = next.find((m) => m.role === "user")?.text ?? "Conversation";
+    const answer = (reply: Msg) => setMsgs((m) => m.map((x) => (x.id === waiting.id ? { ...reply, id: waiting.id } : x)));
     try {
-      const res = await fetch(endpoint + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ turns: history(next).slice(-30) }) });
+      const res = await fetch(endpoint + "/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        // The conversation goes along so the server can save the answer into
+        // it, even if this tab is closed before it's ready.
+        body: JSON.stringify({ turns: history(asked).slice(-30), chat: { id: chatId, title, messages: next.slice(-80), outcomes, pending_id: waiting.id } }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
-      setMsgs((m) => [...m, { id: uid(), role: "assistant", text: data.reply || "", proposals: data.proposals ?? [], context: typeof data.context === "string" ? data.context : undefined }]);
+      if (data.pending) return; // the effect above picks the answer up
+      answer({ id: waiting.id, role: "assistant", text: data.reply || "", proposals: data.proposals ?? [], context: typeof data.context === "string" ? data.context : undefined });
     } catch (e) {
-      setMsgs((m) => [...m, { id: uid(), role: "assistant", text: e instanceof Error ? e.message : "Something went wrong.", error: true }]);
-    } finally {
-      setBusy(false);
+      answer({ id: waiting.id, role: "assistant", text: e instanceof Error ? e.message : "Something went wrong.", error: true });
     }
   }
 
@@ -266,7 +311,6 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
   }
 
   async function openChat(id: string) {
-    if (busy) return;
     try {
       const res = await fetch(`${endpoint}/chats/${id}`);
       const data = await res.json().catch(() => ({}));
@@ -330,7 +374,7 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
             <p className="text-[11.5px] text-fg-muted leading-tight truncate">{view === "history" ? "Saved for you in the portal and the ERP." : "Type or speak. Nothing changes until you confirm."}</p>
           </div>
           {view === "chat" && <button className="btn btn-ghost btn-icon" onClick={showHistory} data-tip="Earlier conversations" aria-label="Earlier conversations"><History className="w-4 h-4" /></button>}
-          <button className="btn btn-ghost btn-icon" onClick={newChat} disabled={busy} data-tip="New conversation" aria-label="New conversation"><MessageSquarePlus className="w-4 h-4" /></button>
+          <button className="btn btn-ghost btn-icon" onClick={newChat} data-tip="New conversation" aria-label="New conversation"><MessageSquarePlus className="w-4 h-4" /></button>
           <button className="btn btn-ghost btn-icon" onClick={() => setOpen(false)} data-tip="Close (Esc)" aria-label="Close"><X className="w-4 h-4" /></button>
         </header>
 
@@ -357,16 +401,23 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
                   {m.role === "user" ? (
                     <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-brand px-3.5 py-2 text-[14px] text-white">{m.text}</p>
                   ) : (
+                    m.pending ? (
+                      <div>
+                        <p className="flex items-center gap-2 text-[13px] text-fg-muted" aria-live="polite">
+                          <Sparkles className="w-4 h-4 text-brand-strong animate-pulse" />
+                          <span key={word} className="animate-[slideIn_.3s_ease]">{THINKING[word]}…</span>
+                        </p>
+                        <p className="mt-1 pl-6 text-[11.5px] text-fg-subtle">You can close this. The answer will be waiting in History.</p>
+                      </div>
+                    ) : (
                     <div className="space-y-2.5">
                       {m.text && (m.error ? <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-ink-rose">{m.text}</p> : <Reply text={m.text} />)}
                       {(m.proposals ?? []).map((p) => <ProposalCard key={p.id} p={p} outcome={outcomes[p.id]} onAct={act} />)}
                     </div>
+                    )
                   )}
                 </div>
               ))}
-              {busy && (
-                <div className="flex items-center gap-2 text-[13px] text-fg-muted"><Loader2 className="w-4 h-4 animate-spin" /> Working on it…</div>
-              )}
             </>
           )}
         </div>

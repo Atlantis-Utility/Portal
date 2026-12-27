@@ -49,7 +49,7 @@ export default function MeetingReminders() {
   };
 
   return (
-    <div role="status" className="fixed z-[60] bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 sm:w-[22rem] card shadow-xl p-4 animate-in fade-in slide-in-from-bottom-2">
+    <div role="status" className="safe-bottom fixed z-[60] bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 sm:w-[22rem] card shadow-xl p-4 animate-in fade-in slide-in-from-bottom-2">
       <div className="flex items-start gap-3">
         <span className="w-9 h-9 rounded-full grid place-items-center bg-tint-amber text-ink-amber shrink-0"><CalendarDays className="w-4 h-4" /></span>
         <div className="flex-1 min-w-0">

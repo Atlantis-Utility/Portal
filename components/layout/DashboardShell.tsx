@@ -18,6 +18,7 @@ import Assistant from "@/components/assistant/Assistant";
 import PhoneWidget from "@/components/phone/PhoneWidget";
 import PersonAvatar from "@/components/ui/PersonAvatar";
 import NotificationBell from "@/components/layout/NotificationBell";
+import NativeBridge from "@/components/native/NativeBridge";
 
 export default function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -97,7 +98,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   return (
     // The phone sits above the pages, so a call survives moving between them.
     <PhoneProvider enabled={signedIn}>
-    <div className="flex h-screen overflow-hidden bg-canvas">
+    <div className="app-shell flex h-screen overflow-hidden bg-canvas">
+      <NativeBridge signedIn={signedIn} />
       {mobileOpen && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-30 md:hidden" onClick={() => setMobileOpen(false)} />
       )}

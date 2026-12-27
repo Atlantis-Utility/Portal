@@ -43,3 +43,6 @@ next-env.d.ts
 # supabase cli scratch
 supabase/.temp
 .env.production.backup*
+
+# The phone app's packages
+/mobile/node_modules

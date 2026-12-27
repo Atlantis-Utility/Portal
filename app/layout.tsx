@@ -7,6 +7,7 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { ThemeProvider } from "@/lib/theme-context";
 import TooltipLayer from "@/components/ui/TooltipLayer";
+import NativeAuthReturn from "@/components/native/NativeAuthReturn";
 
 // The website's type (atlantisutility.com): Manrope for text, LINE Seed for
 // headings and the wordmark. Self-hosted Latin subsets in ./fonts.
@@ -34,11 +35,16 @@ export const metadata: Metadata = {
 // Runs before React hydrates to prevent flash of wrong theme
 const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t==='dark')document.documentElement.classList.add('dark');}catch(e){}})();`;
 
+// Inside the phone app (mobile/): draw edge to edge and let globals.css keep
+// the pages clear of the notch and system bars. Does nothing in a browser.
+const nativeScript = `(function(){try{var c=window.Capacitor;if(!c||!c.isNativePlatform||!c.isNativePlatform())return;var d=document.documentElement;d.classList.add('native-app');var m=document.querySelector('meta[name=viewport]');if(m&&m.content.indexOf('viewport-fit')<0)m.content+=', viewport-fit=cover';}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${lineSeed.variable} ${geistMono.variable}`}>
       <body className="bg-canvas text-fg antialiased">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: nativeScript }} />
         <ThemeProvider>
           <AuthProvider>
             <ToastProvider>
@@ -47,6 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   purpose: one bubble, positioned against the window, so a
                   label can't be clipped by whatever scrolls around it. */}
               <TooltipLayer />
+              <NativeAuthReturn />
             </ToastProvider>
           </AuthProvider>
         </ThemeProvider>

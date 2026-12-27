@@ -529,7 +529,7 @@ export default function PhoneWidget() {
         ref={buttonRef}
         onClick={toggle}
         aria-label={open ? "Close phone" : "Open phone"}
-        className={`fixed bottom-5 right-5 z-[250] h-13 rounded-full shadow-[0_8px_24px_-6px_rgba(0,0,0,0.35)] flex items-center justify-center gap-2 transition-all ${
+        className={`safe-bottom fixed bottom-5 right-5 z-[250] h-13 rounded-full shadow-[0_8px_24px_-6px_rgba(0,0,0,0.35)] flex items-center justify-center gap-2 transition-all ${
           inCall ? "bg-ink-green text-white px-5" : "bg-fg text-surface w-13 hover:scale-105"
         } ${ringing ? "animate-pulse" : ""}`}
       >
@@ -541,7 +541,7 @@ export default function PhoneWidget() {
       </button>
 
       {open && (
-        <div ref={panelRef} className="fixed z-[250] bottom-22 right-5 left-5 sm:left-auto sm:w-[23rem] h-[min(40rem,calc(100vh-7.5rem))] bg-surface border border-line rounded-3xl shadow-lg overflow-hidden flex flex-col">
+        <div ref={panelRef} className="safe-bottom fixed z-[250] bottom-22 right-5 left-5 sm:left-auto sm:w-[23rem] h-[min(40rem,calc(100vh-7.5rem))] bg-surface border border-line rounded-3xl shadow-lg overflow-hidden flex flex-col">
           {/* Header */}
           <div className="flex items-center justify-between px-4 h-12 border-b border-line shrink-0">
             <div className="flex items-center gap-2 min-w-0">

@@ -484,6 +484,35 @@ for which migrations to run.
   button doesn't show and `/api/ai/*` refuse. Needs `ANTHROPIC_API_KEY` in the
   portal's own settings (the ERP's copy isn't used).
 
+**The phone app** (`mobile/`, Capacitor 9, `com.atlantisutility.portal`) is
+the live portal in a native shell (`server.url`), so portal releases reach it
+without a store update. The portal detects it by `window.Capacitor`
+(`lib/native-app.ts`); `app/layout.tsx` then adds `html.native-app` and
+`viewport-fit=cover`, and `globals.css` pads `.app-shell`, `.safe-y`, full-screen
+overlays and `.safe-bottom`/`.safe-top` floaters by the safe-area insets
+(env() is 0 everywhere else). Plugins are reached as `Capacitor.Plugins.*`
+(no npm package in the portal). Push: phones register through
+`/api/push/devices` (`push_devices`, migration-push.sql); `lib/push.ts` sends
+via FCM v1 (`FIREBASE_SERVICE_ACCOUNT`) and APNs (`APNS_KEY`, `APNS_KEY_ID`,
+`APNS_TEAM_ID`); the every-minute timer's `runDuePushTexts` notifies new
+inbound texts under the Messages access rules. Android builds without
+google-services.json crash on `register()`, so the app's user agent says
+`push-on`/`push-off` and the portal only registers on `push-on`. Windows
+can't create the iOS SPM symlinks; `cap sync ios` on the Mac build recreates
+them. `mobile/` is excluded from tsconfig, lint and `.vercelignore`.
+Sign-in in the app: Google refuses OAuth inside an embedded web page, so
+`oauthSignIn` (lib/auth-context.tsx) opens Google/Microsoft in the phone's
+browser (`@capacitor/browser`) with `redirectTo …/auth/callback?app=1`; the
+callback, seeing `app=1` without the app's user agent, serves a page that
+opens `com.atlantisutility.portal://auth/callback?code=…`, and
+`NativeAuthReturn` loads `/auth/callback?code=…` inside the app, where the
+PKCE verifier lives (verified on the Android emulator 2026-12-27). Google
+sign-in is NOT enabled in the portal's Supabase project at all (authorize
+answers 400 "provider is not enabled", web included). `PORTAL_APP_URL`
+points a test build at a local portal (`http://10.0.2.2:3005` from the
+emulator, which also needs `allowedDevOrigins` while testing). Local Android
+builds: JDK 21 + SDK in `%LOCALAPPDATA%\AtlantisAndroid`, AVD `AtlantisTest`.
+
 ## House rules worth knowing
 
 - **Every request acts on one account** (docs/PORTAL-PLAN.md). The account

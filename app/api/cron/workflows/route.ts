@@ -8,6 +8,7 @@ import { runDueCallTasks } from "@/lib/call-tasks";
 import { runDueReverts } from "@/lib/pbx/jobs";
 import { runDueStarts } from "@/lib/pbx/assistant";
 import { refreshDueSnapshots } from "@/lib/snapshots";
+import { runDuePushTexts } from "@/lib/push-texts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -105,7 +106,14 @@ async function handle(req: NextRequest) {
     } catch (err) {
       console.error("[snapshots] refresh failed:", getErrorMessage(err, "unknown"));
     }
-    return NextResponse.json({ ...report, starts, reverts, syncs, google, callTasks, snapshots });
+    // "New text" notifications to the portal app on people's phones.
+    let push: Awaited<ReturnType<typeof runDuePushTexts>> = [];
+    try {
+      push = await runDuePushTexts();
+    } catch (err) {
+      console.error("[push-texts] run failed:", getErrorMessage(err, "unknown"));
+    }
+    return NextResponse.json({ ...report, starts, reverts, syncs, google, callTasks, snapshots, push });
   } catch (err) {
     const message = getErrorMessage(err, "Run failed");
     console.error("[workflows] run failed:", message);

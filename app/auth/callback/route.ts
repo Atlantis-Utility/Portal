@@ -13,6 +13,15 @@ export async function GET(request: NextRequest) {
   const next = searchParams.get("next") ?? "/";
   const vaultVerify = searchParams.get("vault_verify") === "1";
 
+  // Signed in from the phone app in the phone's own browser (lib/native-app.ts
+  // openSignInInBrowser): the code is only good where the sign-in started,
+  // so hand it back to the app, which opens this route again inside itself.
+  if (searchParams.get("app") === "1" && !/AtlantisPortalApp\//.test(request.headers.get("user-agent") ?? "")) {
+    const back = new URLSearchParams(searchParams);
+    back.delete("app");
+    return appHandBack(`com.atlantisutility.portal://auth/callback?${back.toString()}`);
+  }
+
   if (code) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
@@ -88,4 +97,31 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
+}
+
+/**
+ * The page the phone's browser shows after signing in for the app: it
+ * opens the app straight away, with a button in case the browser asks first.
+ */
+function appHandBack(target: string) {
+  const safe = target.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="0;url=${safe}">
+<title>Back to Atlantis Portal</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;background:#faf8f5;color:#1c1917}
+@media (prefers-color-scheme:dark){body{background:#151311;color:#f5f5f4}p{color:#a8a29e!important}}
+main{text-align:center;padding:32px;max-width:320px}
+h1{font-size:20px;margin:0 0 8px}p{margin:0 0 24px;color:#78716c;font-size:15px;line-height:1.45}
+a{display:inline-block;background:#df3700;color:#fff;text-decoration:none;border-radius:12px;padding:12px 22px;font-size:15px;font-weight:600}
+</style></head><body><main>
+<h1>You're signed in</h1>
+<p>Going back to the Atlantis Portal app.</p>
+<a href="${safe}">Open the app</a>
+</main><script>location.replace(${JSON.stringify(target)})</script></body></html>`;
+  return new NextResponse(html, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+  });
 }

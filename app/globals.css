@@ -468,3 +468,19 @@ a:focus-visible,
 @keyframes slideIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .slide-in { animation: slideIn .35s ease both; }
 @media (prefers-reduced-motion: reduce) { .slide-in { animation: none; } }
+
+/* ── The phone app (mobile/) ─────────────────────────────────────────────
+   Inside the app the portal draws edge to edge (viewport-fit=cover, set by
+   the script in app/layout.tsx), so the shell, the sidebar, full-screen
+   overlays and the floating phone/reminder cards keep clear of the notch,
+   status bar and home indicator. html.native-app only exists in the app. */
+html.native-app .app-shell {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+html.native-app .safe-y,
+html.native-app .fixed.inset-0 {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+html.native-app .safe-bottom { margin-bottom: env(safe-area-inset-bottom); }
+html.native-app .safe-top { margin-top: env(safe-area-inset-top); }

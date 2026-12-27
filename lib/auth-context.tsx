@@ -1,5 +1,6 @@
 "use client";
 
+import { forgetPushToken, isNativeApp, openSignInInBrowser } from "@/lib/native-app";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase/client";
@@ -474,14 +475,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // refresh token directly to app/auth/callback/route.ts. That means no
     // separate consent screen for calendar sync — see that route for where
     // the token is captured and stored.
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "azure",
+    await oauthSignIn("azure", MS_USER_SCOPES);
+  }
+
+  /**
+   * In a browser: the usual full-page redirect. In the phone app the
+   * provider's page opens in the phone's own browser instead (Google won't
+   * sign in inside an app), and ?app=1 makes the callback hand back to the app.
+   */
+  async function oauthSignIn(provider: "azure" | "google", scopes?: string) {
+    const app = isNativeApp();
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider,
       options: {
-        scopes: MS_USER_SCOPES,
-        redirectTo: `${window.location.origin}/auth/callback`,
+        ...(scopes ? { scopes } : {}),
+        redirectTo: `${window.location.origin}/auth/callback${app ? "?app=1" : ""}`,
+        skipBrowserRedirect: app,
       },
     });
     if (error) throw error;
+    if (app && data?.url && !(await openSignInInBrowser(data.url))) window.location.href = data.url;
   }
 
   // Google, for customers on Google Workspace. Only someone already on a
@@ -489,11 +502,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // (supabase/migration-employees-only-login.sql) refuses everyone else.
   // Nothing but sign-in is asked for.
   async function loginWithGoogle() {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
-    });
-    if (error) throw error;
+    await oauthSignIn("google");
   }
 
   // Vault "set up your passkey" (first time) and "forgot passkey" both
@@ -520,6 +529,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // waiting for whoever signs in next on this browser.
     try { sessionStorage.clear(); } catch { /* private mode */ }
     clearSnapshots();
+    // In the phone app: this phone stops getting their notifications.
+    await forgetPushToken();
     await supabase.auth.signOut();
   }
 

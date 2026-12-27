@@ -76,7 +76,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         createPortal(
           // Top right, below the header, and out of the way of clicks it
           // isn't the target of.
-          <div className="fixed top-4 right-4 z-[300] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)] sm:max-w-sm">
+          <div className="safe-top fixed top-4 right-4 z-[300] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)] sm:max-w-sm">
             {toasts.map((t) => {
               const style = STYLES[t.kind];
               return (

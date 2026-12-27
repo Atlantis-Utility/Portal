@@ -95,7 +95,7 @@ export default function Sidebar({
   return (
     <div
       className={[
-        "fixed top-0 left-0 h-full z-40 w-64 transition-[width,transform] duration-200 ease-in-out",
+        "safe-y fixed top-0 left-0 h-full z-40 w-64 transition-[width,transform] duration-200 ease-in-out",
         collapsed ? "md:w-16" : "md:w-60",
         "md:translate-x-0",
         mobileOpen ? "translate-x-0" : "-translate-x-full",

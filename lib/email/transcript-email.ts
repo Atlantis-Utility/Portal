@@ -1,4 +1,5 @@
 import { escapeHtml } from "@/lib/email/escape-html";
+import { EMAIL, withDarkMode } from "@/lib/email/theme";
 
 const stamp = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
@@ -27,7 +28,7 @@ export function transcriptEmailHtml({ lines, title, account, sender, note, summa
   note: string;
   summary: { text: string; nextSteps: string[] } | null;
 }): string {
-  const C = { ink: "#1c1513", muted: "#6b5f59", subtle: "#8a7f79", line: "#efe4dc", soft: "#f6efea", brand: "#df3700", brandInk: "#b52d00", tint: "#fdeee6", canvas: "#faf6f3" };
+  const C = EMAIL;
   const font = "Manrope,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   const heading = escapeHtml(title || "Call transcript");
   const speakers = [...new Map(lines.map((l) => [l.key, l])).values()];
@@ -97,5 +98,5 @@ export function transcriptEmailHtml({ lines, title, account, sender, note, summa
   </table>
   </td></tr>
 </table></body></html>`;
-  return html;
+  return withDarkMode(html);
 }

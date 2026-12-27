@@ -130,6 +130,19 @@ function clearSnapshots() {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** How this session was signed in ("password", "oauth"…), from the access token's amr claim. */
+function sessionMethod(accessToken: string | undefined): string | null {
+  try {
+    const part = (accessToken ?? "").split(".")[1];
+    if (!part) return null;
+    const claims = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/"))) as { amr?: Array<{ method?: string; timestamp?: number }> };
+    const latest = [...(claims.amr ?? [])].sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))[0];
+    return latest?.method ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [loading, setLoading]   = useState(true);
@@ -383,8 +396,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // them to the consent screen on every sign-in put a Microsoft wall in
       // front of the people this app added email sign-in for in the first
       // place.
+      // app_metadata.provider is how the login was first made, not how they
+      // signed in now: a Microsoft login given a password, signing in with
+      // the password, was sent to Microsoft anyway. The session's own record
+      // of this sign-in (the token's amr claim) says which it was.
       const signedInWith = session.user.app_metadata?.provider;
-      if (event === "SIGNED_IN" && signedInWith === "azure") {
+      if (event === "SIGNED_IN" && signedInWith === "azure" && sessionMethod(session.access_token) !== "password") {
         try {
           if (!document.cookie.includes("outlook_connected=1")) {
             setTimeout(() => { window.location.href = "/api/outlook-calendar/connect"; }, 800);

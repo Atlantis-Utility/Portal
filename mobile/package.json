@@ -1,0 +1,23 @@
+{
+  "name": "atlantis-portal-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Android and iPhone app for the Atlantis Portal: the live portal inside a native shell, with push notifications, camera and microphone.",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios",
+    "icons": "python scripts/make-icons.py"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.0",
+    "@capacitor/browser": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/push-notifications": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

@@ -63,6 +63,34 @@ export function lookOf(kind: string): { icon: LucideIcon; tint: string } {
   }
 }
 
+/**
+ * A notification split for display: a short label for what happened and the
+ * thing it happened to. Titles like `Made "Holiday hours"` become
+ * { label: "Phone system change", text: "Holiday hours" }.
+ */
+export function headlineOf(e: Pick<PortalNotification, "kind" | "category" | "title">): { label: string; text: string } {
+  const quoted = e.title.match(/^[A-Z][a-z]+(?: back)? \u201c?"(.+)"\u201d?$/);
+  const text = quoted ? quoted[1] : e.title;
+  const label: Record<string, string> = {
+    "phone.changed": "Phone system change",
+    "phone.reverted": "Change put back",
+    "phone.change_failed": "Change failed",
+    "phone.revert_failed": "Put-back failed",
+  };
+  return { label: label[e.kind] ?? CATEGORY_LABEL[e.category] ?? "Portal", text };
+}
+
+/** "Today", "Yesterday", or the weekday/date, for grouping a list by day. */
+export function dayOf(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(now) - start(d)) / 86400000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return d.toLocaleDateString("en-US", { weekday: "long" });
+  return d.toLocaleDateString("en-US", { month: "long", day: "numeric" });
+}
+
 export function timeAgo(iso: string, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
   if (s < 60) return "Just now";

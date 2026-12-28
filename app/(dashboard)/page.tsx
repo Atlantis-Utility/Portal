@@ -637,8 +637,8 @@ export default function DashboardPage() {
           <span aria-hidden className="pointer-events-none absolute -right-24 -bottom-32 w-[26rem] h-[26rem] rounded-full bg-brand/45 blur-[90px]" />
           <span aria-hidden className="pointer-events-none absolute -left-20 -top-28 w-72 h-72 rounded-full bg-ink-amber/25 blur-[80px]" />
 
-          <div className="relative flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0">
+          <div className="relative flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+            <div className="flex items-center gap-3.5 min-w-0 flex-1 basis-[17rem]">
               <PersonAvatar name={authUser?.displayName ?? ""} email={authUser?.email ?? ""} size="lg" tip={false} className="ring-2 ring-surface/20" />
               <div className="min-w-0">
                 <p className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-surface/60">
@@ -650,7 +650,7 @@ export default function DashboardPage() {
               </div>
             </div>
             {actions.length > 0 && (
-              <div className="hidden md:flex gap-1.5 shrink-0">
+              <div className="hidden md:flex flex-wrap gap-1.5">
                 {actions.map((a) => {
                   const cls = "inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-surface/10 hover:bg-surface/20 border border-surface/15 text-[13px] font-semibold text-surface transition-colors [&>svg]:w-4 [&>svg]:h-4";
                   const inner = <><a.Icon />{a.label}</>;

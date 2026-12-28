@@ -402,7 +402,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // the password, was sent to Microsoft anyway. The session's own record
       // of this sign-in (the token's amr claim) says which it was.
       const signedInWith = session.user.app_metadata?.provider;
-      if (event === "SIGNED_IN" && signedInWith === "azure" && sessionMethod(session.access_token) !== "password") {
+      // Not inside the desktop or phone app: Microsoft's page would take over
+      // the app's only window (and the browser there has no Microsoft
+      // sign-in to reuse). They connect from Settings → Calendars instead.
+      if (event === "SIGNED_IN" && signedInWith === "azure" && sessionMethod(session.access_token) !== "password" && !desktop() && !isNativeApp()) {
         try {
           if (!document.cookie.includes("outlook_connected=1")) {
             setTimeout(() => { window.location.href = "/api/outlook-calendar/connect"; }, 800);

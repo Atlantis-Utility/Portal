@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+import { isDesktopApp } from "@/lib/desktop-app";
+import { isNativeApp } from "@/lib/native-app";
 
 // The ERP warmed localStorage here with UniFi sites and tickets, neither
 // of which came across. What is left is the Outlook hand-off after sign-in.
@@ -18,7 +20,8 @@ export default function DataPreloader() {
       url.searchParams.delete("post_login");
       window.history.replaceState({}, "", url.pathname + url.search + url.hash);
 
-      if (!document.cookie.includes("outlook_connected=1")) {
+      // Not inside the desktop or phone app (see auth-context.tsx).
+      if (!document.cookie.includes("outlook_connected=1") && !isDesktopApp() && !isNativeApp()) {
         setTimeout(() => { window.location.href = "/api/outlook-calendar/connect"; }, 600);
       }
     } catch {}

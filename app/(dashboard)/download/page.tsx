@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Apple, Bell, BellRing, Download, Monitor, MonitorSmartphone, PhoneCall, Smartphone, Zap } from "lucide-react";
+import { Bell, BellRing, Check, Download, MonitorSmartphone, PhoneCall, Smartphone, Zap } from "lucide-react";
+import { AppleLogo, GooglePlayLogo, WindowsLogo } from "@/components/download/BrandLogos";
+import DeviceMockups from "@/components/download/DeviceMockups";
 import Header from "@/components/layout/Header";
 import { isDesktopApp } from "@/lib/desktop-app";
 import { isNativeApp } from "@/lib/native-app";
@@ -49,13 +51,36 @@ export default function DownloadPage() {
   }, []);
 
   const platforms = [
-    { key: "windows" as const, label: "Windows", note: "Windows 10 and 11", Icon: Monitor, build: downloads?.windows ?? null },
-    { key: "mac" as const, label: "Mac", note: "macOS 12 or later", Icon: Apple, build: downloads?.mac ?? null },
+    { key: "windows" as const, label: "Windows", note: "Windows 10 and 11", Icon: WindowsLogo, build: downloads?.windows ?? null },
+    { key: "mac" as const, label: "Mac", note: "macOS 12 or later", Icon: AppleLogo, build: downloads?.mac ?? null },
   ].sort((a, b) => Number(b.key === computer) - Number(a.key === computer));
 
   return (
     <div>
       <Header title="Get the app" subtitle="Use the portal from your computer or your phone, signed in with the same account." />
+
+      <section className="card overflow-hidden mb-5">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-center gap-8 p-6 sm:p-9 bg-gradient-to-br from-brand-tint/70 via-surface to-surface">
+          <div className="max-w-xl">
+            <span className="badge badge-brand">Desktop · Phone</span>
+            <h2 className="font-display text-[28px] sm:text-[34px] leading-[1.1] font-bold tracking-[-0.02em] text-fg mt-4">
+              Your portal, on every screen.
+            </h2>
+            <p className="text-[15px] text-fg-muted leading-relaxed mt-3">
+              Texts, calls, voicemails and tasks follow you from your desk to your pocket. Same sign-in, same conversations, updated the moment anything changes.
+            </p>
+            <ul className="mt-5 grid gap-2">
+              {["Notifications the moment a customer texts or calls", "Everything stays in sync with the web portal", "Updates install by themselves"].map((t) => (
+                <li key={t} className="flex items-center gap-2.5 text-[14px] text-fg">
+                  <span className="w-5 h-5 rounded-full bg-brand text-white flex items-center justify-center shrink-0"><Check className="w-3 h-3" strokeWidth={3} /></span>
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <DeviceMockups />
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-5">
         {/* Desktop */}
@@ -83,7 +108,7 @@ export default function DownloadPage() {
                 return (
                   <div key={key} className={`rounded-[16px] border p-4 flex flex-col gap-3 ${mine ? "border-brand/40 bg-brand-tint/40" : "border-line"}`}>
                     <div className="flex items-center gap-2.5">
-                      <Icon className="w-5 h-5 text-fg-muted" strokeWidth={1.8} />
+                      <Icon className={`w-5 h-5 ${key === "mac" ? "text-fg" : ""}`} />
                       <span className="font-display text-[16px] font-bold text-fg">{label}</span>
                       {mine && <span className="badge badge-brand ml-auto">Your computer</span>}
                     </div>
@@ -136,18 +161,20 @@ export default function DownloadPage() {
               You&apos;re using the phone app.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3">
               {[
-                { label: "App Store", note: "iPhone and iPad", Icon: Apple },
-                { label: "Google Play", note: "Android phones", Icon: Smartphone },
-              ].map(({ label, note, Icon }) => (
-                <div key={label} className="rounded-[16px] border border-line p-4 flex items-center gap-3">
-                  <Icon className="w-5 h-5 text-fg-muted shrink-0" strokeWidth={1.8} />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-display text-[15px] font-bold text-fg">{label}</p>
-                    <p className="text-[13px] text-fg-muted">{note}</p>
+                { kicker: "Download on the", label: "App Store", note: "iPhone and iPad", Logo: AppleLogo },
+                { kicker: "Get it on", label: "Google Play", note: "Android phones", Logo: GooglePlayLogo },
+              ].map(({ kicker, label, note, Logo }) => (
+                <div key={label} className="flex flex-col gap-2">
+                  <div className="relative flex items-center gap-3 rounded-[14px] bg-zinc-950 dark:bg-black ring-1 ring-white/10 text-white px-4 py-2.5 opacity-90" aria-disabled>
+                    <Logo className="w-7 h-7 shrink-0" />
+                    <div className="min-w-0 leading-tight">
+                      <p className="text-[10.5px] text-white/75">{kicker}</p>
+                      <p className="text-[18px] font-semibold tracking-[-0.01em]">{label}</p>
+                    </div>
                   </div>
-                  <span className="text-[13px] font-semibold text-fg-muted">Coming soon</span>
+                  <p className="text-[12.5px] text-fg-muted px-1">{note} · <span className="font-semibold text-ink-amber">Coming soon</span></p>
                 </div>
               ))}
             </div>

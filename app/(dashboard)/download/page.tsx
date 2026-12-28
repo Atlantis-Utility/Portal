@@ -54,7 +54,7 @@ export default function DownloadPage() {
   ].sort((a, b) => Number(b.key === computer) - Number(a.key === computer));
 
   return (
-    <div className="max-w-5xl">
+    <div>
       <Header title="Get the app" subtitle="Use the portal from your computer or your phone, signed in with the same account." />
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-5">

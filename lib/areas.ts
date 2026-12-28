@@ -1,6 +1,7 @@
 import {
   LayoutDashboard, MessageSquare, Workflow, BookUser, Users, CalendarDays, KanbanSquare,
   StickyNote, Plug, ScrollText, Settings2, UserCircle, Circle, History, Building2, Phone, Printer, Receipt,
+  MonitorSmartphone,
 } from "lucide-react";
 
 /**
@@ -86,6 +87,7 @@ export const AREAS: Area[] = [
   { href: "/logs",         accent: "slate",  icon: ScrollText },
   { href: "/settings",     accent: "slate",  icon: Settings2 },
   { href: "/account",      accent: "slate",  icon: UserCircle },
+  { href: "/download",     accent: "orange", icon: MonitorSmartphone },
 ];
 
 /** The area a path belongs to: the longest matching href. */

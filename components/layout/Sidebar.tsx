@@ -1,11 +1,14 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X, Sun, Moon } from "lucide-react";
 import { NAV_PAGES } from "@/lib/nav-pages";
 import { areaFor } from "@/lib/areas";
 import { useTheme } from "@/lib/theme-context";
+import { isDesktopApp } from "@/lib/desktop-app";
+import { isNativeApp } from "@/lib/native-app";
 
 interface NavItem {
   label: string;
@@ -33,6 +36,8 @@ for (const page of NAV_PAGES) {
   if (!section) navSections.push((section = { label: page.section, items: [] }));
   section.items.push({ label: page.label, href: page.href });
 }
+
+const noSubscribe = () => () => {};
 
 /** "Atlantis Utility" -> "AU", for the collapsed rail. */
 function initialsOf(name: string): string {
@@ -79,6 +84,8 @@ export default function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const { isDark, toggleTheme } = useTheme();
+  // Inside the desktop or phone app, "Get the app" has nothing to offer.
+  const inApp = useSyncExternalStore(noSubscribe, () => isDesktopApp() || isNativeApp(), () => false);
 
   function isActive(href: string) {
     if (href === "/") return pathname === "/";
@@ -156,6 +163,7 @@ export default function Sidebar({
 
         {/* Footer: settings and the theme */}
         <div className="border-t border-line px-3 py-3 space-y-0.5 shrink-0">
+          {!inApp && <NavLink href="/download" label="Get the app" active={isActive("/download")} collapsed={collapsed} onClick={onMobileClose} />}
           <NavLink href="/settings" label="Settings" active={isActive("/settings")} collapsed={collapsed} onClick={onMobileClose} />
           <button
             onClick={toggleTheme}

@@ -67,10 +67,15 @@ jobs:
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          # No Mac certificate yet: build without signing instead of failing.
-          if [ -z "$CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
+          # A secret that isn't set arrives as an empty value, which the builder
+          # reads as a file path: drop the empty ones. No Mac certificate yet:
+          # build without signing instead of failing.
+          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_CLIENT_SECRET GH_TOKEN; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          if [ -z "${CSC_LINK:-}" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
           PUBLISH=never
-          if [ "${{ inputs.publish }}" = "true" ] && [ -n "$GH_TOKEN" ]; then PUBLISH=always; fi
+          if [ "${{ inputs.publish }}" = "true" ] && [ -n "${GH_TOKEN:-}" ]; then PUBLISH=always; fi
           npx electron-builder ${{ matrix.target }} --publish $PUBLISH
       - uses: actions/upload-artifact@v4
         with:

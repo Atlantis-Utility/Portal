@@ -184,11 +184,13 @@ function WeekBars({ days }: { days: Day[] }) {
         {days.map((d) => {
           const total = d.texts + d.calls;
           return (
-            <div key={d.full} className="group relative flex-1 h-full flex flex-col justify-end items-center">
-              {/* Hover target is the whole column, not just the bar. */}
-              <span className="pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md bg-fg text-surface text-[11px] font-semibold px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-                {d.full}: {d.texts} text{d.texts === 1 ? "" : "s"} · {d.calls} call{d.calls === 1 ? "" : "s"}
-              </span>
+            // Hover target is the whole column; the app's tooltip keeps the
+            // label on screen next to the card's edge.
+            <div
+              key={d.full}
+              className="group relative flex-1 h-full flex flex-col justify-end items-center"
+              data-tip={`${d.full}: ${d.texts} text${d.texts === 1 ? "" : "s"} · ${d.calls} call${d.calls === 1 ? "" : "s"}`}
+            >
               {d.today && total > 0 && <span className="text-[11px] font-bold text-fg tabular-nums mb-1">{total}</span>}
               {total ? (
                 <span

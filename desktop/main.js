@@ -18,6 +18,9 @@ let pendingLink = null;
 
 if (process.platform === "win32") app.setAppUserModelId("com.atlantisutility.portal.desktop");
 
+// Testing beside an installed copy: its own profile, so it isn't the same app.
+if (process.env.ATLANTIS_DESKTOP_PROFILE) app.setPath("userData", process.env.ATLANTIS_DESKTOP_PROFILE);
+
 // One window only: a second launch (or a tel: link) goes to the running app.
 const firstInstance = app.requestSingleInstanceLock();
 if (!firstInstance) {
@@ -142,9 +145,44 @@ function createWindow() {
 
   win.webContents.on("did-finish-load", () => {
     if (pendingLink) { const l = pendingLink; pendingLink = null; handleLink(l); }
+    offerWayBack();
+  });
+  win.webContents.on("did-navigate", offerWayBack);
+
+  // The usual ways back: Alt+Left / Alt+Right, and the mouse's side buttons.
+  win.webContents.on("before-input-event", (e, input) => {
+    if (input.type !== "keyDown" || !input.alt) return;
+    const nav = win.webContents.navigationHistory;
+    if (input.key === "ArrowLeft" && nav.canGoBack()) { e.preventDefault(); nav.goBack(); }
+    if (input.key === "ArrowRight" && nav.canGoForward()) { e.preventDefault(); nav.goForward(); }
+  });
+  win.on("app-command", (_e, cmd) => {
+    const nav = win.webContents.navigationHistory;
+    if (cmd === "browser-backward" && nav.canGoBack()) nav.goBack();
+    if (cmd === "browser-forward" && nav.canGoForward()) nav.goForward();
   });
 
   void win.loadURL(PORTAL);
+}
+
+// A page that isn't the portal (Microsoft's sign-in, say) has no way back in
+// a window without a toolbar, so it gets a "Back to Atlantis Portal" button.
+function offerWayBack() {
+  if (!win) return;
+  const url = win.webContents.getURL();
+  if (!url || isPortal(url) || url.startsWith("file:")) return;
+  const js = `(() => {
+    if (document.getElementById("atlantis-back")) return;
+    const b = document.createElement("button");
+    b.id = "atlantis-back";
+    b.type = "button";
+    b.textContent = "\\u2190 Back to Atlantis Portal";
+    b.style.cssText = "position:fixed;top:14px;left:14px;z-index:2147483647;padding:9px 16px;border:0;border-radius:999px;" +
+      "background:#df3700;color:#fff;font:600 14px 'Segoe UI',-apple-system,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)";
+    b.onclick = () => { location.href = ${JSON.stringify(PORTAL)}; };
+    (document.body || document.documentElement).appendChild(b);
+  })();`;
+  win.webContents.executeJavaScript(js).catch(() => {});
 }
 
 // Microphone (portal phone), camera (fax photos), notifications and the

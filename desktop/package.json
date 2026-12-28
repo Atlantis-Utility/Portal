@@ -2,7 +2,7 @@
   "name": "atlantis-portal-desktop",
   "productName": "Atlantis Portal",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Atlantis Portal for Windows and Mac: the live portal in a desktop window, with notifications, an unread badge and phone links.",
   "author": "Atlantis Utility",
   "main": "main.js",

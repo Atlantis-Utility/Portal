@@ -4,9 +4,10 @@
 # "Artifacts", for testing. They're unsigned until the certificates exist:
 # Windows warns before installing, and Macs refuse to open the app.
 #
-# A release (Actions -> Desktop app -> Run workflow, "publish" ticked) builds
-# signed copies and uploads them to the public Atlantis-Utility/portal-desktop
-# repository's Releases, where the installed apps look for updates.
+# Releasing: the run's artifacts go to the public Atlantis-Utility/portal-desktop
+# repository's Releases (where the Get the app page and the installed apps look),
+# either from a computer with `gh` (desktop/README.md) or, with the
+# RELEASES_TOKEN secret, by running this workflow with "publish" ticked.
 # Secrets used when present:
 #   Mac:     CSC_LINK, CSC_KEY_PASSWORD (Developer ID certificate, .p12 as base64),
 #            APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID (notarizing)
@@ -41,10 +42,8 @@ jobs:
         include:
           - os: windows-latest
             target: --win
-            files: desktop/dist/*.exe
           - os: macos-latest
             target: --mac
-            files: desktop/dist/*.dmg
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -76,5 +75,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: atlantis-portal-${{ matrix.os }}
-          path: ${{ matrix.files }}
+          # The installers plus what the installed apps read to update
+          # (latest*.yml, block maps, the Mac zip).
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+            desktop/dist/*.zip
+            desktop/dist/*.blockmap
+            desktop/dist/latest*.yml
           if-no-files-found: error

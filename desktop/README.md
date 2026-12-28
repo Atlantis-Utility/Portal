@@ -43,8 +43,17 @@ The GitHub workflow "Desktop app" builds both on every change to `desktop/`.
 2. **Windows signing**: Microsoft Trusted Signing (about $10 a month), or an
    OV/EV code-signing certificate. Without it Windows SmartScreen warns
    "Windows protected your PC" before installing.
-3. **Downloads and updates**: create the public repository
-   `Atlantis-Utility/portal-desktop` (empty; it only holds releases) and a
-   `RELEASES_TOKEN` secret that can write to it. A release run of the workflow
-   uploads the installers there; installed apps check it every 6 hours and
-   install updates on restart. Only changes to `desktop/` need a release.
+3. **Downloads and updates** go through the public repository
+   `Atlantis-Utility/portal-desktop` (no code, only Releases). To release:
+   raise `version` in package.json, push, let the "Desktop app" workflow
+   finish, then from a computer with `gh` signed in:
+
+   ```
+   gh run download <run-id> --repo Atlantis-Utility/Portal --dir release
+   gh release create v<version> release/*/* --repo Atlantis-Utility/portal-desktop --title "Atlantis Portal <version>"
+   ```
+
+   The Get the app page picks up the new release within 10 minutes;
+   installed apps check every 6 hours and update on restart. Only changes to
+   `desktop/` need a release. (With a `RELEASES_TOKEN` secret that can write
+   to portal-desktop, running the workflow with "publish" ticked does the same.)

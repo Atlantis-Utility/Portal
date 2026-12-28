@@ -1,0 +1,80 @@
+# Builds the Atlantis Portal desktop app (desktop/) for Windows and Mac.
+#
+# Every change: a Windows installer and a Mac disk image under the run's
+# "Artifacts", for testing. They're unsigned until the certificates exist:
+# Windows warns before installing, and Macs refuse to open the app.
+#
+# A release (Actions -> Desktop app -> Run workflow, "publish" ticked) builds
+# signed copies and uploads them to the public Atlantis-Utility/portal-desktop
+# repository's Releases, where the installed apps look for updates.
+# Secrets used when present:
+#   Mac:     CSC_LINK, CSC_KEY_PASSWORD (Developer ID certificate, .p12 as base64),
+#            APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID (notarizing)
+#   Windows: AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET plus the
+#            Trusted Signing account in desktop/package.json (win.azureSignOptions)
+#   Publish: RELEASES_TOKEN (a token that can write to portal-desktop's releases)
+
+name: Desktop app
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish as a release (the installed apps update to it)"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+            files: desktop/dist/*.exe
+          - os: macos-latest
+            target: --mac
+            files: desktop/dist/*.dmg
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Build
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          # No Mac certificate yet: build without signing instead of failing.
+          if [ -z "$CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
+          PUBLISH=never
+          if [ "${{ inputs.publish }}" = "true" ] && [ -n "$GH_TOKEN" ]; then PUBLISH=always; fi
+          npx electron-builder ${{ matrix.target }} --publish $PUBLISH
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlantis-portal-${{ matrix.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error

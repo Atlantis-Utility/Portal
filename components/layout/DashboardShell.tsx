@@ -19,6 +19,7 @@ import PhoneWidget from "@/components/phone/PhoneWidget";
 import PersonAvatar from "@/components/ui/PersonAvatar";
 import NotificationBell from "@/components/layout/NotificationBell";
 import NativeBridge from "@/components/native/NativeBridge";
+import DesktopBridge from "@/components/native/DesktopBridge";
 
 export default function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -100,6 +101,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     <PhoneProvider enabled={signedIn}>
     <div className="app-shell flex h-screen overflow-hidden bg-canvas">
       <NativeBridge signedIn={signedIn} />
+      <DesktopBridge signedIn={signedIn} />
       {mobileOpen && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-30 md:hidden" onClick={() => setMobileOpen(false)} />
       )}

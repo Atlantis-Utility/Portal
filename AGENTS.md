@@ -513,6 +513,22 @@ points a test build at a local portal (`http://10.0.2.2:3005` from the
 emulator, which also needs `allowedDevOrigins` while testing). Local Android
 builds: JDK 21 + SDK in `%LOCALAPPDATA%\AtlantisAndroid`, AVD `AtlantisTest`.
 
+**The desktop app** (`desktop/`, Electron, `com.atlantisutility.portal.desktop`)
+is the live portal in a window for Windows and Mac, like the phone app. The
+portal sees it as `window.atlantisDesktop` (`desktop/preload.js`,
+`lib/desktop-app.ts`) and the `AtlantisPortalDesktop/<version>` user agent.
+`components/native/DesktopBridge.tsx` polls `/api/desktop/alerts` every 30 s
+(new texts, voicemails, missed calls under the Messages/Activity rules, plus
+the unread count) for notifications and the dock/taskbar badge, and carries
+out the app's commands (notification clicks, `tel:`/`sms:` links). Closing
+hides to the tray. Sign-in with Microsoft/Google opens the computer's browser
+and returns through `atlantisportal://` (`/auth/callback?app=desktop`). Only
+an installed copy claims `atlantisportal://`, and `tel:`/`sms:` only when
+switched on in the tray menu: a test run once took over this PC's tel: links.
+Builds: `.github/workflows/desktop.yml`; signing and the public releases repo
+for downloads and updates are in `desktop/README.md`. `desktop/` is excluded
+from tsconfig, lint and `.vercelignore`.
+
 ## House rules worth knowing
 
 - **Every request acts on one account** (docs/PORTAL-PLAN.md). The account

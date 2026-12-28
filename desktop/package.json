@@ -1,0 +1,116 @@
+{
+  "name": "atlantis-portal-desktop",
+  "productName": "Atlantis Portal",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Atlantis Portal for Windows and Mac: the live portal in a desktop window, with notifications, an unread badge and phone links.",
+  "author": "Atlantis Utility",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "icons": "python scripts/make-icons.py",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.atlantisutility.portal.desktop",
+    "productName": "Atlantis Portal",
+    "copyright": "Atlantis Utility",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "build/tray*.png",
+      "build/icon.png"
+    ],
+    "protocols": [
+      {
+        "name": "Atlantis Portal",
+        "schemes": [
+          "atlantisportal"
+        ]
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Atlantis-Utility",
+        "repo": "portal-desktop",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Atlantis-Portal-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Atlantis Portal",
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.business",
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "artifactName": "Atlantis-Portal-${version}-mac.${ext}",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Atlantis Portal uses the microphone for calls from the portal phone.",
+        "NSCameraUsageDescription": "Atlantis Portal uses the camera to photograph documents you fax."
+      },
+      "protocols": [
+        {
+          "name": "Atlantis Portal",
+          "schemes": [
+            "atlantisportal"
+          ]
+        },
+        {
+          "name": "Phone and text links",
+          "schemes": [
+            "tel",
+            "sms"
+          ]
+        }
+      ]
+    },
+    "dmg": {
+      "title": "Atlantis Portal"
+    }
+  }
+}

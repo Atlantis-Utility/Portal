@@ -21,6 +21,12 @@ export async function GET(request: NextRequest) {
     back.delete("app");
     return appHandBack(`com.atlantisutility.portal://auth/callback?${back.toString()}`);
   }
+  // The same for the desktop app (desktop/), whose browser window has its own scheme.
+  if (searchParams.get("app") === "desktop" && !/AtlantisPortalDesktop\//.test(request.headers.get("user-agent") ?? "")) {
+    const back = new URLSearchParams(searchParams);
+    back.delete("app");
+    return appHandBack(`atlantisportal://auth/callback?${back.toString()}`);
+  }
 
   if (code) {
     const supabase = await createClient();

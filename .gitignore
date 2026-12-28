@@ -46,3 +46,7 @@ supabase/.temp
 
 # The phone app's packages
 /mobile/node_modules
+
+# The desktop app's packages and builds
+/desktop/node_modules
+/desktop/dist

@@ -1,5 +1,6 @@
 "use client";
 
+import { desktop } from "@/lib/desktop-app";
 import { forgetPushToken, isNativeApp, openSignInInBrowser } from "@/lib/native-app";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
@@ -502,15 +503,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    */
   async function oauthSignIn(provider: "azure" | "google", scopes?: string) {
     const app = isNativeApp();
+    // The desktop app (desktop/) does the same through the computer's browser.
+    const pc = desktop();
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
         ...(scopes ? { scopes } : {}),
-        redirectTo: `${window.location.origin}/auth/callback${app ? "?app=1" : ""}`,
-        skipBrowserRedirect: app,
+        redirectTo: `${window.location.origin}/auth/callback${app ? "?app=1" : pc ? "?app=desktop" : ""}`,
+        skipBrowserRedirect: app || !!pc,
       },
     });
     if (error) throw error;
+    if (pc && data?.url) { pc.openExternal(data.url); return; }
     if (app && data?.url && !(await openSignInInBrowser(data.url))) window.location.href = data.url;
   }
 

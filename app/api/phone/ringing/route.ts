@@ -25,14 +25,30 @@ export async function GET() {
   try {
     const actor = await requireEmployee();
     const extension = await extensionFor(actor.accountId, actor.email);
-    if (!extension) return NextResponse.json({ calls: [] }, { headers: noStore });
-    const calls = (await loadLiveCalls(actor.domain))
+    if (!extension) return NextResponse.json({ calls: [], active: [] }, { headers: noStore });
+    const live = await loadLiveCalls(actor.domain);
+    const calls = live
       .filter((c) => c.state === "ringing" && c.toExtension === extension && c.fromExtension !== extension)
       .map((c) => ({ id: c.id, number: c.fromNumber || c.fromExtension, name: c.fromName }));
-    return NextResponse.json({ calls }, { headers: noStore });
+    // Calls this person is on right now (picked up on any of their phones),
+    // for the portal's "On a call" box. The other side is whoever isn't them.
+    const active = live
+      .filter((c) => c.state !== "ringing" && c.parties.includes(extension))
+      .map((c) => {
+        const outgoing = c.fromExtension === extension;
+        return {
+          id: c.id,
+          state: c.state,
+          direction: outgoing ? "out" : "in",
+          number: outgoing ? c.toNumber || c.toExtension : c.fromNumber || c.fromExtension,
+          name: outgoing ? "" : c.fromName,
+          answeredAt: c.answeredAt,
+        };
+      });
+    return NextResponse.json({ calls, active }, { headers: noStore });
   } catch (err) {
     if (err instanceof ApiAuthError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("[phone:ringing]", getErrorMessage(err, "unknown"));
-    return NextResponse.json({ calls: [] }, { headers: noStore });
+    return NextResponse.json({ calls: [], active: [] }, { headers: noStore });
   }
 }

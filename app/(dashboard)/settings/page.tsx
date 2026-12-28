@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -21,6 +21,10 @@ import { useEmployees } from "@/lib/db/employees";
 import { useMessageTags } from "@/lib/use-message-tags";
 import { hasPageAccess } from "@/lib/nav-pages";
 import { markSeen } from "@/lib/use-portal-notifications";
+import { isDesktopApp } from "@/lib/desktop-app";
+import { setCallAlerts, useCallAlerts } from "@/lib/call-alerts";
+
+const noSub = () => () => {};
 import { supabase } from "@/lib/supabase/client";
 
 /**
@@ -184,11 +188,19 @@ function NotificationsSection() {
   const supported = typeof window !== "undefined" && "Notification" in window;
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(() => (supported ? Notification.permission : "unsupported"));
 
-  const allow = async () => {
-    if (!supported) return;
-    const p = await Notification.requestPermission();
-    setPermission(p);
-    if (p === "granted") toast.success("Call alerts are on for this browser");
+  const inDesktop = useSyncExternalStore(noSub, isDesktopApp, () => false);
+  const alertsOn = useCallAlerts(authUser?.email);
+  const needsPermission = !inDesktop && alertsOn && permission !== "granted";
+
+  const toggleAlerts = async (on: boolean) => {
+    if (!authUser?.email) return;
+    setCallAlerts(authUser.email, on);
+    if (on && !inDesktop && supported && Notification.permission === "default") {
+      const p = await Notification.requestPermission();
+      setPermission(p);
+      if (p !== "granted") { toast.error("Your browser didn't allow notifications"); return; }
+    }
+    toast.success(on ? "Incoming call alerts are on" : "Incoming call alerts are off");
   };
 
   return (
@@ -197,19 +209,24 @@ function NotificationsSection() {
         icon={BellRing}
         title="Incoming call alerts"
         description={
-          permission === "granted" ? "This browser shows an alert when your portal phone rings and the portal is in another tab."
-            : permission === "denied" ? "Blocked in this browser. Allow notifications for this site in your browser's settings to turn them on."
-            : permission === "unsupported" ? "This browser can't show alerts."
-            : "Get an alert when your portal phone rings while you're in another tab."
+          <>
+            {inDesktop
+              ? "An alert on this computer when your extension rings and the portal isn't in front, even with the window closed to the tray."
+              : "An alert when your extension rings and the portal is in another tab or window."}
+            {needsPermission && (
+              <span className="block mt-1 text-ink-amber">
+                {permission === "denied" ? "Blocked in this browser: allow notifications for this site in your browser's settings."
+                  : permission === "unsupported" ? "This browser can't show alerts."
+                  : "Your browser still needs to allow notifications."}
+                {permission === "default" && (
+                  <button type="button" onClick={() => void toggleAlerts(true)} className="ml-1.5 font-semibold underline underline-offset-2">Allow</button>
+                )}
+              </span>
+            )}
+          </>
         }
       >
-        {permission === "granted" ? (
-          <span className="badge badge-green"><Check className="w-3 h-3" /> On</span>
-        ) : permission === "default" ? (
-          <button type="button" onClick={() => void allow()} className="btn btn-primary btn-sm" data-tip="Your browser will ask you to confirm">Turn on</button>
-        ) : (
-          <span className="badge badge-neutral">Off</span>
-        )}
+        <Switch on={alertsOn} onChange={(on) => void toggleAlerts(on)} label="Incoming call alerts" disabled={!authUser?.email} />
       </Row>
       <Row
         icon={MessageSquare}

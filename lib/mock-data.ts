@@ -27,6 +27,10 @@ export interface Employee {
    * means none of them.
    */
   pageOptions?: string[];
+  /** How much of Messages they see (lib/messages/scope.ts). Absent = everything. */
+  messagesScope?: { mode: "all" | "numbers" | "internal"; numbers: string[] };
+  /** What the AI assistant may do for them (lib/ai/abilities.ts). Absent = everything. */
+  aiAccess?: string[];
   salary: number;
   department?: string;
   manager?: string;

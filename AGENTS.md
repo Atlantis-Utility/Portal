@@ -596,6 +596,17 @@ from tsconfig, lint and `.vercelignore`.
   browser (`notifs.seen:<email>`). Don't name partners (RingLogix, Claude,
   HumbleFax…) in anything people see: say "the phone system", "AI features",
   "the fax service".
+- **What a person sees is set in Edit Profile** (administrators only; the
+  employee guard in migration-private-and-scopes.sql stops self-edits):
+  Messages access (`data.messagesScope`, `lib/messages/scope.ts`: all,
+  selected numbers plus their own colleague chats, or colleagues only;
+  enforced in `allows()` / `requireConversation`, a conversation shared by
+  name always shows), AI assistant abilities (`data.aiAccess`,
+  `lib/ai/abilities.ts`, filtering tools and "Do it" cards; Billing is a
+  read-only invoice lookup), dashboard tiles (`data.dashboard`; newer
+  tiles are opt-out entries like `-reply`), and a texting number
+  (`/api/messages/numbers`, routes the number to their extension through
+  `assignSms`). Notes are their author's and recipients' only.
 - `lib/db` reads go through `selectAll`, because PostgREST silently
   truncates a plain select at 1000 rows.
 - Commit message scope names the changed area — `feat (messages): …` —

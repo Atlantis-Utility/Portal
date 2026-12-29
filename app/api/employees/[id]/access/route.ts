@@ -4,6 +4,8 @@ import { requireAdmin, requireTeammate, ApiAuthError } from "@/lib/api-auth";
 import { STAFF_ONLY_PAGES } from "@/lib/nav-pages";
 import { isPageOption } from "@/lib/page-options";
 import { recordEvent } from "@/lib/portal-events";
+import { scopeOf } from "@/lib/messages/scope";
+import { aiAbilitiesOf } from "@/lib/ai/abilities";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +24,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       accessRole?: string;
       dashboard?: string[];
       pageOptions?: string[];
+      messagesScope?: unknown;
+      aiAccess?: unknown;
     };
 
     const supabase = createServiceRoleClient();
@@ -49,6 +53,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       ...(body.pageOptions !== undefined
         ? { pageOptions: body.pageOptions.filter(isPageOption) }
         : {}),
+      // How much of Messages they see (lib/messages/scope.ts), cleaned up.
+      ...(body.messagesScope !== undefined ? { messagesScope: scopeOf(body.messagesScope) } : {}),
+      // What the AI assistant may do for them (lib/ai/abilities.ts).
+      ...(body.aiAccess !== undefined ? { aiAccess: aiAbilitiesOf(body.aiAccess) } : {}),
     };
 
     const { error } = await supabase.from("employees").update({ data: merged }).eq("account_id", actor.accountId).eq("id", id);

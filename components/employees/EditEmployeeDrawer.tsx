@@ -11,10 +11,13 @@ import type { Gender } from "@/lib/avatars";
 import { logActivity } from "@/lib/activity-log";
 import { pagesFor } from "@/lib/nav-pages";
 import { defaultPageOptions, optionsForPage, PAGE_OPTIONS } from "@/lib/page-options";
-import { availableWidgets, defaultDashboardWidgets, isGrantOnly } from "@/lib/dashboard-widgets";
+import { availableWidgets, defaultDashboardWidgets, isGrantOnly, isOptOut } from "@/lib/dashboard-widgets";
 import { Check, Lock, Mail } from "lucide-react";
 import SetPasswordPanel from "@/components/employees/SetPasswordPanel";
 import PhoneExtensionField from "@/components/employees/PhoneExtensionField";
+import { AiAccessField, MessagesAccessField, TextingNumberField, useTextingNumbers } from "@/components/employees/MessagingAccessFields";
+import { scopeOf, type MessagesScope } from "@/lib/messages/scope";
+import { aiAbilitiesOf } from "@/lib/ai/abilities";
 import { getErrorMessage } from "@/lib/utils";
 import { useToast } from "@/lib/toast";
 import { useAuth } from "@/lib/auth-context";
@@ -50,6 +53,10 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
   const [dashboard, setDashboard] = useState<string[]>([]);
   // Grants inside a page they hold - see lib/page-options.ts.
   const [pageOptions, setPageOptions] = useState<string[]>([]);
+  // How much of Messages they see, and what the AI assistant may do for them.
+  const [messagesScope, setMessagesScope] = useState<MessagesScope>(() => scopeOf(employee.messagesScope));
+  const [aiAccess, setAiAccess] = useState<string[]>(() => aiAbilitiesOf(employee.aiAccess));
+  const [texting, setTexting] = useTextingNumbers(employee.email ?? "", isAdmin && open);
   const [errors, setErrors] = useState<Partial<Record<keyof typeof form, string>>>({});
   const [saving, setSaving]           = useState(false);
   const [saveError, setSaveError]     = useState("");
@@ -101,6 +108,8 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
     setPageOptions(
       employee.pageOptions ?? defaultPageOptions(employee.accessRole === "Administrator"),
     );
+    setMessagesScope(scopeOf(employee.messagesScope));
+    setAiAccess(aiAbilitiesOf(employee.aiAccess));
   }
 
   function set(field: keyof typeof form, value: string) {
@@ -188,6 +197,8 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
           pageOptions: pageOptions.filter((key) =>
             PAGE_OPTIONS.some((o) => o.key === key && access.includes(o.page)),
           ),
+          messagesScope,
+          aiAccess,
         });
       }
     } catch (err) {
@@ -318,6 +329,19 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
           />
         )}
 
+        {isAdmin && employee.email && (
+          <TextingNumberField
+            email={employee.email}
+            data={texting}
+            onAssigned={(number, ext) => {
+              setTexting((t) => (t ? { ...t, numbers: t.numbers.map((n) => (n.number === number ? { ...n, dest: ext, goesTo: `extension ${ext}` } : n)) } : t));
+              // Their own number belongs in what they can see.
+              setMessagesScope((sc) => (sc.mode === "numbers" && !sc.numbers.includes(number.slice(-10)) ? { ...sc, numbers: [...sc.numbers, number.slice(-10)] } : sc));
+            }}
+            onDone={(message, ok) => (ok ? success(message) : notifyError(message))}
+          />
+        )}
+
         <div className="border-t border-line pt-4">
           <p className="text-xs font-medium text-fg-subtle mb-3">Role</p>
         </div>
@@ -395,15 +419,19 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                 Grant a page below and its panels show up here. Today&apos;s schedule is always on.
               </p>
             )}
-            {offerable.map((w) => {
+            {offerable.map((w, i) => {
               // An administrator holds every panel already, so the boxes
               // are ticked and fixed - except the clock, which is handed
-              // out one person at a time whoever they are.
-              const fixed = form.accessRole === "Administrator" && !isGrantOnly(w.key);
-              const on = fixed || dashboard.includes(w.key);
+              // out one person at a time whoever they are. Headline numbers
+              // and the newer panels are on until unticked, for anyone.
+              const optOut = isOptOut(w.key);
+              const fixed = !optOut && form.accessRole === "Administrator" && !isGrantOnly(w.key);
+              const on = optOut ? !dashboard.includes(`-${w.key}`) : fixed || dashboard.includes(w.key);
+              const heading = w.group && w.group !== offerable[i - 1]?.group ? w.group : null;
               return (
+                <div key={w.key}>
+                {heading && <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle pt-2 pb-1">{heading}</p>}
                 <label
-                  key={w.key}
                   className={`flex items-start gap-2.5 px-3 py-2 rounded-lg border transition-colors ${
                     isAdmin && !fixed ? "cursor-pointer hover:bg-surface-2" : "cursor-not-allowed opacity-70"
                   } ${on ? "border-brand/40 bg-brand-tint" : "border-line"}`}
@@ -412,11 +440,10 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                     type="checkbox"
                     checked={on}
                     disabled={!isAdmin || fixed}
-                    onChange={() =>
-                      setDashboard((prev) =>
-                        prev.includes(w.key) ? prev.filter((k) => k !== w.key) : [...prev, w.key],
-                      )
-                    }
+                    onChange={() => {
+                      const k = optOut ? `-${w.key}` : w.key;
+                      setDashboard((prev) => (prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]));
+                    }}
                     className="mt-0.5 w-3.5 h-3.5 accent-brand cursor-pointer"
                   />
                   <span className="min-w-0">
@@ -424,9 +451,38 @@ export default function EditEmployeeDrawer({ open, onClose, employee }: Props) {
                     <span className="block text-[11px] text-fg-subtle">{w.hint}</span>
                   </span>
                 </label>
+                </div>
               );
             })}
           </div>
+        </div>
+
+        {access.includes("/messages") && (
+          <div className="border-t border-line pt-4">
+            <p className="text-xs font-medium text-fg-subtle mb-1">Messages access</p>
+            <p className="text-xs text-fg-subtle mb-3">Which conversations they see in Messages.</p>
+            <MessagesAccessField
+              scope={messagesScope}
+              onChange={setMessagesScope}
+              numbers={texting ? texting.numbers : null}
+              disabled={!isAdmin}
+              isAdminRole={form.accessRole === "Administrator"}
+            />
+          </div>
+        )}
+
+        <div className="border-t border-line pt-4">
+          <p className="text-xs font-medium text-fg-subtle mb-1">AI assistant</p>
+          <p className="text-xs text-fg-subtle mb-3">
+            What the assistant can do for them, once AI is on for the account. It only ever sees what they can see, and asks before changing anything.
+          </p>
+          <AiAccessField
+            value={aiAccess}
+            onChange={setAiAccess}
+            disabled={!isAdmin}
+            staffAccount={authUser?.account?.isHome ?? false}
+            holds={(page) => form.accessRole === "Administrator" || access.includes(page)}
+          />
         </div>
 
         <div className="border-t border-line pt-4">

@@ -1,5 +1,6 @@
 "use client";
 
+import type { MessagesScope } from "@/lib/messages/scope";
 import { useState, useEffect } from "react";
 import { supabase } from "../supabase/client";
 import { subscribeTable } from "../supabase/realtime";
@@ -85,7 +86,7 @@ export async function updateEmployee(id: string, patch: Partial<Employee>): Prom
 // see app/api/employees/[id]/access/route.ts for why.
 export async function updateEmployeeAccess(
   id: string,
-  patch: { access?: string[]; accessRole?: AccessRole; dashboard?: string[]; pageOptions?: string[] },
+  patch: { access?: string[]; accessRole?: AccessRole; dashboard?: string[]; pageOptions?: string[]; messagesScope?: MessagesScope; aiAccess?: string[] },
 ): Promise<void> {
   const res = await fetch(`/api/employees/${id}/access`, {
     method: "POST",

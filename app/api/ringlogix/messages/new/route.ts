@@ -6,6 +6,8 @@ import {
 } from "@/lib/ringlogix";
 import { ringlogixFailure } from "@/lib/ringlogix-response";
 import { digitsOf, extensionOf, remoteNumbersOf, type RawMessageSession } from "@/lib/ringlogix-messages";
+import { currentViewer } from "@/lib/messages/access";
+import { maySendFrom } from "@/lib/messages/scope";
 import { recordSender } from "@/lib/messages/senders";
 
 export const runtime = "nodejs";
@@ -29,6 +31,8 @@ const MAX_LENGTH = 1600;
 export async function POST(req: NextRequest) {
   try {
     const actor = await requireEmployee();
+    // How much of Messages they hold decides what they may start.
+    const viewer = await currentViewer();
     if (!isConfigured()) {
       return NextResponse.json({ error: "The phone system isn't connected" }, { status: 503 });
     }
@@ -163,6 +167,12 @@ export async function POST(req: NextRequest) {
     for (const s of sessions) {
       const ani = digitsOf(s.smsani);
       if (ani && s.user && !ours.has(ani)) ours.set(ani, s.user);
+    }
+    if (viewer.scope && !maySendFrom(viewer.scope, fromNumber)) {
+      return NextResponse.json(
+        { error: viewer.scope.mode === "internal" ? "You can message colleagues only." : "You can't text from that number." },
+        { status: 403 },
+      );
     }
     const user = ours.get(fromNumber);
     if (!user) {

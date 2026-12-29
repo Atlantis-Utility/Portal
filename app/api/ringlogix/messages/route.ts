@@ -1,6 +1,7 @@
 import { tenantDomain } from "@/lib/tenancy";
 import { NextResponse } from "next/server";
 import { allows, currentViewer, loadRules } from "@/lib/messages/access";
+import { maySendFrom } from "@/lib/messages/scope";
 import { ApiAuthError } from "@/lib/api-auth";
 import { externalContactsByPhone } from "@/lib/integrations/store";
 import { connectionFor, waConversations } from "@/lib/whatsapp";
@@ -119,7 +120,7 @@ export async function GET() {
     // Restricted conversations reach only the people they're shared with;
     // administrators see all of them.
     const rules = await restrictions;
-    const conversations = viewer ? everything.filter((c) => allows(rules.get(c.sessionId), viewer)) : [];
+    const conversations = viewer ? everything.filter((c) => allows(rules.get(c.sessionId), viewer, c)) : [];
 
     // Contact books are per-extension with a shared flag: the shared one
     // (already on its way) plus the extensions that hold conversations,
@@ -157,6 +158,11 @@ export async function GET() {
       if (c.channel === "whatsapp" || !c.ourNumber || !c.user) continue;
       if (senders.some((x) => x.number === c.ourNumber)) continue;
       senders.push({ number: c.ourNumber, user: c.user });
+    }
+    // Someone limited to some numbers (or to internal chats) only offers those to send from.
+    const scope = viewer.scope;
+    if (scope && scope.mode !== "all") {
+      for (let i = senders.length - 1; i >= 0; i--) if (!maySendFrom(scope, senders[i].number)) senders.splice(i, 1);
     }
 
     const numberLabels: Record<string, string> = {};

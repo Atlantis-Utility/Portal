@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
       const rows = ((await getMessageSessions(domain, "*")) ?? []) as RawMessageSession[];
       const convs = dedupeConversations(
         rows.map(normalizeSession).filter((c) => c.sessionId && (c.lastMessage || c.hasMedia)),
-      ).filter((c) => allows(rules.get(c.sessionId), viewer));
+      ).filter((c) => allows(rules.get(c.sessionId), viewer, c));
       unread = convs.filter((c) => c.unread).length;
       for (const c of convs) {
         if (!c.unread || !c.theirTurn || c.lastAt <= since) continue;

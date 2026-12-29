@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
     // matches are read first.
     const convs = (rows ?? [])
       .map(normalizeSession)
-      .filter((c) => c.sessionId && (c.lastMessage || c.hasMedia) && allows(rules.get(c.sessionId), viewer))
+      .filter((c) => c.sessionId && (c.lastMessage || c.hasMedia) && allows(rules.get(c.sessionId), viewer, c))
       .sort((a, b) => b.lastAt - a.lastAt);
 
     const hits: Record<string, { snippet: string; at: number; count: number }> = {};

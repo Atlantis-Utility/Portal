@@ -64,7 +64,7 @@ async function checkAccount(accountId: string): Promise<number> {
   const withApp = people.filter((p) => owners.includes(p.email));
   let sent = 0;
   for (const c of fresh.slice(0, 20)) {
-    const to = withApp.filter((p) => allows(rules.get(c.sessionId), { ...p, accountId })).map((p) => p.email);
+    const to = withApp.filter((p) => allows(rules.get(c.sessionId), { ...p, accountId }, c)).map((p) => p.email);
     if (!to.length) continue;
     const who = c.name || (c.isGroup ? "Group text" : formatPhone(c.remote) || "New text");
     const r = await sendPush(accountId, to, {

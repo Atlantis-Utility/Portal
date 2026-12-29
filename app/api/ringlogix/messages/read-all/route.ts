@@ -5,7 +5,7 @@ import { ApiAuthError } from "@/lib/api-auth";
 import { getMessageSessions, invalidateRinglogixCache as invalidate, isConfigured, setMessageSessionStatus } from "@/lib/ringlogix";
 import { ringlogixFailure } from "@/lib/ringlogix-response";
 import { markRead, waIdOf, waUnreadSessions } from "@/lib/whatsapp";
-import type { RawMessageSession } from "@/lib/ringlogix-messages";
+import { normalizeSession, type RawMessageSession } from "@/lib/ringlogix-messages";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,7 +44,7 @@ export async function POST() {
     // WhatsApp threads live in our own table.
     for (const id of await waUnreadSessions(viewer.accountId).catch(() => [] as string[])) {
       const waId = waIdOf(id);
-      if (!waId || !allows(rules.get(id), viewer)) continue;
+      if (!waId || !allows(rules.get(id), viewer, { sessionId: id })) continue;
       await markRead(viewer.accountId, waId).then(() => { marked++; }, () => {});
     }
 
@@ -54,7 +54,7 @@ export async function POST() {
     const pending = async () => {
       invalidate("rl:messagesession");
       const rows = ((await patiently(() => getMessageSessions(domain, "*"))) ?? []) as RawMessageSession[];
-      return rows.filter((s) => s.session_id && isUnread(s) && allows(rules.get(s.session_id), viewer));
+      return rows.filter((s) => s.session_id && isUnread(s) && allows(rules.get(s.session_id), viewer, normalizeSession(s)));
     };
 
     let todo = await pending();

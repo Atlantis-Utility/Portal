@@ -23,15 +23,37 @@ export interface DashboardWidget {
    * is a window into something they can't open. Absent means "anyone".
    */
   requires?: string;
+  /** Where Edit Profile lists it. */
+  group?: "Headline numbers" | "Panels";
+  /**
+   * On unless someone unticks it. These came after people already had a
+   * saved list, so they are stored as an opt-out ("-reply") rather than
+   * a grant: otherwise every saved list would have lost them the day they
+   * shipped.
+   */
+  optOut?: boolean;
 }
 
 export const DASHBOARD_WIDGETS: DashboardWidget[] = [
   { key: "schedule", label: "Today's Schedule", hint: "Their meetings for today" },
   { key: "messages", label: "Messages", hint: "Unread texts waiting on a reply", requires: "/messages" },
   { key: "work", label: "My Tasks", hint: "What's assigned to them, soonest first", requires: "/tasks" },
-  { key: "notes", label: "Recent Notes", hint: "The latest notes anyone has written", requires: "/notes" },
+  { key: "notes", label: "Recent Notes", hint: "Their latest notes and ones shared with them", requires: "/notes" },
   { key: "activity", label: "Recent Activity", hint: "The notification feed" },
+  { key: "reply", label: "Need a reply", hint: "Texts waiting on an answer", requires: "/messages", group: "Headline numbers", optOut: true },
+  { key: "missed", label: "Missed today", hint: "Their missed calls today", group: "Headline numbers", optOut: true },
+  { key: "opentasks", label: "Open tasks", hint: "Tasks assigned to them", requires: "/tasks", group: "Headline numbers", optOut: true },
+  { key: "overdue", label: "Overdue", hint: "Their tasks past due", requires: "/tasks", group: "Headline numbers", optOut: true },
+  { key: "pulse", label: "Pulse", hint: "Calls and texts today, and the last 7 days", group: "Panels", optOut: true },
+  { key: "queue", label: "Your queue", hint: "Everything waiting on them, in one list", group: "Panels", optOut: true },
+  { key: "livecalls", label: "Live calls", hint: "Calls in progress (needs Activity and every extension)", requires: "/inbox", group: "Panels", optOut: true },
 ];
+
+const OPT_OUT = new Set(DASHBOARD_WIDGETS.filter((w) => w.optOut).map((w) => w.key));
+
+export function isOptOut(key: string): boolean {
+  return OPT_OUT.has(key);
+}
 
 /** Fallback for a login with no employee record behind it. */
 export const DEFAULT_DASHBOARD_WIDGETS = ["schedule"];
@@ -102,7 +124,11 @@ export function isGrantOnly(key: string): boolean {
  */
 export function adminDashboardWidgets(saved: string[] | undefined): string[] {
   const granted = new Set(saved ?? []);
-  return DASHBOARD_WIDGET_KEYS.filter((key) => !GRANT_ONLY.has(key) || granted.has(key));
+  return [
+    ...DASHBOARD_WIDGET_KEYS.filter((key) => !GRANT_ONLY.has(key) || granted.has(key)),
+    // Unticked headline numbers and panels stay unticked for administrators too.
+    ...(saved ?? []).filter((k) => k.startsWith("-")),
+  ];
 }
 
 /**
@@ -112,6 +138,7 @@ export function adminDashboardWidgets(saved: string[] | undefined): string[] {
  * unless the list names it.
  */
 export function canSeeWidget(key: string, widgets: string[] | undefined): boolean {
+  if (OPT_OUT.has(key)) return !widgets?.includes(`-${key}`);
   if (!widgets) return !GRANT_ONLY.has(key);
   return widgets.includes(key);
 }

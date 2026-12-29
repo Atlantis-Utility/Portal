@@ -20,6 +20,7 @@ import { canSeeWidget } from "@/lib/dashboard-widgets";
 import { hasPageAccess } from "@/lib/nav-pages";
 import { hasPageOption } from "@/lib/page-options";
 import { addTask, subscribeTasks, updateTask } from "@/lib/db/tasks";
+import { useCurrentEmployeeId } from "@/lib/hooks/use-current-employee-id";
 import { subscribeNotes, type Note } from "@/lib/db/notes";
 import { useUnreadMessages } from "@/lib/unread-messages";
 import { meetingWhen, useUpcomingMeetings } from "@/lib/use-upcoming-meetings";
@@ -267,6 +268,9 @@ export default function DashboardPage() {
 
   useEffect(() => subscribeTasks(setCards), []);
   useEffect(() => subscribeNotes(setNotes), []);
+  // Only their own notes and ones shared with them, never a colleague's.
+  const myEmployeeId = useCurrentEmployeeId();
+  const myNotes = useMemo(() => notes.filter((n) => n.authorId === myEmployeeId || n.recipientIds.includes(myEmployeeId)), [notes, myEmployeeId]);
   // Kept live: texts and your calls are re-read every 30 seconds (and when
   // the tab comes back), so Pulse and the queue move as the day does.
   const loadRecents = phone?.loadRecents;
@@ -513,10 +517,10 @@ export default function DashboardPage() {
   const slide = slides[index];
 
   const facts = [
-    canMessages && { label: "Need a reply", value: unread ?? "–", href: "/messages" },
-    phone && { label: "Missed today", value: recents ? missed.length : "–" },
-    canTasks && { label: "Open tasks", value: mine.length, href: "/tasks" },
-    canTasks && { label: "Overdue", value: overdue.length, href: "/tasks", warn: overdue.length > 0 },
+    canMessages && show("reply") && { label: "Need a reply", value: unread ?? "–", href: "/messages" },
+    phone && show("missed") && { label: "Missed today", value: recents ? missed.length : "–" },
+    canTasks && show("opentasks") && { label: "Open tasks", value: mine.length, href: "/tasks" },
+    canTasks && show("overdue") && { label: "Overdue", value: overdue.length, href: "/tasks", warn: overdue.length > 0 },
   ].filter(Boolean) as Array<{ label: string; value: number | string; href?: string; warn?: boolean }>;
 
   // The service's everyday actions, the phone first.
@@ -740,7 +744,7 @@ export default function DashboardPage() {
         </section>
 
         {/* ── Pulse ── */}
-        {canMessages || phone ? (
+        {(canMessages || phone) && show("pulse") ? (
           <Panel title="Pulse" icon={<Activity />} tone="bg-brand-tint text-brand-strong" bodyClass="p-5 flex flex-col gap-5">
             <div className="grid grid-cols-2 gap-3">
               {phone && (
@@ -785,7 +789,7 @@ export default function DashboardPage() {
 
       {/* Calls in progress, for whoever can see the Inbox; only while
           someone is actually on the phone. */}
-      {hasPageAccess("/inbox", access) && (authUser?.isUnrestricted || hasPageOption("calls.everyone", authUser)) && (
+      {show("livecalls") && hasPageAccess("/inbox", access) && (authUser?.isUnrestricted || hasPageOption("calls.everyone", authUser)) && (
         <LiveCalls
           hideWhenEmpty
           names={threads?.names}
@@ -795,6 +799,7 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-5 items-start">
         {/* ── Your queue ── */}
+        {show("queue") && (
         <Panel
           title="Your queue"
           icon={<Inbox />}
@@ -847,6 +852,7 @@ export default function DashboardPage() {
             </ul>
           )}
         </Panel>
+        )}
 
         {/* ── Right rail ── */}
         <div className="space-y-5">
@@ -857,11 +863,11 @@ export default function DashboardPage() {
           )}
           {show("notes") && canNotes && (
             <Panel title="Notes" href="/notes" icon={<StickyNote />} tone="bg-tint-pink text-ink-pink">
-              {notes.length === 0 ? (
+              {myNotes.length === 0 ? (
                 <Empty icon={StickyNote} text="Nothing written down yet." />
               ) : (
                 <div className="p-4 space-y-2.5">
-                  {[...notes].sort((x, y) => Number(Boolean(y.pinned)) - Number(Boolean(x.pinned)) || y.updatedAt.localeCompare(x.updatedAt)).slice(0, 3).map((n) => (
+                  {[...myNotes].sort((x, y) => Number(Boolean(y.pinned)) - Number(Boolean(x.pinned)) || y.updatedAt.localeCompare(x.updatedAt)).slice(0, 3).map((n) => (
                     <Link
                       key={n.id}
                       href={`/notes?note=${encodeURIComponent(n.id)}`}

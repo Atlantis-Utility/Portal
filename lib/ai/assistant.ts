@@ -1,5 +1,6 @@
 import "server-only";
 import { aiAbilitiesOf, toolAllowed } from "@/lib/ai/abilities";
+import { audienceOf, inReach, type Audience } from "@/lib/ai/audience";
 import Anthropic from "@anthropic-ai/sdk";
 import { randomUUID } from "node:crypto";
 import { createServiceRoleClient } from "@/lib/supabase/server";
@@ -51,7 +52,9 @@ const digits = (v: unknown) => s(v).replace(/\D/g, "");
 const db = () => createServiceRoleClient();
 const TZ = "America/Los_Angeles";
 
-const isStaff = (me: Caller) => me.isAdmin && me.home.isHome && me.account.isHome;
+// Who we are talking to decides which tools exist at all: lib/ai/audience.ts.
+// `staff` is kept as a local name for readability inside the prompt and the
+// three tools that read across customers.
 
 function nowText(): string {
   return new Date().toLocaleString("en-US", { timeZone: TZ, weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -98,7 +101,10 @@ async function teamNames(accountId: string): Promise<string[]> {
 
 // ── Tools ──
 
-interface Tool { name: string; description: string; input_schema: Raw; staff?: boolean }
+// Reach is decided by name in lib/ai/audience.ts, not by a flag here: a
+// flag has to be remembered, and the one time it is forgotten the tool is
+// live for every customer account.
+interface Tool { name: string; description: string; input_schema: Raw }
 
 const str = (description: string) => ({ type: "string", description });
 
@@ -111,20 +117,22 @@ const TOOLS: Tool[] = [
   { name: "read_conversation", description: "Read the latest messages of one text conversation found with search_messages.", input_schema: { type: "object", properties: { session_id: str("The conversation's session_id."), mailbox: str("The conversation's mailbox, from search_messages.") }, required: ["session_id", "mailbox"] } },
   { name: "recent_calls", description: "Calls and voicemails from the last 7 days that the person can see, optionally filtered by a name or number.", input_schema: { type: "object", properties: { query: str("Name or number, optional."), missed_only: { type: "boolean" } } } },
   { name: "search_invoices", description: "Invoices the person can see on the Billing page, newest first: number, customer, status (paid, open, overdue, void), amounts and dates. Read only.", input_schema: { type: "object", properties: { query: str("Customer name, invoice number or status, optional."), unpaid_only: { type: "boolean" } } } },
-  { name: "list_customers", staff: true, description: "Atlantis's customers (accounts) with their ids, for phone-system work.", input_schema: { type: "object", properties: { query: str("Part of the name, optional.") } } },
-  { name: "phone_system_overview", staff: true, description: "Read-only summary of one customer's phone system: numbers and where they go, schedules (hours), menus and their keys and greetings, queues, people, plus changes recorded through the portal and when each is put back automatically (with the setup from before the change). read_at says when it was read; if that is more than 10 minutes ago, say so in the answer.", input_schema: { type: "object", properties: { customer_id: str("Account id from list_customers.") }, required: ["customer_id"] } },
+  { name: "list_customers", description: "Atlantis's customers (accounts) with their ids, for phone-system work.", input_schema: { type: "object", properties: { query: str("Part of the name, optional.") } } },
+  { name: "phone_system_overview", description: "Read-only summary of one customer's phone system: numbers and where they go, schedules (hours), menus and their keys and greetings, queues, people, plus changes recorded through the portal and when each is put back automatically (with the setup from before the change). read_at says when it was read; if that is more than 10 minutes ago, say so in the answer.", input_schema: { type: "object", properties: { customer_id: str("Account id from list_customers.") }, required: ["customer_id"] } },
 
   { name: "propose_task", description: "Propose a new task. The person confirms before it's created.", input_schema: { type: "object", properties: { title: str("Short title."), description: str("Details, optional."), due_date: str("YYYY-MM-DD, optional."), priority: { type: "string", enum: ["high", "medium", "low"] }, assignees: { type: "array", items: { type: "string" }, description: "Exact names from list_team. Default: the person asking." }, visibility: { type: "string", enum: ["personal", "company"] } }, required: ["title"] } },
   { name: "propose_task_update", description: "Propose changing an existing task (found with search_tasks): move it, rename it, change due date, priority or who it's assigned to. column 'done' closes it.", input_schema: { type: "object", properties: { task_id: str("The task's id."), title: str("New title, optional."), column: { type: "string", enum: ["backlog", "in-progress", "review", "done"] }, due_date: str("YYYY-MM-DD, optional."), priority: { type: "string", enum: ["high", "medium", "low"] }, assignees: { type: "array", items: { type: "string" } } }, required: ["task_id"] } },
   { name: "propose_meeting", description: "Propose a meeting on the portal calendar (not Outlook).", input_schema: { type: "object", properties: { title: str("Title."), date: str("YYYY-MM-DD"), time: str("HH:MM, 24-hour"), duration_minutes: { type: "number" }, url: str("Meeting link, optional."), attendees: { type: "array", items: { type: "string" }, description: "Exact names from list_team." } }, required: ["title", "date", "time"] } },
   { name: "propose_text", description: "Propose sending a text message. 'to' is a 10-digit number (or several, comma separated, for a group) or a colleague's extension. Look the number up first when they name a person.", input_schema: { type: "object", properties: { to: str("Number(s) or extension."), to_name: str("Who it's for, for the summary."), text: str("The message, exactly as it will be sent."), from_number: str("Which of our numbers to send from (from search_messages); optional.") }, required: ["to", "text"] } },
   { name: "propose_contact", description: "Propose adding a contact. personal = the person's own book, company = everyone's.", input_schema: { type: "object", properties: { first_name: str(""), last_name: str(""), cell_phone: str(""), work_phone: str(""), email: str(""), company: str(""), visibility: { type: "string", enum: ["personal", "company"] } }, required: ["first_name", "last_name"] } },
-  { name: "propose_phone_change", staff: true, description: "Hand a phone-system change for one customer (hours, holiday closures, greetings, where a number rings) to the phone-system assistant. It studies the system and makes a plan the person approves; nothing changes until then. Write the request in full: what, when it starts, when it ends.", input_schema: { type: "object", properties: { customer_id: str("Account id from list_customers."), customer_name: str(""), request: str("The change, in plain words, with dates and times.") }, required: ["customer_id", "request"] } },
+  { name: "propose_phone_change", description: "Hand a phone-system change for one customer (hours, holiday closures, greetings, where a number rings) to the phone-system assistant. It studies the system and makes a plan the person approves; nothing changes until then. Write the request in full: what, when it starts, when it ends.", input_schema: { type: "object", properties: { customer_id: str("Account id from list_customers."), customer_name: str(""), request: str("The change, in plain words, with dates and times.") }, required: ["customer_id", "request"] } },
 ];
 
 function systemPrompt(me: Caller, staff: boolean, where: string): string {
   return `You are the assistant inside Atlantis Utility's portal${where === "erp" ? " (used here from the ERP)" : ""}. Atlantis is a phone, internet and IT provider in Ventura County, California.
-You are talking with ${me.name} (${me.isAdmin ? "an administrator" : "a team member"}) of ${me.account.name}.
+${staff
+  ? `You are working for Atlantis itself, with ${me.name} (${me.isAdmin ? "an administrator" : "a team member"}). Your job is Atlantis's own work, across the whole book of customers.`
+  : `You are working for ${me.account.name}, a customer of Atlantis, with ${me.name} (${me.isAdmin ? "an administrator" : "a team member"}) of that company. Everything you can see belongs to ${me.account.name}. You have no view of Atlantis's other customers and must not imply otherwise; if asked about one, say you can only work on this account.`}
 Now: ${nowText()} (${TZ}). Today is ${todayIso()}.
 
 How to work:
@@ -143,8 +151,11 @@ How to work:
 ${staff ? "- Phone-system changes for customers go through propose_phone_change; use list_customers to get the customer's id and phone_system_overview to answer questions about their setup." : "- Phone-system changes for customers are for Atlantis administrators only; say so if asked."}`;
 }
 
-async function runTool(name: string, input: Raw, me: Caller, reach: Reach, proposals: Proposal[]): Promise<unknown> {
-  const staff = isStaff(me);
+async function runTool(name: string, input: Raw, me: Caller, reach: Reach, proposals: Proposal[], audience: Audience): Promise<unknown> {
+  const staff = audience === "internal";
+  // Checked again here, not only when the tool list was built. A model can
+  // name a tool it was never offered, and this is the call that would run it.
+  if (!inReach(name, audience, me.isAdmin)) return "That isn't something this assistant can do.";
   if (!toolAllowed(name, aiAbilitiesOf(me.record.aiAccess))) return "That isn't switched on for this person's AI assistant. An administrator can turn it on in their profile.";
   switch (name) {
     case "search_tasks": {
@@ -343,9 +354,10 @@ function noteOf(name: string, input: Raw, out: unknown): string {
 }
 
 export async function chat(me: Caller, reach: Reach, turns: Turn[], where: "portal" | "erp"): Promise<{ reply: string; proposals: Proposal[]; context: string }> {
-  const staff = isStaff(me);
+  const audience = audienceOf(me);
+  const staff = audience === "internal";
   const abilities = aiAbilitiesOf(me.record.aiAccess);
-  const tools: Anthropic.Tool[] = TOOLS.filter((t) => (staff || !t.staff) && toolAllowed(t.name, abilities)).map(({ name, description, input_schema }) => ({ name, description, input_schema }) as Anthropic.Tool);
+  const tools: Anthropic.Tool[] = TOOLS.filter((t) => inReach(t.name, audience, me.isAdmin) && toolAllowed(t.name, abilities)).map(({ name, description, input_schema }) => ({ name, description, input_schema }) as Anthropic.Tool);
   // The tools and instructions are the same on every round of a turn: cache them.
   tools[tools.length - 1] = { ...tools[tools.length - 1], cache_control: { type: "ephemeral" } };
   const messages: Anthropic.MessageParam[] = turns
@@ -384,7 +396,7 @@ export async function chat(me: Caller, reach: Reach, turns: Turn[], where: "port
     const results: Anthropic.ToolResultBlockParam[] = await Promise.all(uses.map(async (u) => {
       let out: unknown;
       let isError = false;
-      try { out = await runTool(u.name, (u.input ?? {}) as Raw, me, reach, proposals); } catch (e) { out = e instanceof Error ? e.message : "That didn't work."; isError = true; }
+      try { out = await runTool(u.name, (u.input ?? {}) as Raw, me, reach, proposals, audience); } catch (e) { out = e instanceof Error ? e.message : "That didn't work."; isError = true; }
       if (!u.name.startsWith("propose_")) notes.push(noteOf(u.name, (u.input ?? {}) as Raw, isError ? `error: ${out}` : out));
       return { type: "tool_result" as const, tool_use_id: u.id, content: typeof out === "string" ? out : JSON.stringify(out).slice(0, 60000), is_error: isError };
     }));

@@ -1,4 +1,5 @@
 import "server-only";
+import { aiAbilitiesOf, toolAllowed } from "@/lib/ai/abilities";
 import Anthropic from "@anthropic-ai/sdk";
 import { randomUUID } from "node:crypto";
 import { createServiceRoleClient } from "@/lib/supabase/server";
@@ -109,6 +110,7 @@ const TOOLS: Tool[] = [
   { name: "search_messages", description: "Find text conversations by contact name, number or words in the messages. Also returns which of our numbers can send.", input_schema: { type: "object", properties: { query: str("Name, number or words; empty lists the latest."), unread_only: { type: "boolean" } } } },
   { name: "read_conversation", description: "Read the latest messages of one text conversation found with search_messages.", input_schema: { type: "object", properties: { session_id: str("The conversation's session_id."), mailbox: str("The conversation's mailbox, from search_messages.") }, required: ["session_id", "mailbox"] } },
   { name: "recent_calls", description: "Calls and voicemails from the last 7 days that the person can see, optionally filtered by a name or number.", input_schema: { type: "object", properties: { query: str("Name or number, optional."), missed_only: { type: "boolean" } } } },
+  { name: "search_invoices", description: "Invoices the person can see on the Billing page, newest first: number, customer, status (paid, open, overdue, void), amounts and dates. Read only.", input_schema: { type: "object", properties: { query: str("Customer name, invoice number or status, optional."), unpaid_only: { type: "boolean" } } } },
   { name: "list_customers", staff: true, description: "Atlantis's customers (accounts) with their ids, for phone-system work.", input_schema: { type: "object", properties: { query: str("Part of the name, optional.") } } },
   { name: "phone_system_overview", staff: true, description: "Read-only summary of one customer's phone system: numbers and where they go, schedules (hours), menus and their keys and greetings, queues, people, plus changes recorded through the portal and when each is put back automatically (with the setup from before the change). read_at says when it was read; if that is more than 10 minutes ago, say so in the answer.", input_schema: { type: "object", properties: { customer_id: str("Account id from list_customers.") }, required: ["customer_id"] } },
 
@@ -143,6 +145,7 @@ ${staff ? "- Phone-system changes for customers go through propose_phone_change;
 
 async function runTool(name: string, input: Raw, me: Caller, reach: Reach, proposals: Proposal[]): Promise<unknown> {
   const staff = isStaff(me);
+  if (!toolAllowed(name, aiAbilitiesOf(me.record.aiAccess))) return "That isn't switched on for this person's AI assistant. An administrator can turn it on in their profile.";
   switch (name) {
     case "search_tasks": {
       const { data } = await db().from("tasks").select("id, data").eq("account_id", me.account.id);
@@ -203,6 +206,18 @@ async function runTool(name: string, input: Raw, me: Caller, reach: Reach, propo
       const id = s(input.session_id);
       const data = (await get(reach, `/api/ringlogix/messages/thread?session=${encodeURIComponent(id)}&user=${encodeURIComponent(s(input.mailbox))}`)) as { messages?: Raw[] };
       return (data.messages ?? []).slice(-30).map((m) => ({ when: new Date(Number(m.at)).toLocaleString("en-US", { timeZone: TZ }), from: m.direction === "out" ? `us (${s(m.fromName) || "our team"})` : s(m.fromName) || "them", text: s(m.text).slice(0, 500) }));
+    }
+    case "search_invoices": {
+      const data = (await get(reach, "/api/billing")) as { configured?: boolean; invoices?: Raw[] };
+      if (data.configured === false) return "Billing isn't set up yet.";
+      const q = s(input.query).trim();
+      const money = (cents: unknown, cur: unknown) => `${(Number(cents) / 100).toLocaleString("en-US", { style: "currency", currency: s(cur || "usd").toUpperCase() })}`;
+      const when = (ms: unknown) => (ms ? new Date(Number(ms) * (Number(ms) < 1e12 ? 1000 : 1)).toLocaleDateString("en-US", { timeZone: TZ }) : undefined);
+      const rows = (data.invoices ?? [])
+        .filter((i) => !input.unpaid_only || ["open", "overdue", "uncollectible"].includes(s(i.status)))
+        .filter((i) => !q || has([i.number, i.accountName, i.status, i.customerEmail, i.memo], q))
+        .slice(0, 25);
+      return rows.map((i) => ({ number: i.number, customer: i.accountName, status: i.status, total: money(i.total, i.currency), still_owed: money(i.amountRemaining, i.currency), created: when(i.createdAt), due: when(i.dueAt), paid: when(i.paidAt), lines: (Array.isArray(i.lines) ? i.lines : []).slice(0, 6).map((l) => s((l as Raw).description)) }));
     }
     case "recent_calls": {
       const data = (await get(reach, "/api/inbox")) as { calls?: Raw[]; voicemails?: Raw[]; scope?: string };
@@ -329,7 +344,8 @@ function noteOf(name: string, input: Raw, out: unknown): string {
 
 export async function chat(me: Caller, reach: Reach, turns: Turn[], where: "portal" | "erp"): Promise<{ reply: string; proposals: Proposal[]; context: string }> {
   const staff = isStaff(me);
-  const tools: Anthropic.Tool[] = TOOLS.filter((t) => staff || !t.staff).map(({ name, description, input_schema }) => ({ name, description, input_schema }) as Anthropic.Tool);
+  const abilities = aiAbilitiesOf(me.record.aiAccess);
+  const tools: Anthropic.Tool[] = TOOLS.filter((t) => (staff || !t.staff) && toolAllowed(t.name, abilities)).map(({ name, description, input_schema }) => ({ name, description, input_schema }) as Anthropic.Tool);
   // The tools and instructions are the same on every round of a turn: cache them.
   tools[tools.length - 1] = { ...tools[tools.length - 1], cache_control: { type: "ephemeral" } };
   const messages: Anthropic.MessageParam[] = turns

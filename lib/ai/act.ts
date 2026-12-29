@@ -1,5 +1,6 @@
 import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase/server";
+import { actionAllowed, aiAbilitiesOf } from "@/lib/ai/abilities";
 import type { Caller } from "@/lib/tenancy";
 import { approveJob, discardJob, listJobs, planJob, revisePlan } from "@/lib/pbx/assistant";
 import { PbxError, requireSystem } from "@/lib/pbx/guard";
@@ -47,6 +48,9 @@ async function jobView(accountId: string, id: number): Promise<Raw | undefined> 
 }
 
 export async function act(me: Caller, reach: Reach, kind: ActKind, input: Raw): Promise<ActResult> {
+  if (!actionAllowed(kind, aiAbilitiesOf(me.record.aiAccess))) {
+    return { ok: false, message: "That isn't switched on for your AI assistant. An administrator can turn it on in your profile." };
+  }
   switch (kind) {
     case "task":
     case "meeting": {

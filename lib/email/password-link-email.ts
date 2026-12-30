@@ -1,4 +1,5 @@
 import { escapeHtml } from "./escape-html";
+import { EMAIL, emailButton, emailHero, emailShell, emailText } from "./theme";
 
 /**
  * "Set your password" / "Reset your password".
@@ -29,26 +30,21 @@ export function buildPasswordLinkEmail(opts: {
     ? `${invitedBy ? `${invitedBy} has set` : "We've set"} up an account for you on the Atlantis Utility app. Choose a password and you're in.`
     : "Someone asked to reset the password on your Atlantis Utility account. If that was you, choose a new one here.";
 
-  const html = `
-    <div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;color:#0a0a0a;">
-      <p style="font-size:15px;line-height:1.5;">${name ? `Hi ${name},` : "Hello,"}</p>
-      <p style="font-size:15px;line-height:1.5;">${opening}</p>
-      <p style="margin:28px 0;">
-        <a href="${url}"
-           style="background:#0a0a0a;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 22px;border-radius:8px;display:inline-block;">
-          ${isInvite ? "Set your password" : "Choose a new password"}
-        </a>
-      </p>
-      <p style="font-size:13px;line-height:1.5;color:#666;">
-        This link works once and expires in ${opts.expiresInHours} hour${opts.expiresInHours === 1 ? "" : "s"}.
-        ${isInvite ? "" : "If you didn't ask for this, you can ignore this email; nothing changes until the link is used."}
-      </p>
-      <p style="font-size:12px;line-height:1.5;color:#999;word-break:break-all;">
-        If the button doesn't work, paste this into your browser:<br />${url}
-      </p>
-      <p style="font-size:12px;color:#bbb;margin-top:28px;">Atlantis Utility</p>
-    </div>
-  `;
+  const C = EMAIL;
+  const html = emailShell({
+    label: isInvite ? "Your account" : "Password reset",
+    preheader: isInvite ? "Choose a password to start using the portal." : "Choose a new password for your account.",
+    rows: [
+      emailHero({ eyebrow: name ? `Hi ${name}` : "Hello", title: isInvite ? "Welcome to Atlantis Utility" : "Reset your password" }),
+      emailText([opening]),
+      emailButton(url, isInvite ? "Set your password" : "Choose a new password"),
+      emailText([
+        `This link works once and expires in ${opts.expiresInHours} hour${opts.expiresInHours === 1 ? "" : "s"}.${isInvite ? "" : " If you didn't ask for this, you can ignore this email; nothing changes until the link is used."}`,
+        `<span style="font-size:13px;line-height:22px;color:${C.subtle};word-break:break-all;">If the button doesn't work, paste this into your browser:<br>${url}</span>`,
+      ]),
+    ].join(""),
+    footer: "",
+  });
 
   return { subject, html };
 }

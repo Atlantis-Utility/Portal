@@ -11,7 +11,7 @@ import { undoChange } from "./undo";
 import { core, readOne } from "./write";
 import { askedText } from "./request-text";
 import { changedLabels, flowPaths, type FlowPath } from "./flow";
-import { EMAIL, emailSection, emailShell } from "@/lib/email/theme";
+import { EMAIL, emailHero, emailSection, emailShell } from "@/lib/email/theme";
 
 /**
  * Temporary phone-system changes put back on time (pbx_jobs.revert_by).
@@ -71,10 +71,10 @@ export function jobEmail(o: {
   const text = (t: string) => esc(t).replace(/\n+/g, "<br>");
 
   // Status: one panel with the outcome and what it means.
-  const statusRow = `<tr><td style="padding:16px 28px 18px;">
-    <div style="background:${C.canvas};border:1px solid ${C.line};border-radius:14px;padding:16px 18px;">
-      <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${tone.fg};">&#9679;&nbsp; ${esc(status)}</p>
-      <p style="margin:0;font-size:14px;line-height:1.6;color:${C.ink};">${esc(intro)}</p>
+  const statusRow = `<tr><td style="padding:0 44px 16px 44px;font-family:${C.font};">
+    <div style="background-color:#ffffff;border:1px solid ${C.line};border-radius:16px;padding:18px 22px;">
+      <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:${tone.fg};">&#9679;&nbsp; ${esc(status)}</p>
+      <p style="margin:0;font-size:16px;line-height:27px;color:${C.body};">${esc(intro)}</p>
       ${o.failure ? `<p style="margin:12px 0 0;padding:10px 12px;border-radius:10px;background:${C.badTint};font-size:13px;line-height:1.5;color:${C.bad};"><b>What went wrong:</b> ${esc(o.failure)}</p>` : ""}
     </div>
   </td></tr>`;
@@ -86,10 +86,10 @@ export function jobEmail(o: {
     ...(o.at ? [[reverting ? "Put back" : o.phase === "changed" ? "Made" : "Tried", `${pac(o.at)} PT`] as [string, string]] : []),
     ...(o.phase === "changed" ? [["Ends", o.revertBy ? `${pac(o.revertBy)} PT, put back automatically` : "Permanent change"] as [string, string]] : []),
   ];
-  const factsHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">${facts.map(([k, v], i) => `<tr><td style="padding:7px 12px 7px 0;width:130px;vertical-align:top;font-size:13px;color:${C.subtle};${i ? `border-top:1px solid ${C.line};` : ""}">${esc(k)}</td><td style="padding:7px 0;vertical-align:top;font-size:14px;color:${C.ink};font-weight:600;${i ? `border-top:1px solid ${C.line};` : ""}">${esc(v)}</td></tr>`).join("")}</table>`;
+  const factsHtml = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">${facts.map(([k, v], i) => `<tr><td style="padding:7px 12px 7px 0;width:130px;vertical-align:top;font-size:13px;color:${C.subtle};${i ? `border-top:1px solid ${C.line};` : ""}">${esc(k)}</td><td style="padding:7px 0;vertical-align:top;font-size:15px;color:${C.ink};font-weight:600;${i ? `border-top:1px solid ${C.line};` : ""}">${esc(v)}</td></tr>`).join("")}</table>`;
 
-  const numbered = (xs: string[]) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${xs.map((x, i) => `<tr><td width="34" style="width:34px;vertical-align:top;padding:0 0 10px;"><div style="width:24px;height:24px;line-height:24px;border-radius:12px;background:${C.tint};color:${C.brandInk};font-size:12px;font-weight:700;text-align:center;">${i + 1}</div></td><td style="vertical-align:top;padding:2px 0 10px;font-size:14px;line-height:1.55;color:${C.ink};">${esc(x)}</td></tr>`).join("")}</table>`;
-  const ticks = (xs: string[]) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${xs.map((x) => `<tr><td width="22" style="width:22px;vertical-align:top;padding:1px 0 6px;font-size:13px;color:${ok ? C.good : C.muted};">&#10003;</td><td style="vertical-align:top;padding:0 0 6px;font-size:14px;line-height:1.55;color:${C.ink};">${esc(x)}</td></tr>`).join("")}</table>`;
+  const numbered = (xs: string[]) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${xs.map((x, i) => `<tr><td width="34" style="width:34px;vertical-align:top;padding:0 0 10px;"><div style="width:24px;height:24px;line-height:24px;border-radius:12px;background:${C.tint};color:${C.brandInk};font-size:12px;font-weight:700;text-align:center;">${i + 1}</div></td><td style="vertical-align:top;padding:2px 0 10px;font-size:15px;line-height:24px;color:${C.body};">${esc(x)}</td></tr>`).join("")}</table>`;
+  const ticks = (xs: string[]) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${xs.map((x) => `<tr><td width="22" style="width:22px;vertical-align:top;padding:1px 0 6px;font-size:13px;color:${ok ? C.good : C.muted};">&#10003;</td><td style="vertical-align:top;padding:0 0 6px;font-size:15px;line-height:24px;color:${C.body};">${esc(x)}</td></tr>`).join("")}</table>`;
 
   // The call flow as paths of steps; whatever the change adds is picked out in brand colour.
   const before = flowPaths(o.diagramBefore), during = flowPaths(o.diagramDuring);
@@ -115,20 +115,16 @@ export function jobEmail(o: {
   }).join("");
 
   const rows = `
-    <tr><td style="padding:26px 28px 0;">
-      <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:${C.brand};">${esc(o.account)}</p>
-      <h1 style="margin:0 0 6px;font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-.02em;color:${C.ink};">${esc(o.title)}</h1>
-      <p style="margin:0;font-size:13px;color:${C.muted};">Phone-system change &middot; Job #${o.job}</p>
-    </td></tr>
+    ${emailHero({ eyebrow: esc(o.account), title: esc(o.title), lead: `Phone-system change &middot; Job #${o.job}` })}
     ${statusRow}
     ${emailSection("Details", factsHtml)}
     ${emailSection(o.phase === "change_failed" ? "What was planned" : "What changed", o.steps?.length ? numbered(o.steps) : "")}
     ${emailSection("Call flow", flowHtml)}
     ${emailSection(o.phase === "change_failed" ? "Put back" : reverting ? "Undone" : "Done on the phone system", o.lines?.length ? ticks(o.lines) : "")}
     ${emailSection("Checks", checks)}
-    ${emailSection("The request", o.request ? `<div style="border-left:3px solid ${C.brand};padding:4px 0 4px 14px;font-size:14px;line-height:1.6;color:${C.ink};">${text(o.request)}</div>` : "")}
-    ${site ? `<tr><td style="padding:4px 28px 26px;"><a href="${esc(site)}/phone-system/assistant" style="display:inline-block;background:${C.brand};color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:999px;font-size:14px;font-weight:700;">Open in the portal</a></td></tr>` : `<tr><td style="padding:0 0 8px;">&nbsp;</td></tr>`}`;
-  return { subject, html: emailShell({ rows, footer: "Sent by the portal's phone-system assistant to the people who look after phone-system changes." }) };
+    ${emailSection("The request", o.request ? `<div style="border-left:3px solid ${C.brand};padding:4px 0 4px 16px;font-size:16px;line-height:27px;color:${C.body};">${text(o.request)}</div>` : "")}
+    ${site ? `<tr><td style="padding:16px 44px 8px 44px;font-family:${C.font};"><a href="${esc(site)}/phone-system/assistant" style="display:inline-block;background-color:${C.ink};color:#ffffff;text-decoration:none;padding:13px 24px;border-radius:999px;font-size:15px;font-weight:700;">Open in the portal</a></td></tr>` : ""}`;
+  return { subject, html: emailShell({ rows, label: "Phone system", preheader: esc(`${status}: ${o.title}`), footer: "Sent by the portal's phone-system assistant to the people who look after phone-system changes." }) };
 }
 
 /** A portal notification plus the email to NOTIFY; neither may fail the job. */

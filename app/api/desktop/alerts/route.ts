@@ -24,6 +24,8 @@ interface Alert { id: string; kind: "text" | "voicemail" | "missed"; title: stri
  */
 export async function GET(req: NextRequest) {
   const since = Number(req.nextUrl.searchParams.get("since")) || Date.now() - 60_000;
+  // The portal's own text pop-ups (components/native/MessageAlerts) only need texts.
+  const textsOnly = req.nextUrl.searchParams.get("only") === "texts";
   const alerts: Alert[] = [];
   let unread: number | null = null;
   try {
@@ -41,7 +43,7 @@ export async function GET(req: NextRequest) {
       unread = convs.filter((c) => c.unread).length;
       for (const c of convs) {
         if (!c.unread || !c.theirTurn || c.lastAt <= since) continue;
-        const who = c.remoteExtension ? `Ext ${c.remoteExtension}` : formatPhone(c.remote) || "New text";
+        const who = c.name || (c.remoteExtension ? `Ext ${c.remoteExtension}` : c.isGroup ? "Group text" : formatPhone(c.remote) || "New text");
         alerts.push({
           id: `text:${c.sessionId}:${c.lastAt}`, kind: "text", title: who,
           body: c.lastMessage || "Sent a picture", url: `/messages?session=${encodeURIComponent(c.sessionId)}`, at: c.lastAt,
@@ -52,7 +54,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Voicemails and missed calls: Activity's rules (everyone's, or your own extension's).
-    try {
+    if (!textsOnly) try {
       const actor = await requirePageAccess("/inbox");
       const all = await callerSeesAllCalls();
       const mine = all ? null : await extensionFor(actor.accountId, actor.email);

@@ -21,6 +21,7 @@ import NotificationBell from "@/components/layout/NotificationBell";
 import NativeBridge from "@/components/native/NativeBridge";
 import DesktopBridge from "@/components/native/DesktopBridge";
 import IncomingCallAlerts from "@/components/native/IncomingCallAlerts";
+import MessageAlerts from "@/components/native/MessageAlerts";
 
 export default function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -104,6 +105,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
       <NativeBridge signedIn={signedIn} />
       <DesktopBridge signedIn={signedIn} />
       <IncomingCallAlerts email={authUser?.email ?? null} />
+      <MessageAlerts email={authUser?.email ?? null} />
       {mobileOpen && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-30 md:hidden" onClick={() => setMobileOpen(false)} />
       )}

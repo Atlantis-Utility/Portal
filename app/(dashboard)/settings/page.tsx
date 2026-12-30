@@ -22,7 +22,7 @@ import { useMessageTags } from "@/lib/use-message-tags";
 import { hasPageAccess } from "@/lib/nav-pages";
 import { markSeen } from "@/lib/use-portal-notifications";
 import { isDesktopApp } from "@/lib/desktop-app";
-import { setCallAlerts, useCallAlerts } from "@/lib/call-alerts";
+import { setCallAlerts, setTextAlerts, useCallAlerts, useTextAlerts } from "@/lib/call-alerts";
 
 const noSub = () => () => {};
 import { supabase } from "@/lib/supabase/client";
@@ -190,18 +190,42 @@ function NotificationsSection() {
 
   const inDesktop = useSyncExternalStore(noSub, isDesktopApp, () => false);
   const alertsOn = useCallAlerts(authUser?.email);
+  const textsOn = useTextAlerts(authUser?.email);
   const needsPermission = !inDesktop && alertsOn && permission !== "granted";
+  const textsNeedPermission = !inDesktop && textsOn && permission !== "granted";
+
+  const askPermission = async () => {
+    if (inDesktop || !supported || Notification.permission !== "default") return true;
+    const p = await Notification.requestPermission();
+    setPermission(p);
+    if (p !== "granted") { toast.error("Your browser didn't allow notifications"); return false; }
+    return true;
+  };
 
   const toggleAlerts = async (on: boolean) => {
     if (!authUser?.email) return;
     setCallAlerts(authUser.email, on);
-    if (on && !inDesktop && supported && Notification.permission === "default") {
-      const p = await Notification.requestPermission();
-      setPermission(p);
-      if (p !== "granted") { toast.error("Your browser didn't allow notifications"); return; }
-    }
+    if (on && !(await askPermission())) return;
     toast.success(on ? "Incoming call alerts are on" : "Incoming call alerts are off");
   };
+
+  const toggleTexts = async (on: boolean) => {
+    if (!authUser?.email) return;
+    setTextAlerts(authUser.email, on);
+    if (on && !(await askPermission())) return;
+    toast.success(on ? "New text alerts are on" : "New text alerts are off");
+  };
+
+  const permissionNote = (retry: () => void) => (
+    <span className="block mt-1 text-ink-amber">
+      {permission === "denied" ? "Blocked in this browser: allow notifications for this site in your browser's settings."
+        : permission === "unsupported" ? "This browser can't show alerts."
+        : "Your browser still needs to allow notifications."}
+      {permission === "default" && (
+        <button type="button" onClick={retry} className="ml-1.5 font-semibold underline underline-offset-2">Allow</button>
+      )}
+    </span>
+  );
 
   return (
     <Card title="Notifications" description="What reaches you, and where.">
@@ -213,20 +237,25 @@ function NotificationsSection() {
             {inDesktop
               ? "An alert on this computer when your extension rings and the portal isn't in front, even with the window closed to the tray."
               : "An alert when your extension rings and the portal is in another tab or window."}
-            {needsPermission && (
-              <span className="block mt-1 text-ink-amber">
-                {permission === "denied" ? "Blocked in this browser: allow notifications for this site in your browser's settings."
-                  : permission === "unsupported" ? "This browser can't show alerts."
-                  : "Your browser still needs to allow notifications."}
-                {permission === "default" && (
-                  <button type="button" onClick={() => void toggleAlerts(true)} className="ml-1.5 font-semibold underline underline-offset-2">Allow</button>
-                )}
-              </span>
-            )}
+            {needsPermission && permissionNote(() => void toggleAlerts(true))}
           </>
         }
       >
         <Switch on={alertsOn} onChange={(on) => void toggleAlerts(on)} label="Incoming call alerts" disabled={!authUser?.email} />
+      </Row>
+      <Row
+        icon={MessageSquare}
+        title="New text alerts"
+        description={
+          <>
+            {inDesktop
+              ? "A card in the corner of the portal when a text arrives in a conversation you can see. The app also alerts you with the window closed."
+              : "A card in the corner of the portal when a text arrives in a conversation you can see, and an alert when the portal is in another tab or window."}
+            {textsNeedPermission && permissionNote(() => void toggleTexts(true))}
+          </>
+        }
+      >
+        <Switch on={textsOn} onChange={(on) => void toggleTexts(on)} label="New text alerts" disabled={!authUser?.email} />
       </Row>
       <Row
         icon={MessageSquare}

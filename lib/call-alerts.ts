@@ -3,21 +3,24 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Incoming call alerts on/off, per person and per device (desktop app or
- * browser), in Settings → Notifications. On by default; the browser also
- * needs notification permission, asked for when it's turned on there.
+ * Alerts on/off, per person and per device (desktop app or browser), in
+ * Settings → Notifications: incoming calls and new texts. On by default; the
+ * browser also needs notification permission, asked for when one is turned
+ * on there.
  */
 
-const EVENT = "portal-call-alerts";
-const key = (email: string) => `callAlerts:${email.toLowerCase()}`;
+export type AlertKind = "call" | "text";
 
-export function callAlertsOn(email: string | null | undefined): boolean {
+const EVENT = "portal-call-alerts";
+const key = (kind: AlertKind, email: string) => `${kind === "call" ? "callAlerts" : "textAlerts"}:${email.toLowerCase()}`;
+
+function isOn(kind: AlertKind, email: string | null | undefined): boolean {
   if (!email || typeof window === "undefined") return false;
-  try { return localStorage.getItem(key(email)) !== "off"; } catch { return true; }
+  try { return localStorage.getItem(key(kind, email)) !== "off"; } catch { return true; }
 }
 
-export function setCallAlerts(email: string, on: boolean) {
-  try { localStorage.setItem(key(email), on ? "on" : "off"); } catch { /* private mode */ }
+function setOn(kind: AlertKind, email: string, on: boolean) {
+  try { localStorage.setItem(key(kind, email), on ? "on" : "off"); } catch { /* private mode */ }
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -27,6 +30,15 @@ function subscribe(fn: () => void) {
   return () => { window.removeEventListener(EVENT, fn); window.removeEventListener("storage", fn); };
 }
 
+export const callAlertsOn = (email: string | null | undefined) => isOn("call", email);
+export const setCallAlerts = (email: string, on: boolean) => setOn("call", email, on);
+export const textAlertsOn = (email: string | null | undefined) => isOn("text", email);
+export const setTextAlerts = (email: string, on: boolean) => setOn("text", email, on);
+
 export function useCallAlerts(email: string | null | undefined): boolean {
-  return useSyncExternalStore(subscribe, () => callAlertsOn(email), () => false);
+  return useSyncExternalStore(subscribe, () => isOn("call", email), () => false);
+}
+
+export function useTextAlerts(email: string | null | undefined): boolean {
+  return useSyncExternalStore(subscribe, () => isOn("text", email), () => false);
 }

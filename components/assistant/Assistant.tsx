@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowUp, CalendarClock, Check, CheckCircle2, ChevronDown, Clock, History, Loader2, MessageSquarePlus, Mic, PencilLine, PhoneCall, PhoneForwarded, Sparkles, Square, Trash2, Volume2, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, CalendarClock, Check, CheckCircle2, ChevronDown, Clock, History, Loader2, Maximize2, MessageSquarePlus, Minimize2, Mic, PencilLine, PhoneCall, PhoneForwarded, Sparkles, Square, Trash2, Volume2, X } from "lucide-react";
 import CallFlow from "@/components/pbx/CallFlow";
 import { flowPaths } from "@/lib/pbx/flow";
 
@@ -94,6 +94,16 @@ function restore(): Saved {
 
 export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string }) {
   const [open, setOpen] = useState(false);
+  // Side panel or the whole window; remembered on this computer.
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && localStorage.getItem("assistant.wide") === "1");
+  function toggleWide() {
+    setWide((w) => {
+      try { localStorage.setItem("assistant.wide", w ? "0" : "1"); } catch { /* private mode */ }
+      return !w;
+    });
+  }
+  // In full screen the conversation keeps a readable width in the middle.
+  const gutter = wide ? "sm:px-[max(1.5rem,calc((100%-48rem)/2))]" : "";
   const [info, setInfo] = useState<{ enabled: boolean; staff: boolean; name: string; reason?: string } | null>(null);
   const [initial] = useState(restore);
   const [chatId, setChatId] = useState(initial.chatId);
@@ -362,7 +372,7 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
   const panel = (
     <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-label="Assistant">
       <div className="absolute inset-0 bg-black/20 backdrop-blur-[1px]" onClick={() => setOpen(false)} />
-      <section className="relative flex h-full w-full sm:w-[440px] flex-col border-l border-line bg-surface shadow-2xl">
+      <section className={`relative flex h-full w-full flex-col bg-surface shadow-2xl ${wide ? "" : "sm:w-[440px] border-l border-line"}`}>
         <header className="flex items-center gap-1.5 border-b border-line px-4 h-14 shrink-0">
           {view === "history" ? (
             <button className="btn btn-ghost btn-icon -ml-1.5" onClick={() => setView("chat")} data-tip="Back to the conversation" aria-label="Back"><ArrowLeft className="w-4 h-4" /></button>
@@ -375,10 +385,13 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
           </div>
           {view === "chat" && <button className="btn btn-ghost btn-icon" onClick={showHistory} data-tip="Earlier conversations" aria-label="Earlier conversations"><History className="w-4 h-4" /></button>}
           <button className="btn btn-ghost btn-icon" onClick={newChat} data-tip="New conversation" aria-label="New conversation"><MessageSquarePlus className="w-4 h-4" /></button>
+          <button className="btn btn-ghost btn-icon hidden sm:inline-flex" onClick={toggleWide} data-tip={wide ? "Back to the side panel" : "Full screen"} aria-label={wide ? "Exit full screen" : "Full screen"} aria-pressed={wide}>
+            {wide ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
           <button className="btn btn-ghost btn-icon" onClick={() => setOpen(false)} data-tip="Close (Esc)" aria-label="Close"><X className="w-4 h-4" /></button>
         </header>
 
-        <div ref={scroller} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        <div ref={scroller} className={`flex-1 overflow-y-auto px-4 py-4 space-y-4 ${gutter}`}>
           {view === "history" ? historyList : (
             <>
               {info && !info.enabled && (
@@ -424,7 +437,7 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
 
         {view === "chat" && (
           <form
-            className="border-t border-line p-3 shrink-0"
+            className={`border-t border-line p-3 shrink-0 ${gutter}`}
             onSubmit={(e) => { e.preventDefault(); send(draft); }}
           >
             <div className={`flex items-end gap-2 rounded-2xl border bg-surface px-2 py-1.5 transition-colors ${listening ? "border-brand" : "border-line focus-within:border-line-strong"}`}>

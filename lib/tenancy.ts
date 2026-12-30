@@ -1,4 +1,5 @@
 import "server-only";
+import { aiAbilitiesOf } from "@/lib/ai/abilities";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { serviceTokenOk } from "@/lib/service-token";
@@ -75,6 +76,13 @@ async function serviceCaller(): Promise<Caller | null> {
   const { data: emp } = await db.from("employees").select("id, name, data, account_id").ilike("email", exactEmail(actingAs)).maybeSingle();
   const record = ((emp?.data ?? {}) as Caller["record"]);
   if (!emp?.account_id || record.accessRole !== "Administrator") throw new ApiAuthError("Only Atlantis administrators can be acted for.", 403);
+  // The ERP sends what its own profile of the person lets the assistant do
+  // (x-ai-access). It can only narrow what the portal's record allows.
+  const erpAi = h.get("x-ai-access");
+  if (erpAi !== null) {
+    const allowed = new Set(erpAi.split(",").map((k) => k.trim()));
+    record.aiAccess = aiAbilitiesOf(record.aiAccess).filter((k) => allowed.has(k));
+  }
   const { data: row } = await db.from("accounts").select(ACCOUNT_COLUMNS).eq("id", String(emp.account_id)).maybeSingle();
   if (!row?.is_home) throw new ApiAuthError("Only Atlantis administrators can be acted for.", 403);
   const home = toAccount(row);

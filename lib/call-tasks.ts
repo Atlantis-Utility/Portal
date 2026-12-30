@@ -118,9 +118,12 @@ async function analyse(input: {
   const transcript = input.lines.map((l) => `${l.speaker}${l.internal ? ` (${input.company})` : ""}: ${l.text}`).join("\n");
   const client = new Anthropic();
   const response = await client.messages.create({
-    model: "claude-opus-5-5",
+    // Did this call leave work to do, and what would the card say. That is a
+    // decision with a schema around it, not a problem: it runs once per
+    // answered call across every account, so it runs on the cheap model.
+    model: "claude-haiku-5-5",
     max_tokens: 4000,
-    output_config: { format: { type: "json_schema", schema: SCHEMA as unknown as Record<string, unknown> } },
+    output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA as unknown as Record<string, unknown> } },
     system:
       `You read business phone calls for ${input.company} and decide whether each one left work for ${input.company} to do. ` +
       "A task is needed when our side promised or was asked to do something after the call: call or email back, send a quote, " +

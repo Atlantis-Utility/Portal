@@ -375,7 +375,11 @@ export async function chat(me: Caller, reach: Reach, turns: Turn[], where: "port
   for (let round = 0; round < 10; round++) {
     const t0 = Date.now();
     const msg = await client.messages.stream({
-      model: "claude-opus-5-5",
+      // Every tool here reads; the one that writes only drafts a proposal a
+      // person approves. So the cost of being wrong is a wrong answer, not a
+      // changed phone system, and this is the highest-volume path we have.
+      // The planner in lib/pbx/assistant.ts is the one that stays on Opus.
+      model: "claude-sonnet-5-5",
       max_tokens: 16000,
       thinking: { type: "adaptive" },
       system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],

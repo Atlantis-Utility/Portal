@@ -197,9 +197,15 @@ export async function callDetail(domain: string, id: string, accountId: string):
 /**
  * Claude's summary of a transcript, written once per call and kept.
  *
- * claude-opus-5-5 at low effort: a short, factual summary doesn't need
- * deep reasoning, and the server-side refusal fallback is on so a decline
- * is retried on another model rather than leaving the call without one.
+ * claude-haiku-5-5 at low effort: three sentences of who called and what
+ * was agreed is the cheapest kind of reading there is, and this runs once
+ * per answered call across every account, so the model it uses is the one
+ * number here that scales with the business.
+ *
+ * Haiku has no server-side refusal fallback, and a transcript is somebody
+ * else's words: a call about a locksmith's day can trip a classifier
+ * through no fault of ours. So a decline is retried once on Sonnet with
+ * the fallback on, rather than leaving the call without a summary.
  */
 export async function summarizeCall(accountId: string, accountName: string, id: string, lines: TranscriptLine[]): Promise<CallSummary> {
   const cached = await cachedSummary(accountId, id).catch(() => null);
@@ -209,12 +215,11 @@ export async function summarizeCall(accountId: string, accountName: string, id: 
   const company = accountName.replace(/[^\p{L}\p{N} .,&'()-]/gu, "").trim().slice(0, 80) || "the business";
   const transcript = lines.map((l) => `${l.speaker}${l.internal ? ` (${company})` : ""}: ${l.text}`).join("\n");
   const client = new Anthropic();
-  const response = await client.beta.messages.create({
-    model: "claude-opus-5-5",
+  const ask = (model: string, withFallback: boolean) => client.beta.messages.create({
+    model,
     max_tokens: 2000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "low" },
+    ...(withFallback ? { betas: ["server-side-fallback-2026-07-01"] as string[], fallbacks: "default" as const } : {}),
+    output_config: { effort: "low" as const },
     system:
       `You summarize business phone calls for ${company}. ` +
       "The transcript is machine-made and may mix languages or contain errors; write in English regardless. " +
@@ -223,6 +228,9 @@ export async function summarizeCall(accountId: string, accountName: string, id: 
       "NEXT STEPS:\n- one follow-up per line, or \"- None\" if there are none.",
     messages: [{ role: "user", content: `<transcript>\n${transcript}\n</transcript>` }],
   });
+
+  let response = await ask("claude-haiku-5-5", false);
+  if (response.stop_reason === "refusal") response = await ask("claude-sonnet-5-5", true);
   if (response.stop_reason === "refusal") throw new Error("The summary couldn't be written for this call.");
 
   const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();

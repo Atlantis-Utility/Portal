@@ -27,6 +27,21 @@ interface Outcome { state: "working" | "done" | "failed" | "cancelled"; message?
 interface Msg { id: string; role: "user" | "assistant"; text: string; proposals?: Proposal[]; error?: boolean; context?: string; pending?: boolean; since?: number }
 interface ChatSummary { id: string; title: string; updated_at: string }
 
+/** Conversations by when they were last used, newest first, like a chat app's list. */
+function groupChats(chats: ChatSummary[]): Array<{ label: string; chats: ChatSummary[] }> {
+  const day = 86_400_000;
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const today = start.getTime();
+  const order = ["Today", "Yesterday", "Previous 7 days", "Previous 30 days", "Older"];
+  const out = new Map<string, ChatSummary[]>();
+  for (const c of [...chats].sort((a, b) => b.updated_at.localeCompare(a.updated_at))) {
+    const t = new Date(c.updated_at).getTime();
+    const label = t >= today ? "Today" : t >= today - day ? "Yesterday" : t >= today - 7 * day ? "Previous 7 days" : t >= today - 30 * day ? "Previous 30 days" : "Older";
+    out.set(label, [...(out.get(label) ?? []), c]);
+  }
+  return order.filter((l) => out.has(l)).map((label) => ({ label, chats: out.get(label)! }));
+}
+
 const STORE = "assistant.chat";
 /** How long an answer may stay pending before the panel gives up on it. */
 const PENDING_LIMIT = 6 * 60_000;
@@ -307,6 +322,10 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
 
   async function showHistory() {
     setView("history");
+    await loadChats();
+  }
+
+  async function loadChats() {
     setHistoryNote("");
     try {
       const res = await fetch(endpoint + "/chats");
@@ -340,6 +359,15 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
     if (id === chatId) { setChatId(newChatId()); setMsgs([]); setOutcomes({}); }
   }
 
+  // Full screen keeps the conversation list on the left, like a chat app;
+  // it refreshes as conversations are added or renamed.
+  useEffect(() => {
+    if (!open || !wide) return;
+    const t = setTimeout(() => { void loadChats(); }, msgs.length ? 1500 : 0);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, wide, msgs.length]);
+
   const examples = [
     "What's on my calendar today?",
     "Who called me today?",
@@ -369,10 +397,45 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
     </div>
   );
 
+  const groups = groupChats(chats ?? []);
+  const sidebar = (
+    <aside className="hidden sm:flex w-72 shrink-0 flex-col border-r border-line bg-surface-2/60">
+      <div className="flex items-center gap-2 px-4 h-14 shrink-0 border-b border-line">
+        <span className="grid place-items-center w-8 h-8 rounded-full bg-brand-tint text-brand-strong"><Sparkles className="w-4 h-4" /></span>
+        <h2 className="font-display text-[15px] font-bold text-fg">Assistant</h2>
+      </div>
+      <div className="p-3 shrink-0">
+        <button className="btn btn-secondary w-full justify-start" onClick={newChat}><MessageSquarePlus className="w-4 h-4" /> New conversation</button>
+      </div>
+      <nav className="flex-1 overflow-y-auto px-2 pb-3" aria-label="Earlier conversations">
+        {historyNote && <p className="mx-1 rounded-lg border border-line bg-surface p-2.5 text-[12px] text-fg-muted">{historyNote}</p>}
+        {chats === null && <div className="flex items-center gap-2 px-2 py-2 text-[12.5px] text-fg-muted"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading…</div>}
+        {chats && chats.length === 0 && !historyNote && <p className="px-2 py-2 text-[12.5px] text-fg-subtle">Your conversations will show here.</p>}
+        {groups.map((g) => (
+          <div key={g.label} className="mt-3 first:mt-0">
+            <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">{g.label}</p>
+            <ul className="space-y-0.5">
+              {g.chats.map((c) => (
+                <li key={c.id} className={`group flex items-center rounded-lg transition-colors ${c.id === chatId ? "bg-surface shadow-sm" : "hover:bg-surface"}`}>
+                  <button className="min-w-0 flex-1 px-2.5 py-2 text-left" onClick={() => openChat(c.id)} aria-current={c.id === chatId || undefined}>
+                    <span className={`block truncate text-[13px] ${c.id === chatId ? "font-semibold text-fg" : "text-fg"}`}>{c.title || "Conversation"}</span>
+                  </button>
+                  <button className="btn btn-ghost btn-icon btn-sm mr-1 opacity-0 group-hover:opacity-100 focus:opacity-100" onClick={() => removeChat(c.id)} data-tip="Delete conversation" aria-label="Delete conversation"><Trash2 className="w-3.5 h-3.5" /></button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+    </aside>
+  );
+
   const panel = (
     <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-label="Assistant">
       <div className="absolute inset-0 bg-black/20 backdrop-blur-[1px]" onClick={() => setOpen(false)} />
-      <section className={`relative flex h-full w-full flex-col bg-surface shadow-2xl ${wide ? "" : "sm:w-[440px] border-l border-line"}`}>
+      <section className={`relative flex h-full w-full bg-surface shadow-2xl ${wide ? "" : "sm:w-[440px] border-l border-line"}`}>
+        {wide && sidebar}
+        <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-1.5 border-b border-line px-4 h-14 shrink-0">
           {view === "history" ? (
             <button className="btn btn-ghost btn-icon -ml-1.5" onClick={() => setView("chat")} data-tip="Back to the conversation" aria-label="Back"><ArrowLeft className="w-4 h-4" /></button>
@@ -383,8 +446,8 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
             <h2 className="font-display text-[15px] font-bold text-fg leading-tight">{view === "history" ? "Earlier conversations" : "Assistant"}</h2>
             <p className="text-[11.5px] text-fg-muted leading-tight truncate">{view === "history" ? "Saved for you in the portal and the ERP." : "Type or speak. Nothing changes until you confirm."}</p>
           </div>
-          {view === "chat" && <button className="btn btn-ghost btn-icon" onClick={showHistory} data-tip="Earlier conversations" aria-label="Earlier conversations"><History className="w-4 h-4" /></button>}
-          <button className="btn btn-ghost btn-icon" onClick={newChat} data-tip="New conversation" aria-label="New conversation"><MessageSquarePlus className="w-4 h-4" /></button>
+          {view === "chat" && <button className={`btn btn-ghost btn-icon ${wide ? "sm:hidden" : ""}`} onClick={showHistory} data-tip="Earlier conversations" aria-label="Earlier conversations"><History className="w-4 h-4" /></button>}
+          <button className={`btn btn-ghost btn-icon ${wide ? "sm:hidden" : ""}`} onClick={newChat} data-tip="New conversation" aria-label="New conversation"><MessageSquarePlus className="w-4 h-4" /></button>
           <button className="btn btn-ghost btn-icon hidden sm:inline-flex" onClick={toggleWide} data-tip={wide ? "Back to the side panel" : "Full screen"} aria-label={wide ? "Exit full screen" : "Full screen"} aria-pressed={wide}>
             {wide ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
@@ -469,6 +532,7 @@ export default function Assistant({ endpoint = "/api/ai" }: { endpoint?: string 
             </div>
           </form>
         )}
+        </div>
       </section>
     </div>
   );
